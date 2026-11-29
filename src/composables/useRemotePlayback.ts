@@ -49,11 +49,22 @@ let attempts = 0;
 let started = false;
 let desiredState: RemotePlaybackState | null = null;
 
+function randomUuid(): string {
+	if (typeof crypto !== "undefined" && typeof crypto.randomUUID === "function") {
+		return crypto.randomUUID();
+	}
+	const bytes = crypto.getRandomValues(new Uint8Array(16));
+	bytes[6] = (bytes[6]! & 0x0f) | 0x40;
+	bytes[8] = (bytes[8]! & 0x3f) | 0x80;
+	const hex = Array.from(bytes, (b) => b.toString(16).padStart(2, "0")).join("");
+	return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20)}`;
+}
+
 function getClientId(): string {
 	const key = "flixer.remoteClientId";
 	let value = sessionStorage.getItem(key);
 	if (!value) {
-		value = crypto.randomUUID();
+		value = randomUuid();
 		sessionStorage.setItem(key, value);
 	}
 	return value;
@@ -190,13 +201,13 @@ export function onRemotePreview(listener: (requestId: string, dataUrl: string) =
 
 export function requestRemotePreview(targetClientId: string, position: number): string | null {
 	if (!Number.isFinite(position) || position < 0 || position > 86_400) return null;
-	const requestId = crypto.randomUUID();
+	const requestId = randomUuid();
 	return send({ type: "preview-request", requestId, targetClientId, position }) ? requestId : null;
 }
 
 export function sendRemotePlaybackCommand(targetClientId: string, command: RemotePlaybackCommand): boolean {
 	if (!parseCommand(command)) return false;
-	return send({ type: "command", requestId: crypto.randomUUID(), targetClientId, command });
+	return send({ type: "command", requestId: randomUuid(), targetClientId, command });
 }
 
 export function useRemotePlayback() {
