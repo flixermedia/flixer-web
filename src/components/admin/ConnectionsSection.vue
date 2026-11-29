@@ -1,9 +1,11 @@
 <script setup lang="ts">
 import { openModal } from '@kolirt/vue-modal'
+import { Input } from '@ui-sdk/vue/input'
 import { onBeforeUnmount, onMounted, reactive, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { applyStep, describeFailure, getProgress, testStep, type ConfigField } from '../../setup/setupApi'
 import { getDatabaseTransferStatus, restoreDatabaseSourceWrites, startDatabaseTransfer, type DatabaseTransferStatus } from '../../api/admin'
+import UiButton from '../ui/UiButton.vue'
 import DatabaseTransferConfirmModal from './DatabaseTransferConfirmModal.vue'
 import AdminSection from './AdminSection.vue'
 import { catchError } from '../../utils/catchError'
@@ -47,9 +49,7 @@ const results = reactive<Record<Target, { ok: boolean; text: string } | null>>({
 const transfer = ref<DatabaseTransferStatus | null>(null)
 let transferTimer: ReturnType<typeof setTimeout> | undefined
 
-const inputClass = 'mt-1 w-full rounded border border-flixer-border bg-flixer-background px-3 py-2 font-mono text-sm text-flixer-text disabled:opacity-60'
-const button = 'rounded border border-flixer-border px-4 py-1.5 text-xs font-semibold transition hover:border-flixer-accent/60 disabled:opacity-60'
-const primary = 'rounded bg-flixer-primary px-4 py-1.5 text-xs font-semibold text-white transition hover:bg-flixer-primary/80 disabled:opacity-60'
+const inputClass = 'mt-1 w-full font-mono h-11 rounded border border-flixer-border bg-flixer-surface/50 px-3.5 text-sm text-flixer-text outline-none placeholder:text-flixer-muted/70 focus:border-flixer-accent/60 disabled:opacity-60'
 
 async function load() {
   const [error, progress] = await catchError(getProgress())
@@ -183,22 +183,22 @@ async function restoreWrites() {
     <AdminSection v-for="target in targets" :key="target.id" :title="t(`admin.connections.panels.${target.id}.title`)" :description="t(`admin.connections.panels.${target.id}.description`)">
       <label v-for="entry in target.entries" :key="entry.field" class="mt-2 block text-xs text-flixer-muted first:mt-0">
         {{ t(entry.label) }}
-        <input v-model.trim="values[entry.field]" type="text" autocomplete="off" spellcheck="false" :placeholder="placeholder(entry)" :disabled="locked(target) || busy !== null" :class="inputClass" />
+        <Input v-model.trim="values[entry.field]" type="text" autocomplete="off" spellcheck="false" :placeholder="placeholder(entry)" :disabled="locked(target) || busy !== null" :class="inputClass" />
         <span class="mt-1 block">{{ hint(entry) }}</span>
       </label>
       <div class="mt-2 flex flex-wrap items-center gap-2">
-        <button type="button" :class="button" :disabled="!ready(target) || locked(target) || busy !== null" @click="run(target, false)">{{ t('admin.connections.test') }}</button>
-        <button type="button" :class="primary" :disabled="!ready(target) || locked(target) || busy !== null || (target.id === 'database' && (transfer?.sourceLocked || ['running', 'interrupted', 'completed'].includes(transfer?.state ?? 'idle')))" @click="run(target, true)">{{ t('admin.connections.save') }}</button>
+        <UiButton type="button" variant="outline" size="xs" :disabled="!ready(target) || locked(target) || busy !== null" @click="run(target, false)">{{ t('admin.connections.test') }}</UiButton>
+        <UiButton type="button" variant="primary" size="xs" :disabled="!ready(target) || locked(target) || busy !== null || (target.id === 'database' && (transfer?.sourceLocked || ['running', 'interrupted', 'completed'].includes(transfer?.state ?? 'idle')))" @click="run(target, true)">{{ t('admin.connections.save') }}</UiButton>
         <span v-if="results[target.id]" class="text-xs" :class="results[target.id]!.ok ? 'text-emerald-300' : 'text-red-300'">{{ results[target.id]!.text }}</span>
       </div>
       <div v-if="target.id === 'database'" class="mt-4 rounded border border-flixer-border bg-flixer-background/60 p-4">
         <p class="text-sm font-semibold text-flixer-text">{{ t('admin.connections.transferTitle') }}</p>
         <p class="mt-1 text-xs leading-5 text-flixer-muted">{{ t('admin.connections.transferDescription') }}</p>
-        <button type="button" :class="primary" class="mt-3" :disabled="!databaseChanged() || locked(target) || busy !== null || transfer?.sourceLocked || ['running', 'interrupted', 'completed'].includes(transfer?.state ?? 'idle')" @click="transferDatabase">{{ transfer?.state === 'running' ? t('admin.connections.transferring') : t('admin.connections.transfer') }}</button>
+        <UiButton type="button" variant="primary" size="xs" class="mt-3" :disabled="!databaseChanged() || locked(target) || busy !== null || transfer?.sourceLocked || ['running', 'interrupted', 'completed'].includes(transfer?.state ?? 'idle')" @click="transferDatabase">{{ transfer?.state === 'running' ? t('admin.connections.transferring') : t('admin.connections.transfer') }}</UiButton>
         <div v-if="transfer && transfer.state !== 'idle'" class="mt-3 rounded bg-white/5 p-3 text-xs" aria-live="polite">
           <p class="font-semibold text-flixer-text">{{ transfer.phase }}</p>
           <p class="mt-1 text-flixer-muted">{{ transfer.message }}</p>
-          <button v-if="transfer.sourceLocked && transfer.state !== 'completed'" type="button" :class="button" class="mt-3" :disabled="busy !== null" @click="restoreWrites">{{ t('admin.connections.restoreWrites') }}</button>
+          <UiButton v-if="transfer.sourceLocked && transfer.state !== 'completed'" type="button" variant="outline" size="xs" class="mt-3" :disabled="busy !== null" @click="restoreWrites">{{ t('admin.connections.restoreWrites') }}</UiButton>
         </div>
       </div>
     </AdminSection>

@@ -11,6 +11,12 @@
 		all: revert-layer;
 	}
 
+	:is([data-slot="button"], [data-slot="input"], [data-slot="textarea"]),
+	[data-slot="button"]:hover,
+	[data-slot="button"][aria-label]:has(> svg:only-child, > [data-slot$="-icon"]:only-child) {
+		all: revert-layer;
+	}
+
 	a:hover {
 		text-decoration-color: revert-layer;
 	}
@@ -29,6 +35,15 @@
 	@media (min-width: 40rem) {
 		padding-inline: max(1.5rem, calc((100% - var(--content-max, 110rem)) / 2));
 		scroll-padding-inline: max(1.5rem, calc((100% - var(--content-max, 110rem)) / 2));
+	}
+}
+
+/* Slightly wider than page-gutter so top and bottom nav bars frame the main body naturally. */
+@utility nav-gutter {
+	padding-inline: max(0.375rem, calc((100% - var(--content-max, 110rem) - 0.75rem) / 2));
+
+	@media (min-width: 40rem) {
+		padding-inline: max(0.75rem, calc((100% - var(--content-max, 110rem) - 1.5rem) / 2));
 	}
 }
 

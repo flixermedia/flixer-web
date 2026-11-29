@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { Button } from '@ui-sdk/vue/button'
+import { Input } from '@ui-sdk/vue/input'
 import axios from 'axios'
 import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
@@ -751,11 +753,11 @@ function getRequestErrorMessage(error: unknown, registration: boolean): string {
       </template>
       <template #auth-field="{ block }">
         <label v-if="block.type === 'auth-custom' && isRegistration" class="block text-sm font-semibold">{{ block.text
-          }}<input v-model="customValues[block.id]" form="custom-auth-form" type="text" maxlength="500"
+          }}<Input v-model="customValues[block.id]" form="custom-auth-form" type="text" maxlength="500"
             class="mt-2 h-12 w-full rounded border border-flixer-border bg-flixer-background/90 px-4 text-flixer-text outline-none focus:border-flixer-accent" /></label>
-        <button v-else-if="block.type === 'auth-action'" type="button"
-          class="min-h-12 w-full rounded border border-flixer-border bg-flixer-surface px-4 py-2 text-sm font-semibold"
-          @click="runCustomAction(block.href, block.allowedFields)">{{ block.text }}</button>
+        <Button v-else-if="block.type === 'auth-action'" type="button"
+          class="min-h-12 w-full rounded border border-flixer-border bg-flixer-surface px-4 py-2 text-sm font-semibold text-flixer-text hover:bg-white/5"
+          @click="runCustomAction(block.href, block.allowedFields)">{{ block.text }}</Button>
         <ExternalProviderLogin v-else-if="block.field === 'providers' && !isRegistration"
           :redirect="getPostLoginDestination()" @authenticated="handleExternalAuthentication"
           @selection="externalFormOpen = $event" />
@@ -795,7 +797,7 @@ function getRequestErrorMessage(error: unknown, registration: boolean): string {
                 class="size-5 text-amber-400"
                 aria-hidden="true" />
               <p class="text-xs font-semibold text-flixer-text">
-                {{ !isOnline ? t('ui.offlineBanner') : registrationStatusError }}
+                {{ !isOnline ? t('ui.offlineBanner') : sessionCheckUnavailable ? t('auth.sessionCheckUnavailable') : registrationStatusError }}
               </p>
             </div>
           </div>
@@ -814,25 +816,25 @@ function getRequestErrorMessage(error: unknown, registration: boolean): string {
               :class="{ 'auth-tab-indicator-visible': authTabIndicator }"
               :style="authTabIndicator ? { transform: `translate(${authTabIndicator.left}px, ${authTabIndicator.top}px)`, width: `${authTabIndicator.width}px`, height: `${authTabIndicator.height}px` } : undefined"
               aria-hidden="true"></span>
-            <button
+            <Button
               type="button"
               role="tab"
               :aria-selected="!isRegistration"
-              class="relative z-10 h-9 rounded text-xs font-semibold transition-colors duration-200"
+              class="relative z-10 h-9 rounded border-0 bg-transparent text-xs font-semibold transition-colors duration-200 hover:bg-transparent"
               :class="!isRegistration ? 'text-flixer-text' : 'text-flixer-muted hover:text-flixer-text'"
               @click="isRegistration && switchAuthMode()">
               {{ t('externalAuth.signIn') }}
-            </button>
-            <button
+            </Button>
+            <Button
               type="button"
               role="tab"
               :aria-selected="isRegistration"
               :disabled="registrationEnabled !== true && !isRegistration"
-              class="relative z-10 h-9 rounded text-xs font-semibold transition-colors duration-200 disabled:cursor-not-allowed disabled:opacity-45"
+              class="relative z-10 h-9 rounded border-0 bg-transparent text-xs font-semibold transition-colors duration-200 hover:bg-transparent disabled:cursor-not-allowed disabled:opacity-45"
               :class="isRegistration ? 'text-flixer-text' : 'text-flixer-muted hover:text-flixer-text'"
               @click="!isRegistration && switchAuthMode()">
               {{ t('auth.createAccount') }}
-            </button>
+            </Button>
           </div>
 
           <div
@@ -852,9 +854,9 @@ function getRequestErrorMessage(error: unknown, registration: boolean): string {
                 <p v-if="oauthClientLoading" id="login-title" role="status" class="text-sm text-flixer-muted">{{
                   t('oidc.loading') }}</p>
                 <template v-else>
-                  <p id="login-title" role="alert" class="text-sm text-red-200">{{ oauthClientError }}</p><button
-                    type="button" class="mt-4 rounded border border-flixer-border px-4 py-2 text-sm"
-                    @click="loadOAuthClient">{{ t('oidc.retry') }}</button>
+                  <p id="login-title" role="alert" class="text-sm text-red-200">{{ oauthClientError }}</p><Button
+                    type="button" class="mt-4 h-auto rounded border border-flixer-border bg-transparent px-4 py-2 text-sm text-flixer-text hover:bg-white/5"
+                    @click="loadOAuthClient">{{ t('oidc.retry') }}</Button>
                 </template>
               </div>
               <template v-else>
@@ -868,7 +870,7 @@ function getRequestErrorMessage(error: unknown, registration: boolean): string {
                     <QuickConnectLogin v-if="quickConnectMode" key="quick-connect" @authenticated="handleQuickConnectAuthentication"
                       @back="quickConnectMode = false" />
                     <LoginForm v-else-if="!isRegistration" key="login" :oauth-sign-in="isOAuthSignIn" :oauth-client-name="oauthClientName"
-                      :is-submitting="isSubmitting" :session-check-unavailable="sessionCheckUnavailable"
+                      :is-submitting="isSubmitting" :session-check-unavailable="sessionCheckUnavailable && !authFormDisabled"
                       :registration-enabled="registrationEnabled" :registration-status-error="registrationStatusError"
                       :quick-connect-enabled="quickConnectEnabled" :can-resend="needsVerification"
                       :is-resending="isResending" :initial-username="nativeUsername"

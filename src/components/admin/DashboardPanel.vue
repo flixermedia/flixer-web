@@ -1,6 +1,8 @@
 <script setup lang="ts">
 import { openModal } from '@kolirt/vue-modal'
+import { Button } from '@ui-sdk/vue/button'
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import UiButton from '../ui/UiButton.vue'
 import { useI18n } from 'vue-i18n'
 import { getAdminOverview, getPreferences, updatePreferences, type AdminOverview } from '../../api'
 import { notify } from '../../composables/notify'
@@ -99,7 +101,6 @@ const STANDALONE = {
 const needsOverview = (id: DashboardWidgetId): id is keyof typeof COMPONENTS => id in COMPONENTS
 const standalone = (id: DashboardWidgetId): id is keyof typeof STANDALONE => id in STANDALONE
 
-const iconButton = 'inline-flex h-8 w-8 items-center justify-center rounded bg-white/10 text-sm transition hover:bg-white/20 focus-visible:outline-2 focus-visible:outline-flixer-accent disabled:opacity-30'
 const resizeHandle = 'absolute z-20 hidden items-center justify-center touch-none lg:flex'
 
 const label = (id: DashboardWidgetId) => t(`admin.dashboard.widgets.${id}`)
@@ -308,79 +309,86 @@ watch(live.data, (value) => {
       </div>
 
       <div class="flex flex-wrap items-center gap-2">
-        <button
+        <UiButton
           type="button"
-          class="inline-flex h-8 items-center gap-1.5 rounded border border-white/10 bg-white/5 px-2.5 text-xs font-medium text-flixer-text transition hover:border-flixer-accent/40 hover:bg-white/10 focus-visible:outline-2 focus-visible:outline-flixer-accent"
+          variant="outline"
+          size="sm"
           @click="openCommandPalette()"
         >
           <Icon icon="lucide:search" class="size-3.5 text-flixer-accent" aria-hidden="true" />
           <span>{{ t('admin.dashboard.commandBarButton') }}</span>
           <kbd class="hidden rounded border border-white/15 bg-white/5 px-1.5 py-0.5 font-mono text-[10px] text-flixer-muted sm:inline-block">{{ commandShortcut }}</kbd>
-        </button>
+        </UiButton>
 
-        <button
+        <UiButton
           type="button"
-          class="inline-flex h-8 items-center gap-1.5 rounded border border-white/10 bg-white/5 px-2.5 text-xs font-medium text-flixer-text transition hover:bg-white/10 disabled:opacity-40 focus-visible:outline-2 focus-visible:outline-flixer-accent"
+          variant="outline"
+          size="sm"
           :disabled="isRefreshing"
           @click="refreshOverview"
         >
           <Icon icon="lucide:refresh-cw" class="size-3.5" :class="isRefreshing && 'animate-spin'" aria-hidden="true" />
           <span>{{ t('admin.dashboard.refreshOverview') }}</span>
-        </button>
+        </UiButton>
 
-        <button
+        <UiButton
           type="button"
-          class="inline-flex h-8 items-center gap-1.5 rounded border border-white/10 bg-white/5 px-2.5 text-xs font-medium text-flixer-text transition hover:bg-white/10 disabled:opacity-40 focus-visible:outline-2 focus-visible:outline-flixer-accent"
+          variant="outline"
+          size="sm"
           :disabled="isSaving"
           @click="quickAddPanel"
         >
           <Icon icon="lucide:plus" class="size-3.5" aria-hidden="true" />
           <span>{{ t('admin.dashboard.addPanel') }}</span>
-        </button>
+        </UiButton>
 
         <template v-if="editing">
-          <button
+          <UiButton
             type="button"
-            class="inline-flex h-8 items-center gap-1.5 rounded border border-white/10 bg-white/5 px-2.5 text-xs font-medium text-flixer-text transition hover:bg-white/10 disabled:opacity-40"
+            variant="outline"
+            size="sm"
             :disabled="isSaving || (isDefaultGrid(draft) && isDefaultGrid(saved))"
             @click="reset"
           >
             <Icon icon="lucide:rotate-ccw" class="size-3.5" aria-hidden="true" />
             <span>{{ t('admin.dashboard.reset') }}</span>
-          </button>
-          <button
+          </UiButton>
+          <UiButton
             type="button"
-            class="inline-flex h-8 items-center gap-1.5 rounded bg-flixer-primary px-3 text-xs font-semibold text-white transition hover:bg-flixer-primary/80 disabled:opacity-40"
+            variant="primary"
+            size="sm"
             :disabled="isSaving || !changed"
             @click="save"
           >
             <Icon icon="lucide:check" class="size-3.5" aria-hidden="true" />
             <span>{{ t('admin.dashboard.save') }}</span>
-          </button>
-          <button
+          </UiButton>
+          <UiButton
             type="button"
-            class="inline-flex h-8 items-center gap-1.5 rounded border border-white/10 px-2.5 text-xs font-medium text-flixer-muted transition hover:bg-white/10 hover:text-white"
+            variant="outline"
+            size="sm"
             @click="cancel"
           >
             <span>{{ t('admin.dashboard.cancel') }}</span>
-          </button>
+          </UiButton>
         </template>
-        <button
+        <UiButton
           v-else
           type="button"
-          class="inline-flex h-8 items-center gap-1.5 rounded bg-flixer-accent/90 px-3 text-xs font-semibold text-white transition hover:bg-flixer-accent focus-visible:outline-2 focus-visible:outline-flixer-accent"
+          variant="accent"
+          size="sm"
           @click="startEditing"
         >
           <Icon icon="lucide:layout-dashboard" class="size-3.5" aria-hidden="true" />
           <span>{{ t('admin.dashboard.customize') }}</span>
-        </button>
+        </UiButton>
       </div>
     </div>
 
     <Teleport defer to="#admin-header-actions">
       <div class="fixed bottom-6 right-6 z-40 flex flex-col items-end gap-1">
         <TransitionGroup id="admin-layout-actions" name="fab-pop" tag="div" class="flex flex-col items-end gap-1">
-          <button
+          <Button
             v-for="(action, index) in (editing ? editorActions : [])"
             :key="action.id"
             type="button"
@@ -396,11 +404,11 @@ watch(live.data, (value) => {
               <Icon v-else-if="action.id === 'reset'" icon="lucide:rotate-ccw" class="size-5" aria-hidden="true" />
               <Icon v-else icon="lucide:check" class="size-5" aria-hidden="true" />
             </span>
-          </button>
+          </Button>
         </TransitionGroup>
-        <button type="button" class="inline-flex size-14 items-center justify-center rounded-full bg-flixer-accent text-white shadow-xl shadow-black/40 transition hover:bg-flixer-accent/80 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-flixer-accent" :aria-label="t(editing ? 'admin.dashboard.cancel' : 'admin.dashboard.customize')" :aria-expanded="editing" aria-controls="admin-layout-actions" :title="t(editing ? 'admin.dashboard.cancel' : 'admin.dashboard.customize')" @click="toggleEditorActions">
+        <Button type="button" class="inline-flex size-14 items-center justify-center rounded-full bg-flixer-accent text-white shadow-xl shadow-black/40 transition hover:bg-flixer-accent/80 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-flixer-accent" :aria-label="t(editing ? 'admin.dashboard.cancel' : 'admin.dashboard.customize')" :aria-expanded="editing" aria-controls="admin-layout-actions" :title="t(editing ? 'admin.dashboard.cancel' : 'admin.dashboard.customize')" @click="toggleEditorActions">
           <Icon :icon="editing ? 'lucide:x' : 'lucide:layout-dashboard'" class="size-6" aria-hidden="true" />
-        </button>
+        </Button>
       </div>
     </Teleport>
 
@@ -413,11 +421,11 @@ watch(live.data, (value) => {
     <TransitionGroup tag="div" name="dashboard-move" class="dash-grid" :class="editing && 'dash-grid-editing'" :style="{ '--rows': rows }">
       <div v-for="item in layout" :id="`dashboard-widget-${item.id}`" :key="item.id" data-widget class="dash-cell relative min-w-0 rounded transition-shadow" :class="[editing && 'ring-1 ring-flixer-accent/40', editing && gesture?.id === item.id && 'z-10 ring-2 ring-flixer-accent', editing && justAdded === item.id && 'ring-2 ring-emerald-400']" :style="{ '--x': item.x, '--y': item.y, '--w': item.w, '--h': item.h, '--o': orderOf.get(item.id) }">
         <div v-if="editing" class="pointer-events-none absolute inset-x-2 top-2 z-10 flex items-center justify-between gap-2">
-          <button type="button" class="pointer-events-auto flex min-w-0 cursor-grab touch-none items-center gap-2 rounded bg-flixer-background/90 px-2 py-1.5 text-xs shadow-lg backdrop-blur font-semibold text-flixer-accent focus-visible:outline-2 focus-visible:outline-flixer-accent active:cursor-grabbing" aria-describedby="dashboard-keys" :aria-label="t('admin.dashboard.dragHandle', { widget: label(item.id) })" @pointerdown="startMove(item.id, $event)" @keydown="onHandleKey(item.id, $event)">
+          <Button type="button" class="pointer-events-auto flex min-w-0 cursor-grab touch-none items-center gap-2 rounded bg-flixer-background/90 px-2 py-1.5 text-xs shadow-lg backdrop-blur font-semibold text-flixer-accent focus-visible:outline-2 focus-visible:outline-flixer-accent active:cursor-grabbing" aria-describedby="dashboard-keys" :aria-label="t('admin.dashboard.dragHandle', { widget: label(item.id) })" @pointerdown="startMove(item.id, $event)" @keydown="onHandleKey(item.id, $event)">
             <Icon icon="lucide:grip" class="h-4 w-4 shrink-0" aria-hidden="true" />
             <span class="truncate">{{ label(item.id) }}</span>
-          </button>
-          <button type="button" :class="[iconButton, 'pointer-events-auto bg-flixer-background/90 shadow-lg']" :aria-label="t('admin.dashboard.remove', { widget: label(item.id) })" @click="remove(item.id)"><Icon icon="lucide:x" class="size-4" aria-hidden="true" /></button>
+          </Button>
+          <UiButton type="button" variant="ghost" size="icon-sm" class="pointer-events-auto bg-flixer-background/90 shadow-lg" :aria-label="t('admin.dashboard.remove', { widget: label(item.id) })" @click="remove(item.id)"><Icon icon="lucide:x" class="size-4" aria-hidden="true" /></UiButton>
         </div>
 
         <div :class="editing && 'pointer-events-none select-none'" class="h-full lg:*:h-full lg:*:overflow-auto" :inert="editing">

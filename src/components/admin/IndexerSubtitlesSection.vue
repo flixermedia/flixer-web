@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { openModal } from '@kolirt/vue-modal'
+import { Button } from '@ui-sdk/vue/button'
 import { onMounted, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { listSettings, type IndexerSubtitleSetting } from '../../api'
@@ -39,7 +40,7 @@ onMounted(load)
 <template>
   <AdminSection :title="t('admin.indexer.subtitles.title')" :description="t('admin.indexer.subtitles.description')">
     <template #actions>
-      <button type="button" :disabled="loading" class="rounded bg-flixer-primary px-4 py-1.5 text-xs font-semibold text-white transition hover:bg-flixer-primary/80 disabled:opacity-50" @click="configure">{{ t('admin.indexer.subtitles.configure') }}</button>
+      <Button type="button" :disabled="loading" class="rounded bg-flixer-primary px-4 py-1.5 text-xs font-semibold text-white transition hover:bg-flixer-primary/80 disabled:opacity-50" @click="configure">{{ t('admin.indexer.subtitles.configure') }}</Button>
       <span v-if="!error && !loading" class="text-xs text-flixer-muted">{{ stored?.apiKey ? t('admin.indexer.subtitles.configured') : t('admin.indexer.subtitles.notConfigured') }}</span>
     </template>
 

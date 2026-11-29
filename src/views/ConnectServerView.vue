@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { Button } from '@ui-sdk/vue/button'
+import { Input } from '@ui-sdk/vue/input'
 import { onBeforeUnmount, onMounted, ref } from 'vue'
 import type { PluginListenerHandle } from '@capacitor/core'
 import { useI18n } from 'vue-i18n'
@@ -156,7 +158,7 @@ onBeforeUnmount(() => {
             <form class="mt-7 max-w-xl space-y-4" @submit.prevent="connect">
               <label for="server-url-tv" class="block text-base font-semibold"
                 >{{ t('native.serverUrlLabel') }}
-                <input
+                <Input
                   id="server-url-tv"
                   v-model="serverUrl"
                   type="url"
@@ -170,22 +172,22 @@ onBeforeUnmount(() => {
                 />
               </label>
               <p v-if="error" class="text-base text-red-200" role="alert">{{ error }}</p>
-              <button
+              <Button
                 type="submit"
                 :disabled="isConnecting"
-                class="w-full rounded bg-flixer-primary px-5 py-3 text-base font-bold text-white transition hover:bg-flixer-secondary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-flixer-accent disabled:cursor-wait disabled:opacity-60"
+                class="h-auto w-full rounded border-0 bg-flixer-primary px-5 py-3 text-base font-bold text-white transition hover:bg-flixer-secondary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-flixer-accent disabled:cursor-wait disabled:opacity-60"
               >
                 {{ isConnecting ? t('native.connecting') : t('native.connectButton') }}
-              </button>
+              </Button>
             </form>
-            <button
+            <Button
               v-if="getNativeServerUrl()"
               type="button"
-              class="mt-5 rounded px-2 py-2 text-base text-flixer-muted underline hover:text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-flixer-accent"
+              class="mt-5 h-auto rounded border-0 bg-transparent px-2 py-2 text-base font-normal text-flixer-muted underline hover:bg-transparent hover:text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-flixer-accent"
               @click="resetServer"
             >
               {{ t('native.forgetServer') }}
-            </button>
+            </Button>
           </section>
 
           <section class="flex min-w-0 flex-col items-center text-center" aria-labelledby="phone-setup-title">
@@ -195,14 +197,14 @@ onBeforeUnmount(() => {
             <img v-else-if="pairingQr" :src="pairingQr" :alt="t('native.quickSetupQrAlt')" class="w-80 max-w-full rounded bg-white [image-rendering:pixelated]" />
             <p v-else-if="pairingError" role="alert" class="max-w-sm text-base text-amber-200">{{ pairingError }}</p>
             <p v-if="pairingStatus" role="status" class="mt-4 text-base text-flixer-accent">{{ pairingStatus }}</p>
-            <button
+            <Button
               v-if="!pairingStarting && !pairingQr"
               type="button"
-              class="mt-4 rounded border border-flixer-border px-5 py-3 text-base font-semibold focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-flixer-accent"
+              class="mt-4 h-auto rounded border border-flixer-border bg-transparent px-5 py-3 text-base font-semibold hover:bg-white/5 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-flixer-accent"
               @click="startPhoneSetup"
             >
               {{ t('native.quickSetupTryAgain') }}
-            </button>
+            </Button>
           </section>
         </div>
       </div>
@@ -215,7 +217,7 @@ onBeforeUnmount(() => {
 
       <form class="mt-7 space-y-4" @submit.prevent="connect">
         <label for="server-url" class="block text-sm font-medium">{{ t('native.serverUrlLabel') }}</label>
-        <input
+        <Input
           id="server-url"
           v-model="serverUrl"
           type="url"
@@ -225,17 +227,17 @@ onBeforeUnmount(() => {
           spellcheck="false"
           required
           placeholder="https://flixer.example.com"
-          class="w-full rounded border border-flixer-border bg-flixer-background px-4 py-3 text-flixer-text outline-none focus:border-flixer-accent"
+          class="h-auto w-full rounded border border-flixer-border bg-flixer-background px-4 py-3 text-flixer-text outline-none focus:border-flixer-accent"
         />
         <p v-if="error" class="text-sm text-red-400" role="alert">{{ error }}</p>
-        <button type="submit" :disabled="isConnecting" class="w-full rounded bg-flixer-primary px-5 py-3 font-semibold text-white transition hover:brightness-110 disabled:cursor-wait disabled:opacity-60">
+        <Button type="submit" :disabled="isConnecting" class="h-auto w-full rounded border-0 bg-flixer-primary px-5 py-3 font-semibold text-white transition hover:brightness-110 disabled:cursor-wait disabled:opacity-60">
           {{ isConnecting ? t('native.connecting') : t('native.connectButton') }}
-        </button>
+        </Button>
       </form>
 
-      <button v-if="getNativeServerUrl()" type="button" class="mt-5 w-full text-sm text-flixer-muted underline hover:text-flixer-text" @click="resetServer">
+      <Button v-if="getNativeServerUrl()" type="button" class="mt-5 flex h-auto w-full justify-center border-0 bg-transparent p-0 text-sm font-normal text-flixer-muted underline hover:bg-transparent hover:text-flixer-text" @click="resetServer">
         {{ t('native.forgetServer') }}
-      </button>
+      </Button>
     </section>
   </main>
 </template>

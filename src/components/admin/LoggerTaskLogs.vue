@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { Button } from '@ui-sdk/vue/button'
 import AdminToggle from './AdminToggle.vue'
 import { nextTick, onBeforeUnmount, onMounted, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
@@ -87,7 +88,7 @@ onBeforeUnmount(() => {
     <AdminToggle v-model="follow" :label="t('admin.indexer.taskLogsAutoscroll')" compact />
   </div>
   <p v-if="error" role="alert" class="mt-2 shrink-0 text-sm text-red-300">
-    {{ error }} <button type="button" class="underline" :disabled="pending" @click="retry">{{ t('admin.indexer.taskLoggerRetry') }}</button>
+    {{ error }} <Button type="button" class="underline" :disabled="pending" @click="retry">{{ t('admin.indexer.taskLoggerRetry') }}</Button>
   </p>
   <p v-if="capped" role="status" class="mt-2 text-xs text-flixer-muted">{{ t('admin.indexer.taskLoggerLimit') }}</p>
   <p v-if="expired" role="status" class="mt-2 text-xs text-flixer-muted">{{ t('admin.indexer.taskLoggerExpired') }}</p>

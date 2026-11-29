@@ -1,6 +1,9 @@
 <script setup lang="ts">
 import { onMounted, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
+import UiButton from '../ui/UiButton.vue'
+import UiFileTrigger from '../ui/UiFileTrigger.vue'
+import UiPasswordInput from '../ui/UiPasswordInput.vue'
 import { getChatEncryptionStatus, getChatMlsDevices, revokeChatMlsDevice, type ChatMlsDeviceSummary } from '../../api'
 import { ChatMlsDeviceUnavailableError, exportChatMlsHistory, importChatMlsHistory, initializeChatMlsDevice, syncChatMlsHistoryBackup } from '../../composables/chatMlsClient'
 import { confirmAction } from '../../composables/confirm'
@@ -110,9 +113,8 @@ async function exportHistory() {
   }
 }
 
-function chooseTransfer(event: Event) {
-  const input = event.target as HTMLInputElement
-  transferFile.value = input.files?.[0] ?? null
+function chooseTransfer(files: File[]) {
+  transferFile.value = files[0] ?? null
 }
 
 async function importHistory() {
@@ -159,13 +161,13 @@ onMounted(() => void load())
               <p class="mt-0.5 text-xs text-flixer-muted">{{ t(`settings.chatEncryption.status.${device.status}`) }} · {{ new Date(device.createdAt).toLocaleDateString() }}</p>
             </div>
             <span class="flex shrink-0 gap-2">
-              <button
+              <UiButton
                 v-if="device.status !== 'revoked' && device.deviceId !== currentDeviceId"
-                type="button"
-                class="rounded bg-white/10 px-3 py-1.5 text-xs font-semibold text-white disabled:opacity-60"
+                variant="secondary"
+                size="xs"
                 :disabled="busyDeviceId !== ''"
                 @click="revoke(device)"
-              >{{ t('settings.chatEncryption.revoke') }}</button>
+              >{{ t('settings.chatEncryption.revoke') }}</UiButton>
             </span>
           </li>
         </ul>
@@ -176,30 +178,45 @@ onMounted(() => void load())
         <h3 id="chat-history-transfer-heading" class="text-sm font-semibold text-white">{{ t('settings.chatEncryption.transferTitle') }}</h3>
         <p class="mt-1 text-sm text-flixer-muted">{{ t('settings.chatEncryption.transferDescription') }}</p>
         <form class="mt-4 flex flex-wrap items-end gap-3" @submit.prevent="syncHistory">
-          <label class="min-w-60 flex-1 text-xs font-medium text-flixer-muted">
-            {{ t('settings.chatEncryption.accountPassword') }}
-            <input v-model="historyPassword" type="password" autocomplete="current-password" required class="mt-1 w-full rounded border border-flixer-border bg-flixer-background px-3 py-2.5 text-sm text-white">
-          </label>
-          <button type="submit" class="rounded bg-white px-4 py-2.5 text-sm font-semibold text-flixer-background disabled:opacity-50" :disabled="historySyncing || !historyPassword">{{ historySyncing ? t('common.loading') : t('settings.chatEncryption.syncHistory') }}</button>
+          <UiPasswordInput
+            v-model="historyPassword"
+            :label="t('settings.chatEncryption.accountPassword')"
+            auto-complete="current-password"
+            required
+            class="min-w-60 flex-1"
+          />
+          <UiButton type="submit" variant="secondary" class="bg-white text-flixer-background hover:bg-white/85" :disabled="historySyncing || !historyPassword">{{ historySyncing ? t('common.loading') : t('settings.chatEncryption.syncHistory') }}</UiButton>
         </form>
         <div class="mt-4 grid gap-5 lg:grid-cols-2">
           <form class="space-y-3" @submit.prevent="exportHistory">
-            <label class="block text-xs font-medium text-flixer-muted">
-              {{ t('settings.chatEncryption.exportPassphrase') }}
-              <input v-model="exportPassphrase" type="password" autocomplete="new-password" minlength="12" required class="mt-1 w-full rounded border border-flixer-border bg-flixer-background px-3 py-2.5 text-sm text-white">
-            </label>
-            <button type="submit" class="rounded bg-white px-4 py-2 text-sm font-semibold text-flixer-background">{{ t('settings.chatEncryption.export') }}</button>
+            <UiPasswordInput
+              v-model="exportPassphrase"
+              :label="t('settings.chatEncryption.exportPassphrase')"
+              auto-complete="new-password"
+              minlength="12"
+              required
+            />
+            <UiButton type="submit" variant="secondary" size="sm" class="bg-white text-flixer-background hover:bg-white/85">{{ t('settings.chatEncryption.export') }}</UiButton>
           </form>
           <form class="space-y-3" @submit.prevent="importHistory">
-            <label class="block text-xs font-medium text-flixer-muted">
-              {{ t('settings.chatEncryption.transferFile') }}
-              <input type="file" accept=".flixer-chat-history,application/json" required class="mt-1 block w-full text-sm text-flixer-muted" @change="chooseTransfer">
-            </label>
-            <label class="block text-xs font-medium text-flixer-muted">
-              {{ t('settings.chatEncryption.importPassphrase') }}
-              <input v-model="importPassphrase" type="password" autocomplete="off" required class="mt-1 w-full rounded border border-flixer-border bg-flixer-background px-3 py-2.5 text-sm text-white">
-            </label>
-            <button type="submit" class="rounded bg-white/10 px-4 py-2 text-sm font-semibold text-white disabled:opacity-50" :disabled="!transferFile">{{ t('settings.chatEncryption.import') }}</button>
+            <div class="space-y-1.5">
+              <span class="block text-xs font-semibold text-flixer-muted">{{ t('settings.chatEncryption.transferFile') }}</span>
+              <div class="flex items-center gap-2">
+                <UiFileTrigger
+                  accept=".flixer-chat-history,application/json"
+                  :label="t('settings.chatEncryption.transferFile')"
+                  @change="chooseTransfer"
+                />
+                <span v-if="transferFile" class="truncate text-xs text-flixer-muted">{{ transferFile.name }}</span>
+              </div>
+            </div>
+            <UiPasswordInput
+              v-model="importPassphrase"
+              :label="t('settings.chatEncryption.importPassphrase')"
+              auto-complete="off"
+              required
+            />
+            <UiButton type="submit" variant="secondary" size="sm" :disabled="!transferFile">{{ t('settings.chatEncryption.import') }}</UiButton>
           </form>
         </div>
       </section>

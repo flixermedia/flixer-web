@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { Icon } from '@iconify/vue'
+import { Button } from '@ui-sdk/vue/button'
 import { computed, onMounted } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useRoute } from 'vue-router'
@@ -82,7 +83,7 @@ onMounted(() => {
     @send="sendMessage"
   >
     <template #header-actions>
-      <button
+      <Button
         v-if="roomOpen"
         type="button"
         class="rounded border border-red-500/40 bg-red-500/15 px-1.5 py-0.5 text-[10px] font-semibold text-red-200 transition hover:bg-red-500/30 disabled:opacity-60"
@@ -91,7 +92,7 @@ onMounted(() => {
         @click="endChat"
       >
         {{ isEndingChat ? t('admin.prioritySupport.endingChat') : t('admin.prioritySupport.endChat') }}
-      </button>
+      </Button>
     </template>
 
     <template v-if="sessionEnded" #footer-replace>
@@ -100,7 +101,7 @@ onMounted(() => {
           {{ t('admin.prioritySupport.sessionEndedBanner') }}
         </p>
         <div class="flex items-center justify-center gap-2">
-          <button
+          <Button
             v-if="messages.length > 0"
             type="button"
             class="flex items-center gap-1 rounded border border-flixer-border bg-flixer-background px-2.5 py-1 text-[11px] font-semibold text-flixer-text transition hover:bg-white/10"
@@ -108,14 +109,14 @@ onMounted(() => {
           >
             <Icon icon="lucide:download" class="size-3" aria-hidden="true" />
             <span>{{ t('admin.prioritySupport.downloadTranscript') }}</span>
-          </button>
-          <button
+          </Button>
+          <Button
             type="button"
             class="rounded bg-flixer-primary px-2.5 py-1 text-[11px] font-semibold text-white transition hover:bg-flixer-primary/80"
             @click="startNewSession"
           >
             {{ t('admin.prioritySupport.startNewSession') }}
-          </button>
+          </Button>
         </div>
       </div>
     </template>
@@ -133,7 +134,7 @@ onMounted(() => {
         <span class="min-w-0 flex-1 truncate text-[11px] text-flixer-muted">
           {{ t('admin.prioritySupport.screenshotAttached') }}
         </span>
-        <button
+        <Button
           type="button"
           class="rounded p-1 text-flixer-muted transition hover:bg-white/10 hover:text-white"
           :aria-label="t('admin.prioritySupport.removeScreenshot')"
@@ -141,12 +142,12 @@ onMounted(() => {
           @click="clearScreenshot"
         >
           <Icon icon="lucide:x" class="size-3.5" aria-hidden="true" />
-        </button>
+        </Button>
       </div>
     </template>
 
     <template #composer-actions>
-      <button
+      <Button
         type="button"
         class="flex items-center gap-1 rounded border border-flixer-border bg-flixer-background px-2 py-1 text-[11px] font-medium text-flixer-muted transition hover:text-flixer-text disabled:opacity-60"
         :disabled="isAttaching || isSending"
@@ -155,8 +156,8 @@ onMounted(() => {
       >
         <Icon icon="lucide:file-text" class="size-3" aria-hidden="true" />
         <span>{{ isAttaching ? t('admin.prioritySupport.gathering') : t('admin.prioritySupport.diagnosticsButton') }}</span>
-      </button>
-      <button
+      </Button>
+      <Button
         type="button"
         class="flex items-center gap-1 rounded border border-flixer-border bg-flixer-background px-2 py-1 text-[11px] font-medium text-flixer-muted transition hover:text-flixer-text disabled:opacity-60"
         :disabled="isCapturingScreenshot || isSending"
@@ -165,7 +166,7 @@ onMounted(() => {
       >
         <Icon icon="lucide:camera" class="size-3" aria-hidden="true" />
         <span>{{ isCapturingScreenshot ? t('admin.prioritySupport.capturing') : t('admin.prioritySupport.screenshotButton') }}</span>
-      </button>
+      </Button>
     </template>
   </FloatingChatWidget>
 </template>

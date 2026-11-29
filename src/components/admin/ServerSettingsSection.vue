@@ -7,6 +7,7 @@ import { describeRequestError } from '../../composables/useProfile'
 import { catchError } from '../../utils/catchError'
 import AdminSection from './AdminSection.vue'
 import AdminSkeleton from './AdminSkeleton.vue'
+import { Button } from '@ui-sdk/vue/button'
 import { Field, FieldDescription, FieldLabel } from '@ui-sdk/vue/field'
 import { Input } from '@ui-sdk/vue/input'
 import { Textarea } from '@ui-sdk/vue/textarea'
@@ -17,7 +18,7 @@ const saved = reactive({ name: '', banner: '' })
 const isLoading = ref(true)
 const isSaving = ref(false)
 
-const inputClass = 'mt-1 w-full rounded border border-flixer-border bg-flixer-background px-3 py-2 text-sm text-flixer-text'
+const inputClass = 'mt-1 w-full h-11 rounded border border-flixer-border bg-flixer-surface/50 px-3.5 text-sm text-flixer-text outline-none placeholder:text-flixer-muted/70 focus:border-flixer-accent/60 disabled:opacity-60'
 const button = 'rounded bg-flixer-primary px-4 py-1.5 text-xs font-semibold text-white transition hover:bg-flixer-primary/80 disabled:opacity-60'
 
 function text(value: unknown): string {
@@ -69,7 +70,7 @@ onMounted(load)
 <template>
   <AdminSection :title="t('admin.general.title')" :description="t('admin.general.description')">
     <template #actions>
-      <button type="button" :class="button" :disabled="isLoading || isSaving" @click="save">{{ t('common.save') }}</button>
+      <Button type="button" :class="button" :disabled="isLoading || isSaving" @click="save">{{ t('common.save') }}</Button>
     </template>
     <AdminSkeleton v-if="isLoading" variant="fields" :rows="2" />
     <div v-else class="grid gap-4">

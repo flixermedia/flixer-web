@@ -1,5 +1,8 @@
 <script setup lang="ts">
+import { Input } from '@ui-sdk/vue/input'
 import { onMounted, onUnmounted, reactive, ref } from 'vue'
+import UiButton from '../ui/UiButton.vue'
+import UiSelect from '../ui/UiSelect.vue'
 import { useI18n } from 'vue-i18n'
 import { listAdminScheduledTasks, runAdminScheduledTask, saveAdminScheduledTaskSchedule, stopAdminScheduledTask, type AdminScheduledTask, type AdminScheduledTaskState } from '../../api'
 import { describeRequestError } from '../../composables/useProfile'
@@ -164,34 +167,51 @@ onUnmounted(() => {
             <StatusPill :tone="stateTone[task.state]">
               {{ task.state === 'running' && task.progress !== undefined ? t('admin.tasks.running', { progress: task.progress }) : t(stateKeys[task.state]) }}
             </StatusPill>
-            <button v-if="task.state === 'running' || task.state === 'queued'" type="button" :disabled="busyId === task.id" class="inline-flex h-9 items-center justify-center rounded bg-red-500/15 px-4 text-xs font-semibold text-red-200 transition hover:bg-red-500/25 disabled:opacity-50" @click="stopTask(task)">{{ t('admin.tasks.stop') }}</button>
-            <button v-else type="button" :disabled="busyId === task.id" class="inline-flex h-9 items-center justify-center rounded bg-white/10 px-4 text-xs font-semibold transition hover:bg-white/15 disabled:opacity-50" @click="runTask(task)">{{ t('admin.tasks.runNow') }}</button>
+            <UiButton v-if="task.state === 'running' || task.state === 'queued'" type="button" variant="danger" size="sm" :disabled="busyId === task.id" @click="stopTask(task)">{{ t('admin.tasks.stop') }}</UiButton>
+            <UiButton v-else type="button" variant="secondary" size="sm" :disabled="busyId === task.id" @click="runTask(task)">{{ t('admin.tasks.runNow') }}</UiButton>
           </div>
         </div>
         <div v-if="task.state === 'running' && task.progress !== undefined" class="mt-3 h-1.5 overflow-hidden rounded bg-white/10">
           <div class="h-full rounded bg-flixer-primary" :style="{ width: `${task.progress}%` }"></div>
         </div>
         <div class="mt-3 flex flex-wrap items-center gap-2">
-          <select :value="scheduleDrafts[task.id].frequency" :aria-label="t('admin.tasks.frequency')" class="h-9 rounded border border-flixer-border bg-flixer-background px-2 text-sm text-flixer-text focus-visible:outline-2 focus-visible:outline-flixer-accent" @change="changeFrequency(task, ($event.target as HTMLSelectElement).value as ScheduleFrequency)">
-            <option value="hourly">{{ t('admin.tasks.hourly') }}</option>
-            <option value="daily">{{ t('admin.tasks.daily') }}</option>
-            <option value="weekly">{{ t('admin.tasks.weekly') }}</option>
-            <option value="monthly">{{ t('admin.tasks.monthly') }}</option>
-            <option value="custom">{{ t('admin.tasks.custom') }}</option>
-          </select>
-          <select v-if="scheduleDrafts[task.id].frequency === 'hourly'" v-model.number="scheduleDrafts[task.id].intervalHours" :aria-label="t('admin.tasks.everyHours')" class="h-9 rounded border border-flixer-border bg-flixer-background px-2 text-sm text-flixer-text focus-visible:outline-2 focus-visible:outline-flixer-accent" @change="updateSchedule(task)">
-            <option v-for="hours in [1, 2, 3, 4, 6, 8, 12]" :key="hours" :value="hours">{{ t('admin.tasks.everyNHours', { count: hours }) }}</option>
-          </select>
-          <select v-if="scheduleDrafts[task.id].frequency === 'weekly'" v-model.number="scheduleDrafts[task.id].dayOfWeek" :aria-label="t('admin.tasks.dayOfWeek')" class="h-9 rounded border border-flixer-border bg-flixer-background px-2 text-sm text-flixer-text focus-visible:outline-2 focus-visible:outline-flixer-accent" @change="updateSchedule(task)">
-            <option v-for="day in 7" :key="day - 1" :value="day - 1">{{ new Intl.DateTimeFormat(undefined, { weekday: 'short' }).format(new Date(Date.UTC(2024, 0, day + 6))) }}</option>
-          </select>
-          <select v-if="scheduleDrafts[task.id].frequency === 'monthly'" v-model.number="scheduleDrafts[task.id].dayOfMonth" :aria-label="t('admin.tasks.dayOfMonth')" class="h-9 rounded border border-flixer-border bg-flixer-background px-2 text-sm text-flixer-text focus-visible:outline-2 focus-visible:outline-flixer-accent" @change="updateSchedule(task)">
-            <option v-for="day in 31" :key="day" :value="day">{{ day }}</option>
-          </select>
-          <input v-if="scheduleDrafts[task.id].frequency !== 'hourly' && scheduleDrafts[task.id].frequency !== 'custom'" v-model="scheduleDrafts[task.id].time" type="time" :aria-label="t('admin.tasks.timeUtc')" :title="t('admin.tasks.timeUtc')" class="h-9 rounded border border-flixer-border bg-flixer-background px-2 text-sm text-flixer-text focus-visible:outline-2 focus-visible:outline-flixer-accent" @input="updateSchedule(task)" />
-          <input v-if="scheduleDrafts[task.id].frequency === 'custom'" v-model="scheduleDrafts[task.id].customCron" type="text" maxlength="128" :aria-label="t('admin.tasks.cron')" :title="t('admin.tasks.cronHint')" class="h-9 w-40 rounded border border-flixer-border bg-flixer-background px-2 font-mono text-sm text-flixer-text focus-visible:outline-2 focus-visible:outline-flixer-accent" @input="updateSchedule(task)" />
+          <UiSelect
+            :model-value="scheduleDrafts[task.id].frequency"
+            :aria-label="t('admin.tasks.frequency')"
+            :options="[
+              { value: 'hourly', label: t('admin.tasks.hourly') },
+              { value: 'daily', label: t('admin.tasks.daily') },
+              { value: 'weekly', label: t('admin.tasks.weekly') },
+              { value: 'monthly', label: t('admin.tasks.monthly') },
+              { value: 'custom', label: t('admin.tasks.custom') },
+            ]"
+            @update:model-value="changeFrequency(task, $event as ScheduleFrequency)"
+          />
+          <UiSelect
+            v-if="scheduleDrafts[task.id].frequency === 'hourly'"
+            :model-value="String(scheduleDrafts[task.id].intervalHours)"
+            :aria-label="t('admin.tasks.everyHours')"
+            :options="[1, 2, 3, 4, 6, 8, 12].map((hours) => ({ value: String(hours), label: t('admin.tasks.everyNHours', { count: hours }) }))"
+            @update:model-value="(v) => { scheduleDrafts[task.id].intervalHours = Number(v); updateSchedule(task) }"
+          />
+          <UiSelect
+            v-if="scheduleDrafts[task.id].frequency === 'weekly'"
+            :model-value="String(scheduleDrafts[task.id].dayOfWeek)"
+            :aria-label="t('admin.tasks.dayOfWeek')"
+            :options="Array.from({ length: 7 }, (_, i) => ({ value: String(i), label: new Intl.DateTimeFormat(undefined, { weekday: 'short' }).format(new Date(Date.UTC(2024, 0, i + 7))) }))"
+            @update:model-value="(v) => { scheduleDrafts[task.id].dayOfWeek = Number(v); updateSchedule(task) }"
+          />
+          <UiSelect
+            v-if="scheduleDrafts[task.id].frequency === 'monthly'"
+            :model-value="String(scheduleDrafts[task.id].dayOfMonth)"
+            :aria-label="t('admin.tasks.dayOfMonth')"
+            :options="Array.from({ length: 31 }, (_, i) => ({ value: String(i + 1), label: String(i + 1) }))"
+            @update:model-value="(v) => { scheduleDrafts[task.id].dayOfMonth = Number(v); updateSchedule(task) }"
+          />
+          <Input v-if="scheduleDrafts[task.id].frequency !== 'hourly' && scheduleDrafts[task.id].frequency !== 'custom'" v-model="scheduleDrafts[task.id].time" type="time" :aria-label="t('admin.tasks.timeUtc')" :title="t('admin.tasks.timeUtc')" class="h-9 rounded border border-flixer-border bg-flixer-background px-2 text-sm text-flixer-text focus-visible:outline-2 focus-visible:outline-flixer-accent" @update:model-value="updateSchedule(task)" />
+          <Input v-if="scheduleDrafts[task.id].frequency === 'custom'" v-model="scheduleDrafts[task.id].customCron" type="text" maxlength="128" :aria-label="t('admin.tasks.cron')" :title="t('admin.tasks.cronHint')" class="h-9 w-40 rounded border border-flixer-border bg-flixer-background px-2 font-mono text-sm text-flixer-text focus-visible:outline-2 focus-visible:outline-flixer-accent" @update:model-value="updateSchedule(task)" />
           <span class="text-xs text-flixer-muted">UTC</span>
-          <button type="button" :disabled="!isDirty(task) || savingId === task.id" class="inline-flex h-9 items-center justify-center rounded bg-white/10 px-3 text-xs font-semibold transition hover:bg-white/15 disabled:cursor-not-allowed disabled:opacity-50" @click="saveSchedule(task)">{{ savingId === task.id ? t('admin.tasks.saving') : t('admin.tasks.saveSchedule') }}</button>
+          <UiButton type="button" variant="secondary" size="sm" :disabled="!isDirty(task) || savingId === task.id" @click="saveSchedule(task)">{{ savingId === task.id ? t('admin.tasks.saving') : t('admin.tasks.saveSchedule') }}</UiButton>
           <AdminToggle v-model="drafts[task.id].enabled" :label="t('admin.tasks.enabled')" compact class="ml-auto shrink-0" @update:model-value="updateDraft(task)" />
         </div>
         <div class="mt-2 text-xs">

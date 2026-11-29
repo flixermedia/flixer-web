@@ -13,9 +13,12 @@ import MobileTabBar from '../components/home/MobileTabBar.vue'
 import ClampedText from '../components/ui/ClampedText.vue'
 import UserAvatar from '../components/ui/UserAvatar.vue'
 import MusicBanner from '../components/ui/MusicBanner.vue'
+import InfiniteScrollSentinel from '../components/ui/InfiniteScrollSentinel.vue'
 import PlaylistEditorModal from '../components/PlaylistEditorModal.vue'
 import { getMobileTabs } from '../composables/homeNav'
+import { useWindowedList } from '../composables/useWindowedList'
 import { useAudioPlayer, type QueueTrack } from '../composables/useAudioPlayer'
+import { useOfflineDownloads } from '../composables/useOfflineDownloads'
 import { catchError } from '../utils/catchError'
 import { runOptimistic } from '../utils/optimistic'
 
@@ -24,12 +27,35 @@ const route = useRoute()
 const router = useRouter()
 const mobileTabs = computed(getMobileTabs)
 const player = useAudioPlayer()
+const offlineDownloads = useOfflineDownloads()
+const playlistDownloadStats = computed(() => {
+  const list = tracks.value
+  if (list.length === 0) return { total: 0, active: 0, done: 0 }
+  const active = list.filter((tr) => offlineDownloads.taskFor(tr.id) !== null).length
+  const done = list.filter((tr) => offlineDownloads.isDownloaded(tr.id)).length
+  return { total: list.length, active, done }
+})
+function downloadPlaylist() {
+  offlineDownloads.enqueueBatch(
+    tracks.value.map((tr) => ({
+      id: tr.id,
+      type: 'track' as const,
+      title: tr.title,
+      subtitle: tr.artist ?? tr.subtitle,
+      albumId: tr.albumId ?? null,
+      albumTitle: tr.album ?? null,
+      art: tr.imageIndex === null ? null : { itemId: tr.imageItemId, index: tr.imageIndex, version: tr.imageUpdatedAt },
+    })),
+    'audio',
+  )
+}
 const playlist = ref<(PlaylistSummary & { isOwner: boolean; tracks: PlaylistTrack[] }) | null>(null)
 const loading = ref(true)
 const missing = ref(false)
 const failed = ref(false)
 const busy = ref<string | null>(null)
 const tracks = computed(() => playlist.value?.tracks ?? [])
+const { visibleItems: visibleTracks, hasMore: hasMoreTracks, setSentinel: setTracksSentinel } = useWindowedList(tracks, 40)
 const totalSeconds = computed(() => tracks.value.reduce((sum, track) => sum + (track.durationSeconds ?? 0), 0))
 const stats = computed(() => [
   { label: t('social.tracks'), value: tracks.value.length },
@@ -193,8 +219,14 @@ watch(
               </RouterLink>
               <ClampedText v-if="playlist.description" :text="playlist.description" :title="playlist.name" class="mt-3 max-w-2xl text-sm text-flixer-text/90" />
               <div class="mt-4 flex flex-wrap gap-2">
-                <button type="button" class="rounded bg-white px-4 py-2 text-sm font-bold text-flixer-background transition hover:bg-white/85 disabled:opacity-50" :disabled="!tracks.length" @click="playFrom()">{{ t('social.playAll') }}</button>
-                <button type="button" class="rounded bg-white/10 px-4 py-2 text-sm font-semibold text-white transition hover:bg-white/20 disabled:opacity-50" :disabled="tracks.length < 2" @click="shuffle">{{ t('social.shuffle') }}</button>
+                <Button type="button" class="h-auto rounded border-0 bg-white px-4 py-2 text-sm font-bold text-flixer-background transition hover:bg-white/85 disabled:opacity-50" :disabled="!tracks.length" @click="playFrom()">{{ t('social.playAll') }}</Button>
+                <Button type="button" class="h-auto rounded border-0 bg-white/10 px-4 py-2 text-sm font-semibold text-white transition hover:bg-white/20 disabled:opacity-50" :disabled="tracks.length < 2" @click="shuffle">{{ t('social.shuffle') }}</Button>
+                <Button type="button" class="inline-flex h-auto items-center gap-1.5 rounded border-0 bg-white/10 px-4 py-2 text-sm font-semibold text-white transition hover:bg-white/20 disabled:opacity-50" :disabled="!tracks.length" @click="downloadPlaylist">
+                  <span v-if="playlistDownloadStats.active > 0" class="size-4 animate-spin rounded-full border-2 border-white/30 border-t-white" aria-hidden="true"></span>
+                  <Icon v-else :icon="playlistDownloadStats.total > 0 && playlistDownloadStats.done === playlistDownloadStats.total ? 'lucide:check-circle-2' : 'lucide:download'" class="size-4" aria-hidden="true" />
+                  <span v-if="playlistDownloadStats.active > 0">{{ playlistDownloadStats.done }}/{{ playlistDownloadStats.total }}</span>
+                  <span v-else>{{ playlistDownloadStats.total > 0 && playlistDownloadStats.done === playlistDownloadStats.total ? t('downloads.downloaded') : t('downloads.download') }}</span>
+                </Button>
                 <Button v-if="owner" type="button" class="h-auto rounded border-0 bg-white/10 px-4 py-2 text-sm font-semibold text-white transition hover:bg-white/20" @click="void edit()">{{ t('social.editPlaylist') }}</Button>
                 <Button v-if="owner" type="button" class="h-auto rounded border-0 bg-red-500/15 px-4 py-2 text-sm font-semibold text-red-200 transition hover:bg-red-500/25" @click="void removePlaylist()">{{ t('social.deletePlaylist') }}</Button>
               </div>
@@ -218,11 +250,11 @@ watch(
               ><span v-if="owner" class="hidden w-24 md:block" />
             </div>
             <ol class="divide-y divide-white/5">
-              <li v-for="(track, index) in tracks" :key="track.id" class="group grid grid-cols-[2rem_minmax(0,1fr)_3rem] items-center gap-3 px-3 py-2 transition motion-reduce:transition-none hover:bg-white/10 md:grid-cols-[2rem_minmax(0,2fr)_minmax(0,1.5fr)_3rem_auto]">
-                <button type="button" class="grid size-8 place-items-center rounded text-xs tabular-nums text-flixer-muted hover:text-white" :aria-label="t('social.playTrackFrom', { title: track.title })" @click="playFrom(index)">
+              <li v-for="(track, index) in visibleTracks" :key="track.id" class="group grid grid-cols-[2rem_minmax(0,1fr)_3rem] items-center gap-3 px-3 py-2 transition motion-reduce:transition-none hover:bg-white/10 md:grid-cols-[2rem_minmax(0,2fr)_minmax(0,1.5fr)_3rem_auto]">
+                <Button type="button" class="grid size-8 place-items-center rounded border-0 bg-transparent p-0 text-xs tabular-nums text-flixer-muted hover:bg-transparent hover:text-white" :aria-label="t('social.playTrackFrom', { title: track.title })" @click="playFrom(index)">
                   <span class="group-hover:hidden">{{ index + 1 }}</span>
                   <Icon icon="lucide:play" class="hidden size-4 text-white group-hover:block" aria-hidden="true" />
-                </button>
+                </Button>
                 <RouterLink :to="{ name: 'media-item', params: { id: track.id } }" class="flex min-w-0 items-center gap-3">
                   <span class="block size-10 shrink-0 overflow-hidden rounded bg-flixer-surface"><AuthImage v-if="track.imageIndex !== null" scope="library" :item-id="track.imageItemId" :index="track.imageIndex" :version="track.imageUpdatedAt" :width="80" :alt="track.title" /></span>
                   <span class="min-w-0"
@@ -232,13 +264,14 @@ watch(
                 <span class="hidden truncate text-sm text-flixer-muted md:block">{{ track.album }}</span>
                 <span class="text-right text-xs tabular-nums text-flixer-muted">{{ formatDuration(track.durationSeconds) }}</span>
                 <span v-if="owner" class="flex w-24 justify-end gap-1 md:opacity-0 md:transition md:group-hover:opacity-100 md:focus-within:opacity-100">
-                  <button type="button" class="grid size-7 place-items-center rounded text-flixer-muted hover:bg-white/10 hover:text-white disabled:opacity-40" :disabled="index === 0 || busy === 'order'" :aria-label="t('social.moveUp')" @click="move(index, -1)">↑</button>
-                  <button type="button" class="grid size-7 place-items-center rounded text-flixer-muted hover:bg-white/10 hover:text-white disabled:opacity-40" :disabled="index === tracks.length - 1 || busy === 'order'" :aria-label="t('social.moveDown')" @click="move(index, 1)">↓</button>
-                  <button type="button" class="grid size-7 place-items-center rounded text-flixer-muted hover:bg-red-500/15 hover:text-red-200" :disabled="busy === track.id" :aria-label="t('social.removeTrack')" @click="removeTrack(track)">×</button>
+                  <Button type="button" class="grid size-7 place-items-center rounded border-0 bg-transparent p-0 text-flixer-muted hover:bg-white/10 hover:text-white disabled:opacity-40" :disabled="index === 0 || busy === 'order'" :aria-label="t('social.moveUp')" @click="move(index, -1)">↑</Button>
+                  <Button type="button" class="grid size-7 place-items-center rounded border-0 bg-transparent p-0 text-flixer-muted hover:bg-white/10 hover:text-white disabled:opacity-40" :disabled="index === tracks.length - 1 || busy === 'order'" :aria-label="t('social.moveDown')" @click="move(index, 1)">↓</Button>
+                  <Button type="button" class="grid size-7 place-items-center rounded border-0 bg-transparent p-0 text-flixer-muted hover:bg-red-500/15 hover:text-red-200" :disabled="busy === track.id" :aria-label="t('social.removeTrack')" @click="removeTrack(track)">×</Button>
                 </span>
               </li>
             </ol>
           </div>
+          <InfiniteScrollSentinel :has-more="hasMoreTracks" :set-sentinel="setTracksSentinel" />
         </section>
       </section>
     </main>

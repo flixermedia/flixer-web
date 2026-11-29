@@ -90,8 +90,8 @@ const manifestOptions: Partial<ManifestOptions> | false = isInvitesMode
 
 const workboxOptions: Partial<GenerateSWOptions> = {
 	globPatterns: ["**/*.{js,css,html,png,woff2,mp3}", "favicon.svg", "icons.svg"],
-	// The code editor is admin-only and large, so it is cached on first use instead of at install.
-	globIgnores: ["**/*monaco*", "**/editor.worker*", "**/MonacoEditor*"],
+	// Heavy admin, scanner, and adaptive-player bundles are cached on first use instead of at install.
+	globIgnores: ["**/*monaco*", "**/editor.worker*", "**/MonacoEditor*", "**/*shaka*", "**/*charts*", "**/*zxing*", "**/*flag-icons*"],
 	maximumFileSizeToCacheInBytes: 4 * 1024 * 1024,
 	navigateFallback: "/index.html",
 	navigateFallbackDenylist: [/^\/api\//],
@@ -142,6 +142,14 @@ export default defineConfig({
 					},
 			output: {
 				entryFileNames: (chunk) => (chunk.name === "push-sw" ? "push-sw.js" : "assets/[name]-[hash].js"),
+				manualChunks(id) {
+					if (id.includes("node_modules/shaka-player")) return "shaka";
+					if (id.includes("node_modules/ts-mls") || id.includes("node_modules/@hpke")) return "mls";
+					if (id.includes("node_modules/nuxt-charts") || id.includes("node_modules/vccs") || id.includes("node_modules/d3-")) return "charts";
+					if (id.includes("node_modules/@ui-sdk") || id.includes("node_modules/reka-ui")) return "ui-sdk";
+					if (id.includes("node_modules/vue/") || id.includes("node_modules/@vue/") || id.includes("node_modules/vue-router") || id.includes("node_modules/vue-i18n")) return "vue-core";
+					return undefined;
+				},
 			},
 		},
 	},
@@ -170,14 +178,7 @@ export default defineConfig({
 						},
 						configureServer(server: import("vite").ViteDevServer) {
 							server.middlewares.use((req, _res, next) => {
-								if (
-									req.url === "/" ||
-									req.url === "/index.html" ||
-									req.url?.startsWith("/admin") ||
-									req.url?.startsWith("/invite") ||
-									req.url?.startsWith("/verify") ||
-									req.url?.startsWith("/login")
-								) {
+								if (req.url === "/" || req.url === "/index.html" || req.url?.startsWith("/admin") || req.url?.startsWith("/invite") || req.url?.startsWith("/verify") || req.url?.startsWith("/login")) {
 									req.url = "/index.invites.html";
 								}
 								next();
@@ -190,7 +191,7 @@ export default defineConfig({
 	// Preview serves on the dev port too; host, https and the proxy are inherited from `server`.
 	preview: {
 		host: "0.0.0.0",
-		port: 5173,
+		port: 5175,
 		strictPort: true,
 		allowedHosts: true,
 		...(hasOriginCert ? { https: { cert: readFileSync(certPath), key: readFileSync(keyPath) } } : {}),

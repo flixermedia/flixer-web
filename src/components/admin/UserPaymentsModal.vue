@@ -1,6 +1,8 @@
 <script setup lang="ts">
 import { ModalContent, ModalDescription, ModalRoot, ModalTitle, useModalContext } from '@kolirt/vue-modal'
+import { Input } from '@ui-sdk/vue/input'
 import { computed, onMounted, ref } from 'vue'
+import UiButton from '../ui/UiButton.vue'
 import { useI18n } from 'vue-i18n'
 import { cancelAdminSubscription, createGrant, getAdminUserPayments, refundOrder, removeUserCard, revokeGrant, waiveUserSignup, type AccountLevel, type AdminUser, type AdminUserPayments, type ContentScope, type MyOrder } from '../../api'
 import { confirmAction } from '../../composables/confirm'
@@ -8,7 +10,7 @@ import { notify } from '../../composables/notify'
 import { usePaymentFormat } from '../../composables/usePaymentFormat'
 import { describeRequestError } from '../../composables/useProfile'
 import { catchError } from '../../utils/catchError'
-import { adminInput, dangerButton, primaryButton, secondaryButton } from './payments/adminPaymentStyles'
+import { adminInput } from './payments/adminPaymentStyles'
 import ScopePicker from './payments/ScopePicker.vue'
 import StatusPill from './StatusPill.vue'
 import UserAvatar from '../ui/UserAvatar.vue'
@@ -124,7 +126,7 @@ const heading = 'text-sm font-semibold'
             <p class="mt-0.5 text-sm text-flixer-muted">{{ t(`payments.admin.userPayments.level.${data.level}`) }}</p>
             <div v-if="data.signupPending" class="mt-3 flex flex-wrap items-center justify-between gap-3 rounded border border-amber-500/30 bg-amber-500/10 p-3">
               <p class="min-w-0 flex-1 text-sm text-amber-200">{{ t('payments.admin.userPayments.signupPending') }}</p>
-              <button type="button" :class="secondaryButton" :disabled="busy === 'waive'" @click="waive">{{ t('payments.admin.userPayments.waive') }}</button>
+              <UiButton type="button" variant="secondary" size="sm" :disabled="busy === 'waive'" @click="waive">{{ t('payments.admin.userPayments.waive') }}</UiButton>
             </div>
           </section>
 
@@ -141,8 +143,8 @@ const heading = 'text-sm font-semibold'
                   <p class="text-xs text-flixer-muted">{{ money(sub.amountMinor, sub.currency) }} · {{ sub.cancelAtPeriodEnd || sub.status === 'canceled' ? t('payments.admin.userPayments.endsOn', { date: dateTime(sub.periodEnd) }) : t('payments.admin.userPayments.renews', { date: dateTime(sub.periodEnd) }) }}</p>
                 </div>
                 <div v-if="sub.status !== 'canceled' && sub.status !== 'expired'" class="flex gap-2">
-                  <button v-if="!sub.cancelAtPeriodEnd" type="button" :class="secondaryButton" :disabled="busy === sub.id" @click="cancelSubscription(sub.id, sub.planName, false)">{{ t('payments.admin.cancelSubscription') }}</button>
-                  <button type="button" :class="dangerButton" :disabled="busy === sub.id" @click="cancelSubscription(sub.id, sub.planName, true)">{{ t('payments.admin.cancelNow') }}</button>
+                  <UiButton v-if="!sub.cancelAtPeriodEnd" type="button" variant="secondary" size="sm" :disabled="busy === sub.id" @click="cancelSubscription(sub.id, sub.planName, false)">{{ t('payments.admin.cancelSubscription') }}</UiButton>
+                  <UiButton type="button" variant="danger" size="sm" :disabled="busy === sub.id" @click="cancelSubscription(sub.id, sub.planName, true)">{{ t('payments.admin.cancelNow') }}</UiButton>
                 </div>
               </li>
             </ul>
@@ -160,7 +162,7 @@ const heading = 'text-sm font-semibold'
                     {{ entry.rentalNotStarted ? t('payments.admin.userPayments.notStarted') : entry.expiresAt ? t('payments.admin.expiresOn', { date: dateTime(entry.expiresAt) }) : t('payments.admin.neverExpires') }}
                   </p>
                 </div>
-                <button type="button" :class="dangerButton" :disabled="busy === entry.id" @click="revoke(entry.id)">{{ t('payments.admin.revoke') }}</button>
+                <UiButton type="button" variant="danger" size="sm" :disabled="busy === entry.id" @click="revoke(entry.id)">{{ t('payments.admin.revoke') }}</UiButton>
               </li>
             </ul>
             <form class="mt-4 space-y-3 border-t border-flixer-border pt-4" @submit.prevent="grant">
@@ -171,10 +173,10 @@ const heading = 'text-sm font-semibold'
               <ScopePicker v-model="scopes" :label="t('payments.admin.grantScope')" />
               <label class="block text-sm font-medium sm:w-1/2">
                 {{ t('payments.admin.grantHours') }}
-                <input v-model.number="hours" type="number" min="1" max="87600" :placeholder="t('payments.admin.neverExpires')" :class="[adminInput, 'mt-2 w-full']" />
+                <Input :model-value="hours === null ? '' : String(hours)" type="number" min="1" max="87600" :placeholder="t('payments.admin.neverExpires')" :class="[adminInput, 'mt-2 w-full']" @update:model-value="hours = $event === '' ? null : Number($event)" />
               </label>
               <div class="flex justify-end">
-                <button type="submit" :class="primaryButton" :disabled="busy === 'grant' || scopes.length === 0">{{ t('payments.admin.grant') }}</button>
+                <UiButton type="submit" variant="primary" size="sm" :disabled="busy === 'grant' || scopes.length === 0">{{ t('payments.admin.grant') }}</UiButton>
               </div>
             </form>
           </section>
@@ -191,7 +193,7 @@ const heading = 'text-sm font-semibold'
                   </p>
                   <p class="text-xs text-flixer-muted">{{ String(method.expMonth).padStart(2, '0') }}/{{ String(method.expYear).slice(-2) }}</p>
                 </div>
-                <button type="button" :class="dangerButton" :disabled="busy === method.id" @click="removeCard(method)">{{ t('payments.admin.userPayments.removeCard') }}</button>
+                <UiButton type="button" variant="danger" size="sm" :disabled="busy === method.id" @click="removeCard(method)">{{ t('payments.admin.userPayments.removeCard') }}</UiButton>
               </li>
             </ul>
           </section>
@@ -206,7 +208,7 @@ const heading = 'text-sm font-semibold'
                   <p class="text-xs text-flixer-muted">{{ dateTime(order.createdAt) }} · {{ money(order.totalMinor, order.currency) }}<template v-if="order.refundedMinor > 0"> · {{ t('payments.billing.refunded', { amount: money(order.refundedMinor, order.currency) }) }}</template></p>
                 </div>
                 <StatusPill :tone="orderTone(order.status)">{{ t(`payments.orderStatus.${order.status}`) }}</StatusPill>
-                <button v-if="refundable(order)" type="button" :class="dangerButton" :disabled="busy === order.id" @click="refund(order)">{{ t('payments.admin.refund') }}</button>
+                <UiButton v-if="refundable(order)" type="button" variant="danger" size="sm" :disabled="busy === order.id" @click="refund(order)">{{ t('payments.admin.refund') }}</UiButton>
               </li>
             </ul>
           </section>
@@ -214,7 +216,7 @@ const heading = 'text-sm font-semibold'
       </div>
 
       <footer class="flex shrink-0 justify-end border-t border-flixer-border px-6 py-4">
-        <button type="button" class="flex h-11 items-center justify-center rounded bg-flixer-primary px-6 text-sm font-semibold text-white transition hover:brightness-110 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-flixer-accent disabled:opacity-60" @click="close()">{{ t('common.close') }}</button>
+        <UiButton type="button" variant="primary" @click="close()">{{ t('common.close') }}</UiButton>
       </footer>
     </ModalContent>
   </ModalRoot>

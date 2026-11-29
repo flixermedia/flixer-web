@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { Button } from "@ui-sdk/vue/button";
+import { Input } from "@ui-sdk/vue/input";
 import { computed, onBeforeUnmount, onMounted, ref } from "vue";
 import { useI18n } from "vue-i18n";
 import { useRoute, useRouter } from "vue-router";
@@ -418,11 +420,11 @@ function enterFlixer() {
 
 				<div v-if="isPlexInvite" class="mt-6 flex flex-col gap-4">
 					<template v-if="plexState === 'idle' || plexState === 'starting'">
-						<button type="button" class="flex h-12 items-center justify-center gap-2 rounded bg-[#e5a00d] text-sm font-semibold text-[#18181b] shadow-lg transition hover:brightness-110 disabled:cursor-wait disabled:opacity-60" :disabled="plexState === 'starting'" :aria-busy="plexState === 'starting'" @click="beginPlexSignIn">
+						<Button type="button" class="flex h-12 items-center justify-center gap-2 rounded border-0 bg-[#e5a00d] text-sm font-semibold text-[#18181b] shadow-lg transition hover:bg-[#e5a00d] hover:brightness-110 disabled:cursor-wait disabled:opacity-60" :disabled="plexState === 'starting'" :aria-busy="plexState === 'starting'" @click="beginPlexSignIn">
 							<span v-if="plexState === 'starting'" class="size-4 animate-spin rounded-full border-2 border-[#18181b]/40 border-t-[#18181b]" aria-hidden="true"></span>
 							<Icon v-else icon="lucide:external-link" class="size-4" aria-hidden="true" />
 							<span>{{ plexState === "starting" ? t("invite.plex.opening") : t("invite.plex.signInButton") }}</span>
-						</button>
+						</Button>
 						<p class="text-center text-xs text-flixer-muted">{{ t("invite.plex.accountHint") }}</p>
 					</template>
 
@@ -436,9 +438,9 @@ function enterFlixer() {
 							<Icon icon="lucide:external-link" class="size-4" aria-hidden="true" />
 							<span>{{ t("invite.plex.reopenWindow") }}</span>
 						</a>
-						<button type="button" class="flex h-10 items-center justify-center rounded border border-flixer-border text-xs font-semibold text-flixer-muted transition hover:bg-white/5 hover:text-flixer-text" @click="resetPlexAuth">
+						<Button type="button" class="flex h-10 items-center justify-center rounded border border-flixer-border bg-transparent text-xs font-semibold text-flixer-muted transition hover:bg-white/5 hover:text-flixer-text" @click="resetPlexAuth">
 							{{ t("common.cancel") }}
-						</button>
+						</Button>
 					</template>
 
 					<template v-else-if="plexState === 'connected' && plexAccount">
@@ -451,45 +453,45 @@ function enterFlixer() {
 								<p class="truncate text-sm font-semibold">{{ plexAccount.displayName }}</p>
 								<p class="truncate text-xs text-flixer-muted">{{ plexAccount.email }}</p>
 							</div>
-							<button type="button" class="shrink-0 text-xs font-semibold text-flixer-accent hover:underline" :disabled="isSubmitting" @click="resetPlexAuth">
+							<Button type="button" class="h-auto shrink-0 border-0 bg-transparent p-0 text-xs font-semibold text-flixer-accent hover:bg-transparent hover:underline" :disabled="isSubmitting" @click="resetPlexAuth">
 								{{ t("invite.plex.switchAccount") }}
-							</button>
+							</Button>
 						</div>
 
-						<button type="button" class="flex h-12 items-center justify-center gap-2 rounded bg-gradient-to-r from-flixer-primary to-flixer-secondary text-sm font-semibold text-white shadow-lg shadow-flixer-primary/20 transition hover:brightness-110 disabled:cursor-wait disabled:opacity-60" :disabled="isSubmitting" :aria-busy="isSubmitting" @click="submitPlex">
+						<Button type="button" class="flex h-12 items-center justify-center gap-2 rounded border-0 bg-gradient-to-r from-flixer-primary to-flixer-secondary text-sm font-semibold text-white shadow-lg shadow-flixer-primary/20 transition hover:brightness-110 disabled:cursor-wait disabled:opacity-60" :disabled="isSubmitting" :aria-busy="isSubmitting" @click="submitPlex">
 							<span>{{ isSubmitting ? t("auth.creatingAccount") : invite?.paymentRequired ? t("payments.signup.continue") : t("invite.accept") }}</span>
 							<span v-if="isSubmitting" class="size-4 animate-spin rounded-full border-2 border-white/40 border-t-white" aria-hidden="true"></span>
-						</button>
+						</Button>
 					</template>
 				</div>
 
 				<form v-else class="mt-6 flex flex-col gap-4" @submit.prevent="submit">
 					<AuthField id="invite-display-name" :label="t('auth.displayName')">
-						<input id="invite-display-name" v-model="displayName" type="text" name="displayName" autocomplete="nickname" maxlength="64" class="h-full min-w-0 flex-1 bg-transparent px-3 text-sm text-flixer-text outline-none placeholder:text-flixer-muted/70" />
+						<Input id="invite-display-name" v-model="displayName" type="text" name="displayName" autocomplete="nickname" maxlength="64" class="h-full min-w-0 flex-1 border-0 bg-transparent px-3 text-sm text-flixer-text outline-none placeholder:text-flixer-muted/70" />
 					</AuthField>
 					<AuthField id="invite-username" :label="t('auth.username')">
-						<input id="invite-username" v-model.trim="username" type="text" name="username" autocomplete="username" autocapitalize="none" autocorrect="off" spellcheck="false" minlength="3" maxlength="64" pattern="[a-zA-Z0-9_.\-]+" required class="h-full min-w-0 flex-1 bg-transparent px-3 text-sm text-flixer-text outline-none placeholder:text-flixer-muted/70" />
+						<Input id="invite-username" v-model.trim="username" type="text" name="username" autocomplete="username" autocapitalize="none" autocorrect="off" spellcheck="false" minlength="3" maxlength="64" pattern="[a-zA-Z0-9_.\-]+" required class="h-full min-w-0 flex-1 border-0 bg-transparent px-3 text-sm text-flixer-text outline-none placeholder:text-flixer-muted/70" />
 					</AuthField>
 					<AuthField id="invite-email" :label="t('auth.email')">
-						<input id="invite-email" v-model.trim="email" type="email" name="email" autocomplete="email" autocapitalize="none" autocorrect="off" spellcheck="false" maxlength="254" required class="h-full min-w-0 flex-1 bg-transparent px-3 text-sm text-flixer-text outline-none placeholder:text-flixer-muted/70" />
+						<Input id="invite-email" v-model.trim="email" type="email" name="email" autocomplete="email" autocapitalize="none" autocorrect="off" spellcheck="false" maxlength="254" required class="h-full min-w-0 flex-1 border-0 bg-transparent px-3 text-sm text-flixer-text outline-none placeholder:text-flixer-muted/70" />
 					</AuthField>
 					<AuthField id="invite-password" :label="t('auth.password')">
-						<input id="invite-password" v-model="password" :type="isPasswordVisible ? 'text' : 'password'" name="password" :placeholder="t('auth.passwordMinimumPlaceholder')" autocomplete="new-password" minlength="8" maxlength="128" required class="h-full min-w-0 flex-1 bg-transparent px-3 text-sm text-flixer-text outline-none placeholder:text-flixer-muted/70" />
+						<Input id="invite-password" v-model="password" :type="isPasswordVisible ? 'text' : 'password'" name="password" :placeholder="t('auth.passwordMinimumPlaceholder')" autocomplete="new-password" minlength="8" maxlength="128" required class="h-full min-w-0 flex-1 border-0 bg-transparent px-3 text-sm text-flixer-text outline-none placeholder:text-flixer-muted/70" />
 						<template #trailing>
-							<button class="grid size-11 shrink-0 place-items-center rounded-r-lg text-flixer-muted transition hover:text-flixer-accent" type="button" :aria-label="isPasswordVisible ? t('auth.hidePassword') : t('auth.showPassword')" @click="isPasswordVisible = !isPasswordVisible">
+							<Button class="grid size-11 shrink-0 place-items-center rounded-r-lg border-0 bg-transparent p-0 text-flixer-muted transition hover:bg-transparent hover:text-flixer-accent" type="button" :aria-label="isPasswordVisible ? t('auth.hidePassword') : t('auth.showPassword')" @click="isPasswordVisible = !isPasswordVisible">
 								<Icon :icon="isPasswordVisible ? 'lucide:eye-off' : 'lucide:eye'" class="size-[18px]" aria-hidden="true" />
-							</button>
+							</Button>
 						</template>
 					</AuthField>
 
-					<button class="mt-2 flex h-12 items-center justify-center gap-2 rounded bg-gradient-to-r from-flixer-primary to-flixer-secondary text-sm font-semibold text-white shadow-lg shadow-flixer-primary/20 transition hover:brightness-110 disabled:cursor-wait disabled:opacity-60" type="submit" :disabled="isSubmitting" :aria-busy="isSubmitting">
+					<Button class="mt-2 flex h-12 items-center justify-center gap-2 rounded border-0 bg-gradient-to-r from-flixer-primary to-flixer-secondary text-sm font-semibold text-white shadow-lg shadow-flixer-primary/20 transition hover:brightness-110 disabled:cursor-wait disabled:opacity-60" type="submit" :disabled="isSubmitting" :aria-busy="isSubmitting">
 						<span>{{ isSubmitting ? t("auth.creatingAccount") : invite?.paymentRequired ? t("payments.signup.continue") : t("invite.accept") }}</span>
 						<span v-if="isSubmitting" class="size-4 animate-spin rounded-full border-2 border-white/40 border-t-white" aria-hidden="true"></span>
-					</button>
+					</Button>
 
-					<button type="button" class="text-center text-xs font-semibold text-flixer-accent underline-offset-2 hover:underline" @click="openLoginStep">
+					<Button type="button" class="h-auto border-0 bg-transparent p-0 text-center text-xs font-semibold text-flixer-accent underline-offset-2 hover:bg-transparent hover:underline" @click="openLoginStep">
 						{{ t("invite.alreadyHaveAccount") }}
-					</button>
+					</Button>
 				</form>
 			</template>
 
@@ -500,25 +502,25 @@ function enterFlixer() {
 
 				<form class="mt-6 flex flex-col gap-4" @submit.prevent="submitLogin">
 					<AuthField id="invite-login-username" :label="t('invite.loginIdentifier')">
-						<input id="invite-login-username" v-model.trim="loginUsername" type="text" name="username" autocomplete="username" autocapitalize="none" autocorrect="off" spellcheck="false" maxlength="254" required class="h-full min-w-0 flex-1 bg-transparent px-3 text-sm text-flixer-text outline-none placeholder:text-flixer-muted/70" />
+						<Input id="invite-login-username" v-model.trim="loginUsername" type="text" name="username" autocomplete="username" autocapitalize="none" autocorrect="off" spellcheck="false" maxlength="254" required class="h-full min-w-0 flex-1 border-0 bg-transparent px-3 text-sm text-flixer-text outline-none placeholder:text-flixer-muted/70" />
 					</AuthField>
 					<AuthField id="invite-login-password" :label="t('auth.password')">
-						<input id="invite-login-password" v-model="loginPassword" :type="isLoginPasswordVisible ? 'text' : 'password'" name="password" autocomplete="current-password" maxlength="128" required class="h-full min-w-0 flex-1 bg-transparent px-3 text-sm text-flixer-text outline-none placeholder:text-flixer-muted/70" />
+						<Input id="invite-login-password" v-model="loginPassword" :type="isLoginPasswordVisible ? 'text' : 'password'" name="password" autocomplete="current-password" maxlength="128" required class="h-full min-w-0 flex-1 border-0 bg-transparent px-3 text-sm text-flixer-text outline-none placeholder:text-flixer-muted/70" />
 						<template #trailing>
-							<button class="grid size-11 shrink-0 place-items-center rounded-r-lg text-flixer-muted transition hover:text-flixer-accent" type="button" :aria-label="isLoginPasswordVisible ? t('auth.hidePassword') : t('auth.showPassword')" @click="isLoginPasswordVisible = !isLoginPasswordVisible">
+							<Button class="grid size-11 shrink-0 place-items-center rounded-r-lg border-0 bg-transparent p-0 text-flixer-muted transition hover:bg-transparent hover:text-flixer-accent" type="button" :aria-label="isLoginPasswordVisible ? t('auth.hidePassword') : t('auth.showPassword')" @click="isLoginPasswordVisible = !isLoginPasswordVisible">
 								<Icon :icon="isLoginPasswordVisible ? 'lucide:eye-off' : 'lucide:eye'" class="size-[18px]" aria-hidden="true" />
-							</button>
+							</Button>
 						</template>
 					</AuthField>
 
-					<button class="mt-2 flex h-12 items-center justify-center gap-2 rounded bg-gradient-to-r from-flixer-primary to-flixer-secondary text-sm font-semibold text-white shadow-lg shadow-flixer-primary/20 transition hover:brightness-110 disabled:cursor-wait disabled:opacity-60" type="submit" :disabled="isSubmitting" :aria-busy="isSubmitting">
+					<Button class="mt-2 flex h-12 items-center justify-center gap-2 rounded border-0 bg-gradient-to-r from-flixer-primary to-flixer-secondary text-sm font-semibold text-white shadow-lg shadow-flixer-primary/20 transition hover:brightness-110 disabled:cursor-wait disabled:opacity-60" type="submit" :disabled="isSubmitting" :aria-busy="isSubmitting">
 						<span>{{ isSubmitting ? t("invite.signingIn") : t("invite.loginSubmit") }}</span>
 						<span v-if="isSubmitting" class="size-4 animate-spin rounded-full border-2 border-white/40 border-t-white" aria-hidden="true"></span>
-					</button>
+					</Button>
 
-					<button v-if="!isClaimed" type="button" class="text-center text-xs font-semibold text-flixer-accent underline-offset-2 hover:underline" @click="step = 'form'">
+					<Button v-if="!isClaimed" type="button" class="h-auto border-0 bg-transparent p-0 text-center text-xs font-semibold text-flixer-accent underline-offset-2 hover:bg-transparent hover:underline" @click="step = 'form'">
 						{{ t("common.back") }}
-					</button>
+					</Button>
 				</form>
 			</template>
 
@@ -533,13 +535,13 @@ function enterFlixer() {
 				<p class="mt-3 text-center text-xs text-flixer-muted">{{ t("auth.cantFindEmail") }}</p>
 
 				<div v-if="verificationResendToken" class="mt-6 flex flex-col gap-2">
-					<button type="button" class="flex h-11 items-center justify-center gap-2 rounded bg-gradient-to-r from-flixer-primary to-flixer-secondary text-sm font-semibold text-white transition hover:brightness-110 disabled:cursor-wait disabled:opacity-60" :disabled="isResendingVerification" :aria-busy="isResendingVerification" @click="resendVerification">
+					<Button type="button" class="flex h-11 items-center justify-center gap-2 rounded border-0 bg-gradient-to-r from-flixer-primary to-flixer-secondary text-sm font-semibold text-white transition hover:brightness-110 disabled:cursor-wait disabled:opacity-60" :disabled="isResendingVerification" :aria-busy="isResendingVerification" @click="resendVerification">
 						<span>{{ isResendingVerification ? t("invite.resendingVerification") : t("invite.resendVerification") }}</span>
 						<span v-if="isResendingVerification" class="size-4 animate-spin rounded-full border-2 border-white/40 border-t-white" aria-hidden="true"></span>
-					</button>
-					<button type="button" class="flex h-10 items-center justify-center rounded border border-flixer-border text-xs font-semibold text-flixer-text transition hover:bg-flixer-border/40" @click="step = isClaimed && !isPlexInvite ? 'login' : 'form'">
+					</Button>
+					<Button type="button" class="flex h-10 items-center justify-center rounded border border-flixer-border bg-transparent text-xs font-semibold text-flixer-text transition hover:bg-flixer-border/40" @click="step = isClaimed && !isPlexInvite ? 'login' : 'form'">
 						{{ t("invite.backToForm") }}
-					</button>
+					</Button>
 				</div>
 			</template>
 
@@ -550,14 +552,14 @@ function enterFlixer() {
 
 				<div class="mt-6 flex flex-col gap-4">
 					<template v-if="plexState === 'idle' || plexState === 'starting'">
-						<button type="button" class="flex h-12 items-center justify-center gap-2 rounded bg-[#e5a00d] text-sm font-semibold text-[#18181b] shadow-lg transition hover:brightness-110 disabled:cursor-wait disabled:opacity-60" :disabled="plexState === 'starting'" :aria-busy="plexState === 'starting'" @click="beginPlexSignIn">
+						<Button type="button" class="flex h-12 items-center justify-center gap-2 rounded border-0 bg-[#e5a00d] text-sm font-semibold text-[#18181b] shadow-lg transition hover:bg-[#e5a00d] hover:brightness-110 disabled:cursor-wait disabled:opacity-60" :disabled="plexState === 'starting'" :aria-busy="plexState === 'starting'" @click="beginPlexSignIn">
 							<span v-if="plexState === 'starting'" class="size-4 animate-spin rounded-full border-2 border-[#18181b]/40 border-t-[#18181b]" aria-hidden="true"></span>
 							<Icon v-else icon="lucide:external-link" class="size-4" aria-hidden="true" />
 							<span>{{ plexState === "starting" ? t("invite.plex.opening") : t("invite.plex.signInButton") }}</span>
-						</button>
-						<button type="button" class="flex h-10 items-center justify-center rounded border border-flixer-border text-xs font-semibold text-flixer-muted transition hover:bg-white/5 hover:text-flixer-text" @click="step = 'done'">
+						</Button>
+						<Button type="button" class="flex h-10 items-center justify-center rounded border border-flixer-border bg-transparent text-xs font-semibold text-flixer-muted transition hover:bg-white/5 hover:text-flixer-text" @click="step = 'done'">
 							Skip for now
-						</button>
+						</Button>
 					</template>
 
 					<template v-else-if="plexState === 'waiting'">
@@ -570,9 +572,9 @@ function enterFlixer() {
 							<Icon icon="lucide:external-link" class="size-4" aria-hidden="true" />
 							<span>{{ t("invite.plex.reopenWindow") }}</span>
 						</a>
-						<button type="button" class="flex h-10 items-center justify-center rounded border border-flixer-border text-xs font-semibold text-flixer-muted transition hover:bg-white/5 hover:text-flixer-text" @click="resetPlexAuth">
+						<Button type="button" class="flex h-10 items-center justify-center rounded border border-flixer-border bg-transparent text-xs font-semibold text-flixer-muted transition hover:bg-white/5 hover:text-flixer-text" @click="resetPlexAuth">
 							{{ t("common.cancel") }}
-						</button>
+						</Button>
 					</template>
 
 					<template v-else-if="plexState === 'connected' && plexAccount">
@@ -585,15 +587,15 @@ function enterFlixer() {
 								<p class="truncate text-sm font-semibold">{{ plexAccount.displayName }}</p>
 								<p class="truncate text-xs text-flixer-muted">{{ plexAccount.email }}</p>
 							</div>
-							<button type="button" class="shrink-0 text-xs font-semibold text-flixer-accent hover:underline" :disabled="isSubmitting" @click="resetPlexAuth">
+							<Button type="button" class="h-auto shrink-0 border-0 bg-transparent p-0 text-xs font-semibold text-flixer-accent hover:bg-transparent hover:underline" :disabled="isSubmitting" @click="resetPlexAuth">
 								{{ t("invite.plex.switchAccount") }}
-							</button>
+							</Button>
 						</div>
 
-						<button type="button" class="flex h-12 items-center justify-center gap-2 rounded bg-gradient-to-r from-flixer-primary to-flixer-secondary text-sm font-semibold text-white shadow-lg shadow-flixer-primary/20 transition hover:brightness-110 disabled:cursor-wait disabled:opacity-60" :disabled="isSubmitting" :aria-busy="isSubmitting" @click="submitPlex">
+						<Button type="button" class="flex h-12 items-center justify-center gap-2 rounded border-0 bg-gradient-to-r from-flixer-primary to-flixer-secondary text-sm font-semibold text-white shadow-lg shadow-flixer-primary/20 transition hover:brightness-110 disabled:cursor-wait disabled:opacity-60" :disabled="isSubmitting" :aria-busy="isSubmitting" @click="submitPlex">
 							<span>{{ isSubmitting ? "Connecting Plex..." : "Link Plex Account" }}</span>
 							<span v-if="isSubmitting" class="size-4 animate-spin rounded-full border-2 border-white/40 border-t-white" aria-hidden="true"></span>
-						</button>
+						</Button>
 					</template>
 				</div>
 			</template>
@@ -624,9 +626,9 @@ function enterFlixer() {
 					<a v-if="plexCloudUrl" :href="plexCloudUrl" target="_blank" rel="noopener noreferrer" class="flex h-11 items-center justify-center rounded border border-flixer-border text-sm font-semibold text-flixer-text transition hover:bg-flixer-border/40">
 						{{ t("invite.openPlexCloud") }}
 					</a>
-					<button type="button" class="flex h-11 items-center justify-center rounded text-sm font-semibold transition" :class="destinationUrl ? 'border border-flixer-border text-flixer-text hover:bg-flixer-border/40' : 'bg-gradient-to-r from-flixer-primary to-flixer-secondary text-white hover:brightness-110'" @click="enterFlixer">
+					<Button type="button" class="flex h-11 items-center justify-center rounded text-sm font-semibold transition" :class="destinationUrl ? 'border border-flixer-border bg-transparent text-flixer-text hover:bg-flixer-border/40' : 'border-0 bg-gradient-to-r from-flixer-primary to-flixer-secondary text-white hover:brightness-110'" @click="enterFlixer">
 						{{ t("invite.continueToFlixer") }}
-					</button>
+					</Button>
 				</div>
 			</template>
 		</div>

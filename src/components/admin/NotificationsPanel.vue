@@ -1,5 +1,10 @@
 <script setup lang="ts">
+import { Input } from '@ui-sdk/vue/input'
+import { Radio, RadioGroup } from '@ui-sdk/vue/radio'
 import { computed, onMounted, ref } from 'vue'
+import UiButton from '../ui/UiButton.vue'
+import UiCheckbox from '../ui/UiCheckbox.vue'
+import UiTextarea from '../ui/UiTextarea.vue'
 import { useI18n } from 'vue-i18n'
 import { listAdminUsers, listSettings, sendAdminNotification, updateSetting, type AdminUser, type SettingRequestValue } from '../../api'
 import { notify } from '../../composables/notify'
@@ -19,7 +24,7 @@ const selected = ref<string[]>([])
 const query = ref('')
 const isSending = ref(false)
 
-const inputClass = 'w-full rounded border border-flixer-border bg-flixer-background px-3 py-2 text-sm outline-none transition focus:border-flixer-accent'
+const inputClass = 'w-full h-11 rounded border border-flixer-border bg-flixer-surface/50 px-3.5 text-sm text-flixer-text outline-none placeholder:text-flixer-muted/70 focus:border-flixer-accent/60 disabled:opacity-60'
 
 const filtered = computed(() => {
   const needle = query.value.trim().toLowerCase()
@@ -132,21 +137,23 @@ async function send() {
 
       <fieldset class="flex flex-col gap-2 text-sm">
         <legend class="mb-1 font-medium">{{ t('admin.notifications.settings.prompt') }}</legend>
-        <label class="flex items-start gap-2">
-          <input type="radio" name="prompt" class="mt-1 accent-flixer-accent" :checked="promptMode === 'button'" @change="setPromptMode('button')" />
-          <span>{{ t('admin.notifications.settings.promptButton') }}<span class="block text-xs text-flixer-muted">{{ t('admin.notifications.settings.promptButtonHelp') }}</span></span>
-        </label>
-        <label class="flex items-start gap-2">
-          <input type="radio" name="prompt" class="mt-1 accent-flixer-accent" :checked="promptMode === 'load'" @change="setPromptMode('load')" />
-          <span>{{ t('admin.notifications.settings.promptLoad') }}<span class="block text-xs text-flixer-muted">{{ t('admin.notifications.settings.promptLoadHelp') }}</span></span>
-        </label>
+        <RadioGroup :model-value="promptMode" class="flex flex-col gap-2" @update:model-value="setPromptMode($event as 'button' | 'load')">
+          <label class="flex cursor-pointer items-start gap-2">
+            <Radio value="button" class="mt-1 size-4 rounded-full border border-flixer-border data-[state=checked]:border-flixer-accent data-[state=checked]:bg-flixer-accent" />
+            <span>{{ t('admin.notifications.settings.promptButton') }}<span class="block text-xs text-flixer-muted">{{ t('admin.notifications.settings.promptButtonHelp') }}</span></span>
+          </label>
+          <label class="flex cursor-pointer items-start gap-2">
+            <Radio value="load" class="mt-1 size-4 rounded-full border border-flixer-border data-[state=checked]:border-flixer-accent data-[state=checked]:bg-flixer-accent" />
+            <span>{{ t('admin.notifications.settings.promptLoad') }}<span class="block text-xs text-flixer-muted">{{ t('admin.notifications.settings.promptLoadHelp') }}</span></span>
+          </label>
+        </RadioGroup>
       </fieldset>
 
       <form class="flex flex-col gap-1 text-sm" @submit.prevent="saveSubject">
         <label for="vapid-subject">{{ t('admin.notifications.settings.subject') }}</label>
         <div class="flex gap-2">
-          <input id="vapid-subject" v-model="subject" placeholder="mailto:admin@example.com" :class="inputClass" />
-          <button type="submit" :disabled="isSavingSubject || subject.trim() === savedSubject" class="shrink-0 rounded bg-flixer-primary px-4 py-2 text-sm font-semibold text-white transition hover:bg-flixer-primary/80 disabled:opacity-60">{{ t('admin.notifications.settings.save') }}</button>
+          <Input id="vapid-subject" v-model="subject" placeholder="mailto:admin@example.com" :class="inputClass" />
+          <UiButton type="submit" variant="primary" size="sm" :disabled="isSavingSubject || subject.trim() === savedSubject" class="shrink-0">{{ t('admin.notifications.settings.save') }}</UiButton>
         </div>
         <span class="text-xs text-flixer-muted">{{ t('admin.notifications.settings.subjectHelp') }}</span>
       </form>
@@ -157,42 +164,44 @@ async function send() {
     <form class="flex max-w-xl flex-col gap-4" @submit.prevent="send">
       <label class="flex flex-col gap-1 text-sm">
         {{ t('admin.notifications.titleLabel') }}
-        <input v-model="title" maxlength="120" required :class="inputClass" />
+        <Input v-model="title" maxlength="120" required :class="inputClass" />
       </label>
-      <label class="flex flex-col gap-1 text-sm">
-        {{ t('admin.notifications.bodyLabel') }}
-        <textarea v-model="body" maxlength="500" rows="3" required :class="inputClass"></textarea>
-      </label>
+      <UiTextarea v-model="body" :label="t('admin.notifications.bodyLabel')" maxlength="500" rows="3" required />
       <label class="flex flex-col gap-1 text-sm">
         {{ t('admin.notifications.urlLabel') }}
-        <input v-model="url" placeholder="/search" :class="inputClass" />
+        <Input v-model="url" placeholder="/search" :class="inputClass" />
         <span class="text-xs" :class="urlValid ? 'text-flixer-muted' : 'text-red-400'">{{ urlValid ? t('admin.notifications.urlHelp') : t('admin.notifications.invalidUrl') }}</span>
       </label>
 
       <fieldset class="flex flex-col gap-2 text-sm">
         <legend class="mb-1">{{ t('admin.notifications.recipients') }}</legend>
-        <label class="flex items-center gap-2"><input v-model="everyone" type="radio" :value="true" class="accent-flixer-accent" />{{ t('admin.notifications.everyone') }}</label>
-        <label class="flex items-center gap-2"><input v-model="everyone" type="radio" :value="false" class="accent-flixer-accent" />{{ t('admin.notifications.selected') }}</label>
+        <RadioGroup :model-value="everyone ? 'everyone' : 'selected'" class="flex flex-col gap-2" @update:model-value="everyone = $event === 'everyone'">
+          <label class="flex cursor-pointer items-center gap-2">
+            <Radio value="everyone" class="size-4 rounded-full border border-flixer-border data-[state=checked]:border-flixer-accent data-[state=checked]:bg-flixer-accent" />
+            {{ t('admin.notifications.everyone') }}
+          </label>
+          <label class="flex cursor-pointer items-center gap-2">
+            <Radio value="selected" class="size-4 rounded-full border border-flixer-border data-[state=checked]:border-flixer-accent data-[state=checked]:bg-flixer-accent" />
+            {{ t('admin.notifications.selected') }}
+          </label>
+        </RadioGroup>
       </fieldset>
 
       <div v-if="!everyone" class="flex flex-col gap-2">
-        <input v-model="query" type="search" :placeholder="t('admin.notifications.searchUsers')" :class="inputClass" />
+        <Input v-model="query" type="search" :placeholder="t('admin.notifications.searchUsers')" :class="inputClass" />
         <p class="text-xs text-flixer-muted">{{ selected.length === 0 ? t('admin.notifications.noUsers') : t('admin.notifications.selectedCount', { count: selected.length }) }}</p>
         <ul class="max-h-60 overflow-y-auto rounded border border-flixer-border">
-          <li v-for="user in filtered" :key="user.id">
-            <label class="flex cursor-pointer items-center gap-3 px-3 py-2 text-sm transition hover:bg-white/5">
-              <input type="checkbox" class="accent-flixer-accent" :checked="selected.includes(user.id)" @change="toggle(user.id)" />
-              <span class="font-medium">{{ user.displayName }}</span>
-              <span class="text-xs text-flixer-muted">{{ user.username }}</span>
-            </label>
+          <li v-for="user in filtered" :key="user.id" class="flex items-center gap-3 px-3 py-2 text-sm transition hover:bg-white/5">
+            <UiCheckbox :model-value="selected.includes(user.id)" :label="user.displayName" @update:model-value="toggle(user.id)" />
+            <span class="text-xs text-flixer-muted">{{ user.username }}</span>
           </li>
         </ul>
       </div>
 
       <div>
-        <button type="submit" :disabled="!canSend" class="rounded bg-flixer-primary px-4 py-2 text-sm font-semibold text-white transition hover:bg-flixer-primary/80 disabled:opacity-60">
+        <UiButton type="submit" variant="primary" size="sm" :disabled="!canSend">
           {{ isSending ? t('admin.notifications.sending') : t('admin.notifications.send') }}
-        </button>
+        </UiButton>
       </div>
     </form>
   </AdminSection>

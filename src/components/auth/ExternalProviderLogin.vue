@@ -1,5 +1,9 @@
 <script setup lang="ts">
+import { Button } from '@ui-sdk/vue/button'
+import { Input } from '@ui-sdk/vue/input'
 import { onMounted, ref } from 'vue'
+import UiButton from '../ui/UiButton.vue'
+import UiPasswordInput from '../ui/UiPasswordInput.vue'
 import { useI18n } from 'vue-i18n'
 import { externalDirectoryLogin, listExternalAuthProviders, type ExternalAuthProvider, type ExternalAuthResult } from '../../api'
 import { beginExternalOAuth } from '../../composables/externalOAuth'
@@ -44,34 +48,31 @@ async function signIn() {
             {{ t('externalAuth.title') }}
         </h2>
         <div v-if="!selected" class="grid gap-2" :class="providers.length > 1 ? 'sm:grid-cols-2' : 'grid-cols-1'">
-            <button v-for="provider in providers" :key="`${provider.id}:${provider.type}`" type="button"
+            <Button v-for="provider in providers" :key="`${provider.id}:${provider.type}`" type="button"
                 class="flex h-10 items-center justify-center gap-2 rounded border border-flixer-border bg-flixer-background/60 px-3 text-xs font-medium text-flixer-text transition hover:border-flixer-accent/50 hover:bg-flixer-surface disabled:opacity-50"
                 :disabled="busy" @click="select(provider)">
                 <Icon icon="lucide:log-in" class="size-3.5 shrink-0 text-flixer-muted" aria-hidden="true" />
                 <span class="truncate">{{ t('externalAuth.signInWith', { name: provider.name }) }}</span>
-            </button>
+            </Button>
         </div>
         <form v-else class="mt-4 space-y-3.5" @submit.prevent="signIn">
             <label class="block text-xs font-medium text-flixer-text/85">
                 {{ t('externalAuth.username') }}
-                <input v-model.trim="username" type="text" autocomplete="username" maxlength="254" required
+                <Input v-model.trim="username" type="text" autocomplete="username" maxlength="254" required
                     class="mt-1.5 h-11 w-full rounded border border-flixer-border bg-flixer-background/70 px-3 text-sm text-flixer-text outline-none focus:border-flixer-accent focus:ring-2 focus:ring-flixer-accent/15" />
             </label>
             <label class="block text-xs font-medium text-flixer-text/85">
                 {{ t('externalAuth.password') }}
-                <input v-model="password" type="password" autocomplete="current-password" maxlength="1024" required
-                    class="mt-1.5 h-11 w-full rounded border border-flixer-border bg-flixer-background/70 px-3 text-sm text-flixer-text outline-none focus:border-flixer-accent focus:ring-2 focus:ring-flixer-accent/15" />
+                <UiPasswordInput v-model="password" autocomplete="current-password" required class="mt-1.5" />
             </label>
             <div class="flex gap-2 pt-1">
-                <button type="submit" :disabled="busy"
-                    class="h-10 rounded bg-flixer-primary px-4 text-xs font-semibold text-white transition hover:brightness-110 disabled:opacity-50">
+                <UiButton type="submit" variant="primary" size="sm" :disabled="busy">
                     {{ t('externalAuth.signIn') }}
-                </button>
-                <button type="button"
-                    class="h-10 rounded border border-flixer-border px-4 text-xs font-medium text-flixer-muted transition hover:text-flixer-text"
+                </UiButton>
+                <UiButton type="button" variant="outline" size="sm"
                     @click="selected = null; password = ''; emit('selection', false)">
                     {{ t('common.cancel') }}
-                </button>
+                </UiButton>
             </div>
         </form>
     </div>

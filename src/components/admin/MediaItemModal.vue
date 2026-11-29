@@ -1,6 +1,10 @@
 <script setup lang="ts">
+import { Button } from '@ui-sdk/vue/button'
 import { Input } from '@ui-sdk/vue/input'
 import { Textarea } from '@ui-sdk/vue/textarea'
+import UiButton from '../ui/UiButton.vue'
+import UiFileTrigger from '../ui/UiFileTrigger.vue'
+import UiSelect from '../ui/UiSelect.vue'
 import { ModalClosedError, ModalContent, ModalDescription, ModalRoot, ModalTitle, openModal, useModalContext } from '@kolirt/vue-modal'
 import { computed, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
@@ -36,7 +40,6 @@ const imageBusy = ref(false)
 const recoveryBusy = ref(false)
 const changed = ref(false)
 const newImageType = ref<MediaImageType>('poster')
-const fileInput = ref<HTMLInputElement | null>(null)
 
 const title = ref('')
 const sortTitle = ref('')
@@ -196,10 +199,8 @@ async function save() {
   }
 }
 
-async function onFileChosen(event: Event) {
-  const input = event.target as HTMLInputElement
-  const file = input.files?.[0]
-  input.value = ''
+async function onFileChosen(files: File[]) {
+  const file = files[0]
   if (!file || !item.value) return
   if (!ACCEPTED_IMAGES.split(',').includes(file.type)) {
     imageError.value = t('admin.media.imageInvalidType')
@@ -291,20 +292,20 @@ void load()
           </label>
           <label class="flex flex-col gap-1 text-xs text-flixer-muted">
             {{ t('admin.media.fieldYear') }}
-            <input v-model.number="year" type="number" min="0" :class="inputClass" />
+            <Input :model-value="year === null ? '' : String(year)" type="number" min="0" :class="inputClass" @update:model-value="year = $event === '' ? null : Number($event)" />
           </label>
           <label v-if="hasSeasonNumber" class="flex flex-col gap-1 text-xs text-flixer-muted">
             {{ t('admin.media.fieldSeason') }}
-            <input v-model.number="seasonNumber" type="number" min="0" :class="inputClass" />
+            <Input :model-value="seasonNumber === null ? '' : String(seasonNumber)" type="number" min="0" :class="inputClass" @update:model-value="seasonNumber = $event === '' ? null : Number($event)" />
           </label>
           <template v-if="hasEpisodeNumbers">
             <label class="flex flex-col gap-1 text-xs text-flixer-muted">
               {{ t('admin.media.fieldEpisode') }}
-              <input v-model.number="episodeNumber" type="number" min="0" :class="inputClass" />
+              <Input :model-value="episodeNumber === null ? '' : String(episodeNumber)" type="number" min="0" :class="inputClass" @update:model-value="episodeNumber = $event === '' ? null : Number($event)" />
             </label>
             <label class="flex flex-col gap-1 text-xs text-flixer-muted">
               {{ t('admin.media.fieldEpisodeEnd') }}
-              <input v-model.number="episodeEndNumber" type="number" min="0" :class="inputClass" />
+              <Input :model-value="episodeEndNumber === null ? '' : String(episodeEndNumber)" type="number" min="0" :class="inputClass" @update:model-value="episodeEndNumber = $event === '' ? null : Number($event)" />
             </label>
           </template>
           <label class="flex flex-col gap-1 text-xs text-flixer-muted sm:col-span-2">
@@ -317,8 +318,8 @@ void load()
           <div class="flex flex-wrap items-end justify-between gap-3">
             <h3 class="text-xs font-semibold text-flixer-muted">{{ t('admin.media.providerIds') }}</h3>
             <div class="flex items-center gap-2">
-              <input v-model="newProviderName" type="text" maxlength="32" :aria-label="t('admin.media.providerIdName')" :placeholder="t('admin.media.providerIdName')" :class="inputClass" class="py-1 text-xs" @keydown.enter.prevent="addProviderField" />
-              <button type="button" class="rounded bg-white/10 px-3 py-1 text-xs font-semibold transition hover:bg-white/15" @click="addProviderField">{{ t('admin.media.addProviderId') }}</button>
+              <Input v-model="newProviderName" type="text" maxlength="32" :aria-label="t('admin.media.providerIdName')" :placeholder="t('admin.media.providerIdName')" :class="inputClass" class="py-1 text-xs" @keydown.enter.prevent="addProviderField" />
+              <UiButton type="button" variant="secondary" size="xs" @click="addProviderField">{{ t('admin.media.addProviderId') }}</UiButton>
             </div>
           </div>
           <div class="mt-3 grid gap-3 sm:grid-cols-2">
@@ -332,20 +333,21 @@ void load()
         <section v-if="item.type === 'movie' || item.type === 'series'" class="rounded border border-flixer-border p-3 text-sm">
           <h3 class="font-semibold">{{ t('admin.media.recoverTitle') }}</h3>
           <p class="mt-1 text-flixer-muted">{{ t('admin.media.recoverDescription') }}</p>
-          <button type="button" :disabled="recoveryBusy" class="mt-3 rounded bg-white/10 px-3 py-1 text-xs font-semibold transition hover:bg-white/15 disabled:opacity-50" @click="recoverSources">
+          <UiButton type="button" variant="secondary" size="xs" :disabled="recoveryBusy" class="mt-3" @click="recoverSources">
             {{ t('admin.media.recoverAction') }}
-          </button>
+          </UiButton>
         </section>
 
         <section :aria-label="t('admin.media.images')">
           <div class="flex flex-wrap items-end justify-between gap-3">
             <h3 class="text-xs font-semibold text-flixer-muted">{{ t('admin.media.images') }}</h3>
             <div class="flex items-center gap-2">
-              <select v-model="newImageType" :aria-label="t('admin.media.imageType')" :class="inputClass" class="py-1 text-xs">
-                <option v-for="option in MEDIA_IMAGE_TYPES" :key="option" :value="option">{{ t(`admin.media.imageTypes.${option}`) }}</option>
-              </select>
-              <button type="button" :disabled="imageBusy" class="rounded bg-white/10 px-3 py-1 text-xs font-semibold transition hover:bg-white/15 disabled:opacity-50" @click="fileInput?.click()">{{ t('admin.media.addImage') }}</button>
-              <input ref="fileInput" type="file" :accept="ACCEPTED_IMAGES" class="hidden" @change="onFileChosen" />
+              <UiSelect
+                v-model="newImageType"
+                :aria-label="t('admin.media.imageType')"
+                :options="MEDIA_IMAGE_TYPES.map((option) => ({ value: option, label: t(`admin.media.imageTypes.${option}`) }))"
+              />
+              <UiFileTrigger :accept="ACCEPTED_IMAGES" :disabled="imageBusy" :label="t('admin.media.addImage')" @change="onFileChosen" />
             </div>
           </div>
           <p v-if="imageError" role="alert" class="mt-2 text-xs text-red-300">{{ imageError }}</p>
@@ -359,7 +361,7 @@ void load()
               <p class="flex items-center justify-between gap-1 text-[11px] text-flixer-muted">
                 <StatusPill v-if="image.manual" tone="accent">{{ t('admin.media.imageManual') }}</StatusPill>
                 <span v-else class="truncate">{{ image.provider }}</span>
-                <button v-if="image.manual" type="button" :disabled="imageBusy" class="text-red-300 hover:underline disabled:opacity-50" @click="removeImage(image.index)">{{ t('admin.media.removeImage') }}</button>
+                <Button v-if="image.manual" type="button" :disabled="imageBusy" class="text-red-300 hover:underline disabled:opacity-50" @click="removeImage(image.index)">{{ t('admin.media.removeImage') }}</Button>
               </p>
             </li>
           </ul>
@@ -380,9 +382,9 @@ void load()
       </form>
 
       <div class="flixer-modal-actions mt-5 flex shrink-0 justify-end gap-2">
-        <button v-if="hasChapterEditor" type="button" class="mr-auto rounded bg-white/10 px-4 py-1.5 text-xs font-semibold transition hover:bg-white/15" @click="openChapters">{{ t('mediaItem.manageChapters') }}</button>
-        <button v-if="item" type="submit" form="media-item-form" :disabled="!canSave" class="rounded bg-flixer-primary px-4 py-1.5 text-xs font-semibold text-white transition hover:bg-flixer-primary/80 disabled:opacity-50">{{ t('admin.media.save') }}</button>
-        <button type="button" class="rounded bg-white/10 px-4 py-1.5 text-xs font-semibold transition hover:bg-white/15" @click="changed ? confirm(true) : close()">{{ t('admin.media.cancel') }}</button>
+        <UiButton v-if="hasChapterEditor" type="button" variant="secondary" size="sm" class="mr-auto" @click="openChapters">{{ t('mediaItem.manageChapters') }}</UiButton>
+        <UiButton v-if="item" type="submit" form="media-item-form" variant="primary" size="sm" :disabled="!canSave">{{ t('admin.media.save') }}</UiButton>
+        <UiButton type="button" variant="secondary" size="sm" @click="changed ? confirm(true) : close()">{{ t('admin.media.cancel') }}</UiButton>
       </div>
     </ModalContent>
   </ModalRoot>

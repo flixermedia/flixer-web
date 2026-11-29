@@ -10,7 +10,7 @@ import { describeRequestError } from "../../../composables/useProfile";
 import { catchError } from "../../../utils/catchError";
 import AdminSection from "../AdminSection.vue";
 import StatusPill from "../StatusPill.vue";
-import { dangerButton, primaryButton, secondaryButton } from "./adminPaymentStyles";
+import UiButton from "../../ui/UiButton.vue";
 import ProductEditModal from "./ProductEditModal.vue";
 
 const props = defineProps<{ currency: string; currencies: string[] }>();
@@ -49,7 +49,7 @@ onMounted(load);
 <template>
 	<AdminSection :title="t('payments.admin.products')" :description="t('payments.admin.productsHint')">
 		<template #actions>
-			<button type="button" :class="primaryButton" @click="edit()">{{ t("payments.admin.newProduct") }}</button>
+			<UiButton type="button" variant="primary" size="sm" @click="edit()">{{ t("payments.admin.newProduct") }}</UiButton>
 		</template>
 
 		<p v-if="!loading && products.length === 0" class="text-sm text-flixer-muted">{{ t("payments.admin.noProducts") }}</p>
@@ -65,8 +65,8 @@ onMounted(load);
 						{{ scopeLabel(product) }} · {{ product.prices.map((entry) => price(entry)).join(", ") }}<template v-if="product.kind === 'rent' && product.rentalHours"> · {{ hours(product.rentalHours) }}</template>
 					</p>
 				</div>
-				<button type="button" :class="secondaryButton" @click="edit(product)">{{ t("payments.admin.edit") }}</button>
-				<button type="button" :class="dangerButton" @click="remove(product)">{{ t("common.delete") }}</button>
+				<UiButton type="button" variant="secondary" size="xs" @click="edit(product)">{{ t("payments.admin.edit") }}</UiButton>
+				<UiButton type="button" variant="danger" size="xs" @click="remove(product)">{{ t("common.delete") }}</UiButton>
 			</li>
 		</ul>
 	</AdminSection>

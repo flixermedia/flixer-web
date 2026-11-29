@@ -1,6 +1,11 @@
 <script setup lang="ts">
 import { ModalContent, ModalDescription, ModalRoot, ModalTitle, useModalContext } from '@kolirt/vue-modal'
+import { Button } from '@ui-sdk/vue/button'
+import { Checkbox } from '@ui-sdk/vue/checkbox'
+import { Input } from '@ui-sdk/vue/input'
 import { computed, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
+import UiButton from '../ui/UiButton.vue'
+import UiPasswordInput from '../ui/UiPasswordInput.vue'
 import { useI18n } from 'vue-i18n'
 import { getAccessOptions, getUserAccess, listMediaLibraries, previewUserAccess, saveUserAccess, type AccessOptions, type AccessPreview, type AccessSchedule, type AdminUser, type MediaLibrary, type ScheduleWindow } from '../../api'
 import { notify } from '../../composables/notify'
@@ -167,9 +172,8 @@ async function refreshPreview() {
   }
 }
 
-const secondaryButton = 'flex h-11 items-center justify-center rounded border border-flixer-border px-5 text-sm font-semibold text-flixer-text transition hover:bg-white/5 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-flixer-accent disabled:opacity-60'
 const chip = 'inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-medium'
-const input = 'w-full rounded border border-flixer-border bg-flixer-background px-3 py-2 text-sm focus-visible:outline-2 focus-visible:outline-flixer-accent'
+const input = 'w-full h-11 rounded border border-flixer-border bg-flixer-surface/50 px-3.5 text-sm text-flixer-text outline-none placeholder:text-flixer-muted/70 focus:border-flixer-accent/60 disabled:opacity-60'
 
 const ratingSteps = computed(() => [{ age: null as number | null, label: t('admin.access.noLimit'), examples: '' }, ...options.value.ratings.map((rating) => ({ age: rating.age as number | null, label: rating.age === 0 ? t('admin.access.allAges') : rating.age >= 18 ? t('admin.access.adultsOnly') : `${rating.age}+`, examples: rating.examples }))])
 const selectedStep = computed(() => ratingSteps.value.find((step) => step.age === form.maxAge))
@@ -208,11 +212,11 @@ onMounted(load)
           <h3 class="text-sm font-semibold">{{ t('admin.access.presets') }}</h3>
           <p class="mt-0.5 text-xs text-flixer-muted">{{ t('admin.access.presetsDescription') }}</p>
           <div class="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-4">
-            <button v-for="preset in presets" :key="preset.id" type="button" class="flex flex-col items-start gap-1 rounded border p-3 text-left transition focus-visible:outline-2 focus-visible:outline-flixer-accent" :class="activePreset === preset.id ? 'border-flixer-primary bg-flixer-primary/10' : 'border-flixer-border hover:bg-white/5'" :aria-pressed="activePreset === preset.id" @click="applyPreset(preset.id)">
+            <Button v-for="preset in presets" :key="preset.id" type="button" class="flex flex-col items-start gap-1 rounded border p-3 text-left transition focus-visible:outline-2 focus-visible:outline-flixer-accent" :class="activePreset === preset.id ? 'border-flixer-primary bg-flixer-primary/10' : 'border-flixer-border hover:bg-white/5'" :aria-pressed="activePreset === preset.id" @click="applyPreset(preset.id)">
               <Icon :icon="preset.icon" class="size-5" :class="activePreset === preset.id ? 'text-flixer-accent' : 'text-flixer-muted'" aria-hidden="true" />
               <span class="text-sm font-semibold">{{ t(`admin.access.preset.${preset.id}`) }}</span>
               <span class="text-xs text-flixer-muted">{{ t(`admin.access.preset.${preset.id}Description`) }}</span>
-            </button>
+            </Button>
           </div>
         </section>
 
@@ -220,12 +224,12 @@ onMounted(load)
           <h3 class="text-sm font-semibold">{{ t('admin.access.libraries') }}</h3>
           <p class="mt-0.5 text-xs text-flixer-muted">{{ t('admin.access.librariesDescription') }}</p>
           <div class="mt-3 inline-flex rounded border border-flixer-border p-0.5" role="group" :aria-label="t('admin.access.libraries')">
-            <button v-for="mode in ['all', 'selected'] as const" :key="mode" type="button" class="rounded px-4 py-1.5 text-xs font-semibold transition" :class="form.libraryMode === mode ? 'bg-flixer-primary text-white' : 'text-flixer-muted hover:text-flixer-text'" :aria-pressed="form.libraryMode === mode" @click="form.libraryMode = mode">{{ t(`admin.access.libraryMode.${mode}`) }}</button>
+            <Button v-for="mode in ['all', 'selected'] as const" :key="mode" type="button" class="rounded px-4 py-1.5 text-xs font-semibold transition" :class="form.libraryMode === mode ? 'bg-flixer-primary text-white' : 'text-flixer-muted hover:text-flixer-text'" :aria-pressed="form.libraryMode === mode" @click="form.libraryMode = mode">{{ t(`admin.access.libraryMode.${mode}`) }}</Button>
           </div>
           <Transition name="fade">
             <div v-if="form.libraryMode === 'selected'" class="mt-3 grid gap-2 sm:grid-cols-2">
               <label v-for="library in libraries" :key="library.id" class="flex cursor-pointer items-center gap-3 rounded border p-3 transition has-focus-visible:outline-2 has-focus-visible:outline-flixer-accent" :class="form.libraryIds.includes(library.id) ? 'border-flixer-primary bg-flixer-primary/10' : 'border-flixer-border hover:bg-white/5'">
-                <input type="checkbox" class="sr-only" :checked="form.libraryIds.includes(library.id)" @change="toggleLibrary(library.id)" />
+                <Checkbox class="sr-only" :checked="form.libraryIds.includes(library.id)" @update:checked="toggleLibrary(library.id)" />
                 <Icon :icon="form.libraryIds.includes(library.id) ? 'lucide:circle-check' : 'lucide:circle'" class="size-5 shrink-0" :class="form.libraryIds.includes(library.id) ? 'text-flixer-accent' : 'text-flixer-muted'" aria-hidden="true" />
                 <span class="min-w-0"><span class="block truncate text-sm font-medium">{{ library.name }}</span><span class="block text-xs capitalize text-flixer-muted">{{ library.type }}</span></span>
               </label>
@@ -239,7 +243,7 @@ onMounted(load)
           <h3 class="text-sm font-semibold">{{ t('admin.access.rating') }}</h3>
           <p class="mt-0.5 text-xs text-flixer-muted">{{ t('admin.access.ratingDescription') }}</p>
           <div class="mt-3 flex flex-wrap gap-2" role="group" :aria-label="t('admin.access.rating')">
-            <button v-for="step in ratingSteps" :key="String(step.age)" type="button" class="rounded-full border px-3.5 py-1.5 text-xs font-semibold transition focus-visible:outline-2 focus-visible:outline-flixer-accent" :class="form.maxAge === step.age ? 'border-flixer-primary bg-flixer-primary text-white' : 'border-flixer-border text-flixer-muted hover:bg-white/5 hover:text-flixer-text'" :aria-pressed="form.maxAge === step.age" @click="form.maxAge = step.age">{{ step.label }}</button>
+            <Button v-for="step in ratingSteps" :key="String(step.age)" type="button" class="rounded-full border px-3.5 py-1.5 text-xs font-semibold transition focus-visible:outline-2 focus-visible:outline-flixer-accent" :class="form.maxAge === step.age ? 'border-flixer-primary bg-flixer-primary text-white' : 'border-flixer-border text-flixer-muted hover:bg-white/5 hover:text-flixer-text'" :aria-pressed="form.maxAge === step.age" @click="form.maxAge = step.age">{{ step.label }}</Button>
           </div>
           <p v-if="selectedStep?.examples" class="mt-2 text-xs text-flixer-muted">{{ t('admin.access.ratingExamples', { examples: selectedStep.examples }) }}</p>
           <AdminToggle v-model="form.blockUnrated" class="mt-2" :label="t('admin.access.blockUnrated')" :description="t('admin.access.blockUnratedDescription')" />
@@ -252,12 +256,12 @@ onMounted(load)
           <div class="mt-3 grid gap-4 sm:grid-cols-2">
             <div v-for="kind in ['blocked', 'allowed'] as const" :key="kind">
               <label class="flex items-center gap-1.5 text-xs font-semibold" :for="`access-${kind}`"><Icon :icon="kind === 'blocked' ? 'lucide:ban' : 'lucide:check'" class="size-3.5" :class="kind === 'blocked' ? 'text-rose-300' : 'text-emerald-300'" aria-hidden="true" />{{ t(`admin.access.${kind}Tags`) }}</label>
-              <input :id="`access-${kind}`" v-model="tagDraft[kind]" list="access-tag-suggestions" :class="[input, 'mt-1.5']" :placeholder="t('admin.access.tagPlaceholder')" maxlength="60" @keydown.enter.prevent="addTag(kind)" @change="addTag(kind)" />
+              <Input :id="`access-${kind}`" v-model="tagDraft[kind]" list="access-tag-suggestions" :class="[input, 'mt-1.5']" :placeholder="t('admin.access.tagPlaceholder')" maxlength="60" @keydown.enter.prevent="addTag(kind)" @change="addTag(kind)" />
               <p class="mt-1 text-xs text-flixer-muted">{{ t(`admin.access.${kind}TagsHint`) }}</p>
               <div class="mt-2 flex flex-wrap gap-1.5">
                 <span v-for="tag in form[kind === 'blocked' ? 'blockedTags' : 'allowedTags']" :key="tag" :class="[chip, kind === 'blocked' ? 'border-rose-400/40 bg-rose-400/10 text-rose-200' : 'border-emerald-400/40 bg-emerald-400/10 text-emerald-200']">
                   {{ tag }}
-                  <button type="button" class="-mr-1 grid size-4 place-items-center rounded-full hover:bg-white/15" :aria-label="t('admin.access.removeTag', { tag })" @click="form[kind === 'blocked' ? 'blockedTags' : 'allowedTags'].splice(form[kind === 'blocked' ? 'blockedTags' : 'allowedTags'].indexOf(tag), 1)"><Icon icon="lucide:x" class="size-3" aria-hidden="true" /></button>
+                  <Button type="button" class="-mr-1 grid size-4 place-items-center rounded-full hover:bg-white/15" :aria-label="t('admin.access.removeTag', { tag })" @click="form[kind === 'blocked' ? 'blockedTags' : 'allowedTags'].splice(form[kind === 'blocked' ? 'blockedTags' : 'allowedTags'].indexOf(tag), 1)"><Icon icon="lucide:x" class="size-3" aria-hidden="true" /></Button>
                 </span>
               </div>
             </div>
@@ -270,18 +274,18 @@ onMounted(load)
             <div v-if="form.scheduleEnabled" class="mt-3 flex flex-col gap-3">
               <div v-for="(window, index) in form.windows" :key="index" class="flex flex-wrap items-center gap-x-4 gap-y-3 rounded border border-flixer-border p-3">
                 <div class="flex gap-1" role="group" :aria-label="t('admin.access.days')">
-                  <button v-for="day in DAYS" :key="day" type="button" class="grid size-8 place-items-center rounded-full text-xs font-semibold transition focus-visible:outline-2 focus-visible:outline-flixer-accent" :class="window.days.includes(day) ? 'bg-flixer-primary text-white' : 'bg-white/5 text-flixer-muted hover:bg-white/10'" :title="dayName(day)" :aria-label="dayName(day)" :aria-pressed="window.days.includes(day)" @click="toggleDay(window, day)">{{ dayInitial(day) }}</button>
+                  <Button v-for="day in DAYS" :key="day" type="button" class="grid size-8 place-items-center rounded-full text-xs font-semibold transition focus-visible:outline-2 focus-visible:outline-flixer-accent" :class="window.days.includes(day) ? 'bg-flixer-primary text-white' : 'bg-white/5 text-flixer-muted hover:bg-white/10'" :title="dayName(day)" :aria-label="dayName(day)" :aria-pressed="window.days.includes(day)" @click="toggleDay(window, day)">{{ dayInitial(day) }}</Button>
                 </div>
                 <div class="flex items-center gap-2 text-sm">
-                  <input v-model="window.from" type="time" :class="[input, 'w-auto']" :aria-label="t('admin.access.from')" />
+                  <Input v-model="window.from" type="time" :class="[input, 'w-auto']" :aria-label="t('admin.access.from')" />
                   <span class="text-flixer-muted">–</span>
-                  <input v-model="window.to" type="time" :class="[input, 'w-auto']" :aria-label="t('admin.access.to')" />
+                  <Input v-model="window.to" type="time" :class="[input, 'w-auto']" :aria-label="t('admin.access.to')" />
                 </div>
-                <button type="button" class="ml-auto grid size-8 place-items-center rounded text-flixer-muted transition hover:bg-rose-500/10 hover:text-rose-300" :aria-label="t('admin.access.removeWindow')" @click="form.windows.splice(index, 1); if (form.windows.length === 0) form.scheduleEnabled = false"><Icon icon="lucide:trash-2" class="size-4" aria-hidden="true" /></button>
+                <UiButton type="button" variant="ghost" size="icon-sm" class="ml-auto text-flixer-muted hover:bg-rose-500/10 hover:text-rose-300" :aria-label="t('admin.access.removeWindow')" @click="form.windows.splice(index, 1); if (form.windows.length === 0) form.scheduleEnabled = false"><Icon icon="lucide:trash-2" class="size-4" aria-hidden="true" /></UiButton>
               </div>
               <div class="flex flex-wrap items-center gap-3">
-                <button type="button" class="flex items-center gap-1.5 text-xs font-semibold text-flixer-accent hover:underline" @click="addWindow([1, 2, 3, 4, 5], '16:00', '20:00')"><Icon icon="lucide:plus" class="size-3.5" aria-hidden="true" />{{ t('admin.access.addWindow') }}</button>
-                <label class="ml-auto flex items-center gap-2 text-xs text-flixer-muted">{{ t('admin.access.timezone') }}<input v-model="form.timezone" :class="[input, 'w-48 py-1.5']" maxlength="64" /></label>
+                <Button type="button" class="flex items-center gap-1.5 text-xs font-semibold text-flixer-accent hover:underline" @click="addWindow([1, 2, 3, 4, 5], '16:00', '20:00')"><Icon icon="lucide:plus" class="size-3.5" aria-hidden="true" />{{ t('admin.access.addWindow') }}</Button>
+                <label class="ml-auto flex items-center gap-2 text-xs text-flixer-muted">{{ t('admin.access.timezone') }}<Input v-model="form.timezone" :class="[input, 'w-48 py-1.5']" maxlength="64" /></label>
               </div>
               <p v-if="!scheduleValid" class="text-xs text-amber-300">{{ t('admin.access.scheduleInvalid') }}</p>
             </div>
@@ -292,9 +296,9 @@ onMounted(load)
           <h3 class="text-sm font-semibold">{{ t('admin.access.pin') }}</h3>
           <p class="mt-0.5 text-xs text-flixer-muted">{{ t('admin.access.pinDescription') }}</p>
           <div class="mt-3 flex flex-wrap items-center gap-3">
-            <input v-model="newPin" type="password" inputmode="numeric" autocomplete="new-password" maxlength="6" :class="[input, 'w-44']" :placeholder="hasPin ? t('admin.access.pinReplace') : t('admin.access.pinNew')" :aria-label="t('admin.access.pin')" @input="removePin = false" />
+            <UiPasswordInput v-model="newPin" autocomplete="new-password" class="w-44" :placeholder="hasPin ? t('admin.access.pinReplace') : t('admin.access.pinNew')" :aria-label="t('admin.access.pin')" @update:model-value="removePin = false" />
             <span v-if="hasPin && !removePin" :class="[chip, 'border-emerald-400/40 bg-emerald-400/10 text-emerald-300']"><Icon icon="lucide:key-round" class="size-3.5" aria-hidden="true" />{{ t('admin.access.pinSet') }}</span>
-            <button v-if="hasPin && !removePin && !newPin" type="button" class="text-xs font-semibold text-rose-300 hover:underline" @click="removePin = true">{{ t('admin.access.pinRemove') }}</button>
+            <Button v-if="hasPin && !removePin && !newPin" type="button" class="text-xs font-semibold text-rose-300 hover:underline" @click="removePin = true">{{ t('admin.access.pinRemove') }}</Button>
             <span v-if="removePin" class="text-xs text-amber-300">{{ t('admin.access.pinWillRemove') }}</span>
           </div>
           <p v-if="!pinValid" class="mt-2 text-xs text-amber-300">{{ t('admin.access.pinInvalid') }}</p>
@@ -310,7 +314,7 @@ onMounted(load)
               <h3 class="flex items-center gap-2 text-sm font-semibold"><Icon icon="lucide:eye" class="size-4 text-flixer-accent" aria-hidden="true" />{{ t('admin.access.preview') }}</h3>
               <p class="mt-0.5 text-xs text-flixer-muted">{{ t('admin.access.previewDescription') }}</p>
             </div>
-            <button type="button" class="flex h-9 shrink-0 items-center gap-1.5 rounded border border-flixer-border px-3 text-xs font-semibold transition hover:bg-white/5 disabled:opacity-60" :disabled="previewing || !canSave" @click="refreshPreview"><Icon icon="lucide:refresh-cw" class="size-3.5" :class="{ 'animate-spin': previewing }" aria-hidden="true" />{{ t('admin.access.previewRefresh') }}</button>
+            <UiButton type="button" variant="outline" size="sm" :disabled="previewing || !canSave" @click="refreshPreview"><Icon icon="lucide:refresh-cw" class="size-3.5" :class="{ 'animate-spin': previewing }" aria-hidden="true" />{{ t('admin.access.previewRefresh') }}</UiButton>
           </div>
           <div v-if="preview" class="mt-3 flex flex-col gap-3">
             <div v-for="library in preview.libraries" :key="library.id">
@@ -329,8 +333,8 @@ onMounted(load)
       </div>
 
       <footer class="flex shrink-0 flex-col-reverse gap-3 border-t border-flixer-border px-6 py-4 sm:flex-row sm:justify-end">
-        <button type="button" :class="secondaryButton" :disabled="saving" @click="close()">{{ t('common.cancel') }}</button>
-        <button type="button" class="flex h-11 items-center justify-center rounded bg-flixer-primary px-6 text-sm font-semibold text-white transition hover:brightness-110 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-flixer-accent disabled:opacity-60" :disabled="!canSave || loading" @click="save">{{ t('common.save') }}</button>
+        <UiButton type="button" variant="secondary" :disabled="saving" @click="close()">{{ t('common.cancel') }}</UiButton>
+        <UiButton type="button" variant="primary" :disabled="!canSave || loading" @click="save">{{ t('common.save') }}</UiButton>
       </footer>
     </ModalContent>
   </ModalRoot>

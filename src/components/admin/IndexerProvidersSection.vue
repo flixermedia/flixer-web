@@ -1,10 +1,13 @@
 <script setup lang="ts">
+import { Button } from '@ui-sdk/vue/button'
+import { Input } from '@ui-sdk/vue/input'
 import { onMounted, reactive, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { INDEXER_PROVIDERS, listSettings, updateSetting, type IndexerProviderSetting } from '../../api'
 import { notify } from '../../composables/notify'
 import { describeRequestError } from '../../composables/useProfile'
 import { catchError } from '../../utils/catchError'
+import UiPasswordInput from '../ui/UiPasswordInput.vue'
 import AdminSection from './AdminSection.vue'
 import AdminToggle from './AdminToggle.vue'
 
@@ -17,7 +20,7 @@ const loading = ref(true)
 const saving = ref(false)
 const error = ref('')
 
-const inputClass = 'mt-1 w-full rounded border border-flixer-border bg-flixer-background px-3 py-2 text-sm text-flixer-text placeholder:text-flixer-muted/60 focus-visible:outline-2 focus-visible:outline-flixer-accent'
+const inputClass = 'mt-1 w-full h-11 rounded border border-flixer-border bg-flixer-surface/50 px-3.5 text-sm text-flixer-text outline-none placeholder:text-flixer-muted/70 focus:border-flixer-accent/60 disabled:opacity-60'
 
 async function load() {
   try {
@@ -82,9 +85,9 @@ onMounted(load)
         <div v-if="(provider.keyed || provider.optionalKey) && providers[provider.id].enabled" class="pb-3">
           <label v-if="provider.id === 'lrclib'" class="block text-xs text-flixer-muted">
             App ID
-            <input v-model="providers[provider.id].appId" type="text" autocomplete="off" aria-label="LRCLIB App ID" placeholder="LRCLIB App ID" :class="inputClass" />
+            <Input v-model="providers[provider.id].appId" autocomplete="off" aria-label="LRCLIB App ID" placeholder="LRCLIB App ID" :class="inputClass" />
           </label>
-          <input v-model="providers[provider.id].apiKey" type="password" autocomplete="off" :aria-label="`${t(`admin.indexer.providerNames.${provider.id}`)} ${t('admin.indexer.apiKey')}`" :placeholder="providers[provider.id].hasKey ? '••••••••' : t('admin.indexer.apiKeyPlaceholder')" :class="inputClass" />
+          <UiPasswordInput v-model="providers[provider.id].apiKey" auto-complete="off" :aria-label="`${t(`admin.indexer.providerNames.${provider.id}`)} ${t('admin.indexer.apiKey')}`" :placeholder="providers[provider.id].hasKey ? '••••••••' : t('admin.indexer.apiKeyPlaceholder')" class="mt-1" />
           <p v-if="providers[provider.id].hasKey" class="mt-1.5 text-xs text-flixer-muted">{{ t('admin.indexer.keyStored') }}</p>
           <p v-else-if="provider.keyed" class="mt-1.5 text-xs text-amber-300">{{ t('admin.indexer.needsKey') }}</p>
         </div>
@@ -94,9 +97,9 @@ onMounted(load)
     <div class="mt-5 flex flex-wrap items-end justify-between gap-4">
       <label class="block w-40 text-xs text-flixer-muted">
         {{ t('admin.indexer.language') }}
-        <input v-model="language" type="text" maxlength="10" :class="inputClass" />
+        <Input v-model="language" maxlength="10" :class="inputClass" />
       </label>
-      <button type="button" :disabled="saving || loading" class="rounded bg-flixer-primary px-5 py-2 text-sm font-semibold text-white transition hover:bg-flixer-primary/80 disabled:opacity-50" @click="save">{{ t('admin.indexer.saveProviders') }}</button>
+      <Button type="button" :disabled="saving || loading" class="rounded bg-flixer-primary px-5 py-2 text-sm font-semibold text-white transition hover:bg-flixer-primary/80 disabled:opacity-50" @click="save">{{ t('admin.indexer.saveProviders') }}</Button>
     </div>
     <p class="mt-2 text-xs text-flixer-muted">{{ t('admin.indexer.languageHint') }}</p>
   </AdminSection>

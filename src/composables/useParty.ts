@@ -369,6 +369,11 @@ audio.setPartyControlHandler((command: PartyAudioCommand) => {
   return true
 })
 
+watch(
+  () => party.value?.kind === 'music',
+  (active) => audio.setMusicPartyActive(active),
+  { immediate: true },
+)
 watch([audio.isLoading, audio.duration], applyState)
 watch(
   () => party.value?.id,

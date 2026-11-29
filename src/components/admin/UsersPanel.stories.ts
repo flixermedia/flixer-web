@@ -53,16 +53,18 @@ export const SecurityControls: Story = {
 		await expect(await dialog.findByText(/Reduce login protection/)).toBeInTheDocument();
 		await expect(mocked(updateSetting)).not.toHaveBeenCalled();
 		await userEvent.click(dialog.getByRole("button", { name: "Confirm" }));
-		await waitFor(() =>
-			expect(mocked(updateSetting)).toHaveBeenCalledWith("login_security", {
-				timingEnabled: false,
-				minimumMs: 400,
-				jitterMs: 40,
-				throttleEnabled: false,
-				ipLimit: 20,
-				usernameLimit: 10,
-				windowSeconds: 60,
-			}),
+		await waitFor(
+			() =>
+				expect(mocked(updateSetting)).toHaveBeenCalledWith("login_security", {
+					timingEnabled: false,
+					minimumMs: 400,
+					jitterMs: 40,
+					throttleEnabled: false,
+					ipLimit: 20,
+					usernameLimit: 10,
+					windowSeconds: 60,
+				}),
+			{ timeout: 5000 },
 		);
 	},
 };
@@ -155,7 +157,8 @@ export const BulkSelection: Story = {
 		await userEvent.type(canvas.getByRole("searchbox"), "carol");
 		await userEvent.click(canvas.getByRole("checkbox", { name: "Select all visible users" }));
 		await expect(canvas.getByText("2 selected")).toBeVisible();
-		await userEvent.selectOptions(canvas.getByRole("combobox", { name: "Bulk action" }), "disable");
+		await userEvent.click(canvas.getByRole("combobox", { name: "Bulk action" }));
+		await userEvent.click(await within(document.body).findByRole("option", { name: /disable/i }));
 		await userEvent.click(canvas.getByRole("button", { name: "Apply" }));
 		const dialog = within(document.body);
 		await expect(await dialog.findByText("Apply Disable accounts to 2 user(s): bob, carol?")).toBeInTheDocument();
@@ -170,10 +173,11 @@ export const BulkPartialFailure: Story = {
 	},
 	play: async ({ canvas }) => {
 		await userEvent.click(await canvas.findByRole("checkbox", { name: "Select all visible users" }));
-		await userEvent.selectOptions(canvas.getByRole("combobox", { name: "Bulk action" }), "disable");
+		await userEvent.click(canvas.getByRole("combobox", { name: "Bulk action" }));
+		await userEvent.click(await within(document.body).findByRole("option", { name: /disable/i }));
 		await userEvent.click(canvas.getByRole("button", { name: "Apply" }));
 		await userEvent.click(await within(document.body).findByRole("button", { name: "Confirm" }));
-		await expect(await canvas.findByText("carol: Access denied")).toBeVisible();
+		await expect(await canvas.findByText("carol: Access denied", {}, { timeout: 5000 })).toBeVisible();
 		await expect(canvas.getByText("1 selected")).toBeVisible();
 		await expect(canvas.getByRole("checkbox", { name: "Select carol" })).toBeChecked();
 		await expect(mocked(updateAdminUser)).toHaveBeenCalledWith("u2", { disabled: true });
@@ -186,12 +190,13 @@ export const BulkDelete: Story = {
 	beforeEach: () => void mocked(deleteAdminUser).mockResolvedValue(undefined),
 	play: async ({ canvas }) => {
 		await userEvent.click(await canvas.findByRole("checkbox", { name: "Select all visible users" }));
-		await userEvent.selectOptions(canvas.getByRole("combobox", { name: "Bulk action" }), "delete");
+		await userEvent.click(canvas.getByRole("combobox", { name: "Bulk action" }));
+		await userEvent.click(await within(document.body).findByRole("option", { name: /delete/i }));
 		await userEvent.click(canvas.getByRole("button", { name: "Apply" }));
 		await expect(await within(document.body).findByText("Apply Delete accounts permanently to 2 user(s): bob, carol?")).toBeInTheDocument();
 		await expect(mocked(deleteAdminUser)).not.toHaveBeenCalled();
 		await userEvent.click(await within(document.body).findByRole("button", { name: "Confirm" }));
-		await waitFor(() => expect(mocked(deleteAdminUser)).toHaveBeenCalledTimes(2));
+		await waitFor(() => expect(mocked(deleteAdminUser)).toHaveBeenCalledTimes(2), { timeout: 5000 });
 		await expect(mocked(deleteAdminUser)).toHaveBeenCalledWith("u2");
 		await expect(mocked(deleteAdminUser)).toHaveBeenCalledWith("u3");
 		await expect(mocked(deleteAdminUser)).toHaveBeenCalledTimes(2);

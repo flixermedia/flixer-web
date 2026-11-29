@@ -1,11 +1,14 @@
 <script setup lang="ts">
 import { ModalContent, ModalDescription, ModalRoot, ModalTitle, useModalContext } from '@kolirt/vue-modal'
+import { Input } from '@ui-sdk/vue/input'
 import { ref, useId } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { uploadAdvertisement, type Advertisement } from '../../api/advertisements'
 import { notify } from '../../composables/notify'
 import { describeRequestError } from '../../composables/useProfile'
 import { catchError } from '../../utils/catchError'
+import UiButton from '../ui/UiButton.vue'
+import UiFileTrigger from '../ui/UiFileTrigger.vue'
 
 defineOptions({ modalGroup: 'default' })
 const { close, confirm, onBeforeClose } = useModalContext<Advertisement>()
@@ -17,7 +20,7 @@ const file = ref<File | null>(null)
 const name = ref('')
 const target = ref('')
 const progress = ref(0)
-const input = 'mt-2 h-11 w-full rounded border border-flixer-border bg-flixer-background px-3 text-sm text-flixer-text focus-visible:outline-2 focus-visible:outline-flixer-accent'
+const input = 'mt-2 w-full h-11 rounded border border-flixer-border bg-flixer-surface/50 px-3.5 text-sm text-flixer-text outline-none placeholder:text-flixer-muted/70 focus:border-flixer-accent/60 disabled:opacity-60'
 
 async function upload() {
   if (!file.value || busy.value) return
@@ -40,16 +43,19 @@ async function upload() {
       <div class="min-h-0 flex-1 overflow-y-auto overscroll-contain px-6 py-5">
         <form :id="formId" class="grid gap-4" @submit.prevent="upload">
           <div class="grid gap-4 sm:grid-cols-2">
-            <label class="text-sm">{{ t('advertisements.name') }}<input v-model="name" :class="input" maxlength="200" required /></label>
-            <label class="text-sm">{{ t('advertisements.url') }}<input v-model="target" :class="input" type="url" maxlength="2048" required /></label>
+            <label class="text-sm">{{ t('advertisements.name') }}<Input v-model="name" :class="input" maxlength="200" required /></label>
+            <label class="text-sm">{{ t('advertisements.url') }}<Input v-model="target" :class="input" type="url" maxlength="2048" required /></label>
           </div>
-          <label class="text-sm">{{ t('advertisements.video') }}<input class="mt-2 block w-full text-sm text-flixer-muted" type="file" accept="video/mp4,.mp4" required @change="file = ($event.target as HTMLInputElement).files?.[0] ?? null" /></label>
+          <div class="flex flex-col gap-2 text-sm">
+            <span>{{ t('advertisements.video') }}</span>
+            <UiFileTrigger accept="video/mp4,.mp4" :label="file ? file.name : t('advertisements.video')" @change="file = $event[0] ?? null" />
+          </div>
           <progress v-if="busy" :value="progress" max="100" class="w-full" :aria-label="t('advertisements.uploadProgress')" />
         </form>
       </div>
       <footer class="flex shrink-0 flex-col-reverse gap-3 border-t border-flixer-border px-6 py-4 sm:flex-row sm:justify-end">
-        <button type="button" class="h-11 rounded border border-flixer-border px-6 text-sm" :disabled="busy" @click="close()">{{ t('common.cancel') }}</button>
-        <button type="submit" :form="formId" :disabled="busy || !file" class="h-11 rounded bg-flixer-primary px-6 text-sm font-semibold text-white disabled:opacity-50">{{ t('advertisements.upload') }}</button>
+        <UiButton type="button" variant="outline" size="lg" :disabled="busy" @click="close()">{{ t('common.cancel') }}</UiButton>
+        <UiButton type="submit" variant="primary" size="lg" :form="formId" :disabled="busy || !file">{{ t('advertisements.upload') }}</UiButton>
       </footer>
     </ModalContent>
   </ModalRoot>

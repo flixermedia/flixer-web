@@ -2,12 +2,14 @@
 import { computed, defineAsyncComponent, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { getItemPlaybackInfo, getPreferences, getStreamInfo, getWatchProgress, saveWatchProgress, updatePreferences, type PlaybackInfo, type StreamInfo } from '../../api'
+import { useOfflineDownloads, type OfflineSubtitleTrack } from '../../composables/useOfflineDownloads'
 import { expectedPosition, useParty } from '../../composables/useParty'
 import { notify } from '../../composables/notify'
 import { handlePaymentRequired } from '../../composables/usePayments'
 import { useVideoOverlay } from '../../composables/useVideoOverlay'
 import { useVideoQueue } from '../../composables/useVideoQueue'
 import VideoPlayer from './VideoPlayer.vue'
+import UiButton from '../ui/UiButton.vue'
 import UserMediaListView from '../../views/UserMediaListView.vue'
 import PlayerSkeleton from './PlayerSkeleton.vue'
 import { isNativeApp } from '../../platform/serverConnection'
@@ -167,8 +169,17 @@ const unregisterRemoteVideo = registerRemoteCommandHandler(async (command) => {
 
 const unregisterRemotePreview = registerRemotePreviewHandler((position) => videoPlayer.value?.getRemoteTrickplayPreview?.(position) ?? Promise.resolve(null))
 
+const offlineDownloads = useOfflineDownloads()
+const offlineSubtitles = ref<OfflineSubtitleTrack[]>([])
+const isOfflineSource = ref(false)
+let revokeOfflineSource: (() => void) | undefined
+
 function onProgress(position: number, duration: number) {
   if (isLive.value) return
+  if (isOfflineSource.value) {
+    void offlineDownloads.updateOfflineResume(props.itemId, position)
+    return
+  }
   void saveWatchProgress(props.itemId, position, duration).catch(() => { })
 }
 
@@ -261,6 +272,10 @@ async function load(itemId: string, retryAfterPayment = true) {
   activeAd.value = null
   adBreaks.value = []
   consumedBreaks.clear()
+  offlineSubtitles.value = []
+  isOfflineSource.value = false
+  revokeOfflineSource?.()
+  revokeOfflineSource = undefined
   resumePlaying.value = props.autoplay
   if (props.livePlayback) {
     playback.value = props.livePlayback
@@ -269,6 +284,29 @@ async function load(itemId: string, retryAfterPayment = true) {
       source: { videoCodec: 'h264', audioCodec: 'aac', width: 0, height: 0, durationSeconds: 0 },
       availableHeights: [],
     }
+    return
+  }
+  const offline = await offlineDownloads.getOfflinePlaybackSource(itemId)
+  if (offline && itemId === props.itemId) {
+    isOfflineSource.value = true
+    revokeOfflineSource = offline.revoke
+    offlineSubtitles.value = offline.record.subtitles
+    startAt.value = offline.record.resumeSeconds
+    info.value = offline.info
+    playback.value = {
+      playSessionId: `offline-${itemId}`,
+      mediaSource: {
+        id: itemId,
+        title: offline.record.title,
+        container: 'mp4',
+        directPlay: true,
+        mediaSourceId: itemId,
+        streamUrl: offline.url,
+      },
+      expiresAt: new Date(Date.now() + 86_400_000).toISOString(),
+      chapters: offline.record.chapters,
+      segments: offline.record.segments,
+    } as PlaybackInfo
     return
   }
   // Resume position is best effort and independent of the stream lookups, so it runs alongside them.
@@ -363,6 +401,8 @@ onBeforeUnmount(() => {
   unregisterRemoteVideo()
   unregisterRemotePreview()
   window.removeEventListener('keydown', onKeydown)
+  revokeOfflineSource?.()
+  revokeOfflineSource = undefined
 })
 </script>
 
@@ -373,7 +413,7 @@ onBeforeUnmount(() => {
     :role="page ? undefined : 'dialog'" :aria-modal="page ? undefined : !mini" :aria-label="currentTitle">
     <AdvertisementPlayer v-if="activeAd" :key="`${activeAd.id}-${activeAd.atSeconds}`" :ad="activeAd" :item-id="itemId"
       :autoplay="resumePlaying" @started="resumePlaying = true" @done="finishAd" @close="closeOverlay()" />
-    <NativeVideoPlayer v-else-if="playback && info && nativePlayback && !isLive && adBreaks.length === 0"
+    <NativeVideoPlayer v-else-if="playback && info && nativePlayback && !isLive && !isOfflineSource && adBreaks.length === 0"
       ref="videoPlayer" :allow-pip="!page" :analytics-target="analyticsTarget" :locked="locked"
       :stream-url="playback.mediaSource.streamUrl" :container="playback.mediaSource.container" :info="info"
       :default-audio-language="defaultAudioLanguage" :title="currentTitle" :start-at="startAt" :autoplay="resumePlaying"
@@ -381,7 +421,7 @@ onBeforeUnmount(() => {
       @next="playNext" />
     <VideoPlayer v-else-if="playback && info" ref="videoPlayer" :crop-category="cropCategory"
       :analytics-target="analyticsTarget" :live="isLive" :live-guide-open="liveGuideOpen" :show-queue="!isTvMode && !videoParty"
-      :queue-open="videoQueueOpen" :container="container" :locked="locked" :stream-url="playback.mediaSource.streamUrl"
+      :queue-open="videoQueueOpen" :container="container" :standalone="isOfflineSource" :offline-subtitles="offlineSubtitles" :locked="locked" :stream-url="playback.mediaSource.streamUrl"
       :info="info" :default-audio-language="defaultAudioLanguage" :title="currentTitle" :start-at="startAt"
       :autoplay="resumePlaying" :chapters="chapters" :segments="segments"
       :auto-skip-intro-credits="autoSkipIntroCredits" :next-label="nextLabel" show-back :allow-mini="!page" :mini="mini"
@@ -401,17 +441,12 @@ onBeforeUnmount(() => {
           <h2 class="text-base font-semibold text-white">{{ errorTitle || t('player.error.genericTitle') }}</h2>
           <p class="mt-2 text-sm leading-relaxed text-zinc-300">{{ error }}</p>
           <div class="mt-6 flex items-center justify-center gap-3">
-            <button type="button"
-              class="inline-flex items-center gap-2 rounded-lg bg-white px-4 py-2 text-sm font-semibold text-black transition hover:bg-white/90 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
-              @click="load(props.itemId)">
-              <Icon icon="lucide:rotate-cw" class="size-4" aria-hidden="true" />
+            <UiButton variant="secondary" class="bg-white text-black hover:bg-white/90" icon="lucide:rotate-cw" @click="load(props.itemId)">
               {{ t('player.retry') }}
-            </button>
-            <button v-if="!mini" type="button"
-              class="inline-flex items-center gap-2 rounded-lg border border-white/15 bg-white/5 px-4 py-2 text-sm font-semibold text-white transition hover:bg-white/10 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
-              @click="closeOverlay()">
+            </UiButton>
+            <UiButton v-if="!mini" variant="secondary" @click="closeOverlay()">
               {{ t('mediaItem.close') }}
-            </button>
+            </UiButton>
           </div>
         </div>
       </div>
@@ -423,16 +458,12 @@ onBeforeUnmount(() => {
     <div v-if="!isTvMode && videoQueueOpen && !mini && !isLive && !videoParty"
       class="absolute bottom-20 right-3 top-16 z-30 w-96 max-w-[calc(100%-1.5rem)] overflow-y-auto rounded border border-flixer-border bg-flixer-surface/95 p-4 text-flixer-text shadow-2xl shadow-black/60 backdrop-blur"
       role="region" :aria-label="t('userMedia.queue')">
-      <div class="flex justify-end"><button type="button"
-          class="grid size-8 place-items-center rounded text-flixer-muted hover:bg-white/10 hover:text-white"
-          :aria-label="t('common.close')" :title="t('common.close')" @click="videoQueueOpen = false">
-          <Icon icon="lucide:x" class="size-5" aria-hidden="true" />
-        </button></div>
+      <div class="flex justify-end"><UiButton variant="ghost" size="icon-sm" icon="lucide:x" :aria-label="t('common.close')" :title="t('common.close')" @click="videoQueueOpen = false" /></div>
       <UserMediaListView kind="queue" embedded />
     </div>
-    <button v-if="(!(playback && info) || (error && nativePlayback && !isLive && adBreaks.length === 0)) && !mini"
-      type="button"
-      class="absolute left-4 top-4 rounded bg-white/10 px-4 py-2 text-sm font-semibold text-white hover:bg-white/20"
-      @click="closeOverlay()">{{ t('mediaItem.close') }}</button>
+    <UiButton v-if="(!(playback && info) || (error && nativePlayback && !isLive && adBreaks.length === 0)) && !mini"
+      variant="secondary"
+      class="absolute left-4 top-4"
+      @click="closeOverlay()">{{ t('mediaItem.close') }}</UiButton>
   </component>
 </template>

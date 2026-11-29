@@ -70,22 +70,28 @@ export const SelectPluginVersion: Story = {
 		});
 	},
 	play: async ({ canvas, canvasElement }) => {
+		const page = within(canvasElement.ownerDocument.body);
+		const selectVersion = async (version: string) => {
+			const selector = await catalog.findByRole("combobox", { name: "Version for Extra Subtitles" });
+			await userEvent.click(selector);
+			await userEvent.click(await page.findByRole("option", { name: version }));
+		};
 		const catalog = within(await canvas.findByRole("list", { name: "Discover plugins" }));
 		const selector = await catalog.findByRole("combobox", { name: "Version for Extra Subtitles" });
-		await expect(selector).toHaveValue("2.1.0");
+		await expect(selector).toHaveTextContent("2.1.0");
 		await expect(catalog.getByRole("button", { name: "Upgrade" })).toBeEnabled();
-		await userEvent.selectOptions(await catalog.findByRole("combobox", { name: "Version for Extra Subtitles" }), "2.0.0");
+		await selectVersion("2.0.0");
 		await expect(catalog.getByRole("button", { name: "Uninstall" })).toBeEnabled();
-		await userEvent.selectOptions(selector, "1.9.0");
+		await selectVersion("1.9.0");
 		await userEvent.click(catalog.getByRole("button", { name: "Downgrade" }));
-		const dialog = within(canvasElement.ownerDocument.body);
-		await waitFor(() => expect(dialog.getByText(/Existing settings and data may be incompatible/)).toBeVisible());
+		const dialog = page;
+		await waitFor(() => expect(dialog.getByText(/Existing settings and data may be incompatible/)).toBeVisible(), { timeout: 5000 });
 		await userEvent.click(dialog.getByRole("button", { name: "Confirm" }));
-		await waitFor(() => expect(installPlugin).toHaveBeenCalledWith(versionedPlugin.id, expect.objectContaining({ version: "1.9.0", repositoryId: "repo-1" })));
-		await userEvent.click(await catalog.findByRole("button", { name: "Uninstall" }));
-		await waitFor(() => expect(dialog.getByText(/linked authentication accounts will be removed/)).toBeVisible());
+		await waitFor(() => expect(installPlugin).toHaveBeenCalledWith(versionedPlugin.id, expect.objectContaining({ version: "1.9.0", repositoryId: "repo-1" })), { timeout: 5000 });
+		await userEvent.click(await catalog.findByRole("button", { name: "Uninstall" }, { timeout: 5000 }));
+		await waitFor(() => expect(dialog.getByText(/linked authentication accounts will be removed/)).toBeVisible(), { timeout: 5000 });
 		await userEvent.click(dialog.getByRole("button", { name: "Confirm" }));
-		await waitFor(() => expect(uninstallPlugin).toHaveBeenCalledWith(versionedPlugin.id));
+		await waitFor(() => expect(uninstallPlugin).toHaveBeenCalledWith(versionedPlugin.id), { timeout: 5000 });
 		await expect(await catalog.findByRole("button", { name: "Install" })).toBeVisible();
 	},
 };
@@ -100,13 +106,15 @@ export const InstallLatestPluginVersion: Story = {
 		mocked(installPlugin).mockResolvedValue(installedPlugin);
 	},
 	play: async ({ canvas, canvasElement }) => {
+		const page = within(canvasElement.ownerDocument.body);
 		const catalog = within(await canvas.findByRole("list", { name: "Discover plugins" }));
 		const selector = await catalog.findByRole("combobox", { name: "Version for Extra Subtitles" });
-		await expect(selector).toHaveValue("2.1.0");
+		await expect(selector).toHaveTextContent("2.1.0");
 		await expect(catalog.getAllByRole("button", { name: "Install" })).toHaveLength(1);
-		await userEvent.selectOptions(selector, "1.9.0");
+		await userEvent.click(selector);
+		await userEvent.click(await page.findByRole("option", { name: "1.9.0" }));
 		await userEvent.click(catalog.getByRole("button", { name: "Install" }));
-		const dialog = within(canvasElement.ownerDocument.body);
+		const dialog = page;
 		await waitFor(() => expect(dialog.getByText(/Install Extra Subtitles 1\.9\.0/)).toBeVisible());
 		await userEvent.click(dialog.getByRole("button", { name: "Confirm" }));
 		await waitFor(() => expect(installPlugin).toHaveBeenCalledWith(versionedPlugin.id, expect.objectContaining({ version: "1.9.0", repositoryId: "repo-1" })));
@@ -120,11 +128,13 @@ export const EnabledPluginVersion: Story = {
 		mocked(discoverPlugins).mockResolvedValue([versionedPlugin]);
 		mocked(localPluginImportStatus).mockResolvedValue(false);
 	},
-	play: async ({ canvas }) => {
+	play: async ({ canvas, canvasElement }) => {
+		const page = within(canvasElement.ownerDocument.body);
 		const catalog = within(await canvas.findByRole("list", { name: "Discover plugins" }));
 		const selector = await catalog.findByRole("combobox", { name: "Version for Extra Subtitles" });
 		await expect(catalog.getByRole("button", { name: "Upgrade" })).toBeDisabled();
-		await userEvent.selectOptions(selector, "2.0.0");
+		await userEvent.click(selector);
+		await userEvent.click(await page.findByRole("option", { name: "2.0.0" }));
 		await expect(catalog.getByRole("button", { name: "Uninstall" })).toBeDisabled();
 	},
 };

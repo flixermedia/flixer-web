@@ -3,10 +3,12 @@ import { Icon } from '@iconify/vue'
 import { Button } from '@ui-sdk/vue/button'
 import { onMounted, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
+import { useChatFeature } from '../../composables/useChat'
 import { dismissCallNotice, listenForChatCalls, useChatCall } from '../../composables/useChatCall'
 
 const props = defineProps<{ state?: ReturnType<typeof useChatCall> }>()
 const { t } = useI18n()
+const { chatEnabled } = useChatFeature()
 const call = props.state ?? useChatCall()
 const remoteVideo = ref<HTMLVideoElement | null>(null)
 const remoteAudio = ref<HTMLAudioElement | null>(null)
@@ -31,14 +33,14 @@ watch([call.localStream, localVideo, minimized], ([stream]) => {
 </script>
 
 <template>
-  <div v-if="call.notice.value && call.phase.value === 'idle'" class="fixed bottom-4 left-1/2 z-[80] flex max-w-[calc(100vw-2rem)] -translate-x-1/2 items-center gap-3 rounded-xl border border-white/10 bg-flixer-surface px-4 py-3 text-sm text-white shadow-xl" role="status">
+  <div v-if="chatEnabled && call.notice.value && call.phase.value === 'idle'" class="fixed bottom-4 left-1/2 z-[80] flex max-w-[calc(100vw-2rem)] -translate-x-1/2 items-center gap-3 rounded-xl border border-white/10 bg-flixer-surface px-4 py-3 text-sm text-white shadow-xl" role="status">
     <span>{{ t(`chat.call.notice.${call.notice.value}`) }}</span>
     <Button type="button" class="grid size-7 place-items-center rounded-lg border-0 bg-transparent p-0 text-white/70 hover:bg-white/10" :aria-label="t('chat.call.dismiss')" @click="dismissCallNotice">
       <Icon icon="lucide:x" class="size-4" aria-hidden="true" />
     </Button>
   </div>
 
-  <template v-if="call.phase.value !== 'idle'">
+  <template v-if="chatEnabled && call.phase.value !== 'idle'">
     <audio ref="remoteAudio" autoplay />
 
     <div
@@ -49,15 +51,15 @@ watch([call.localStream, localVideo, minimized], ([stream]) => {
     >
       <div v-if="call.video.value && call.remoteStream.value" class="relative aspect-video w-full bg-black">
         <video ref="remoteVideo" class="size-full object-cover" autoplay muted playsinline />
-        <button
+        <Button
           type="button"
-          class="absolute right-2 top-2 grid size-7 place-items-center rounded-lg bg-black/60 text-white transition hover:bg-black/80"
+          class="absolute right-2 top-2 grid size-7 place-items-center rounded-lg border-0 bg-black/60 p-0 text-white transition hover:bg-black/80"
           :aria-label="t('chat.call.expand')"
           :title="t('chat.call.expand')"
           @click="minimized = false"
         >
           <Icon icon="lucide:maximize-2" class="size-3.5" aria-hidden="true" />
-        </button>
+        </Button>
       </div>
       <div class="flex items-center justify-between gap-2 px-3 py-2.5">
         <div class="flex min-w-0 items-center gap-2.5">
@@ -74,34 +76,34 @@ watch([call.localStream, localVideo, minimized], ([stream]) => {
           </div>
         </div>
         <div class="flex shrink-0 items-center gap-1">
-          <button
+          <Button
             type="button"
-            class="grid size-7 place-items-center rounded-full bg-white/10 text-white transition hover:bg-white/20"
+            class="grid size-7 place-items-center rounded-full border-0 bg-white/10 p-0 text-white transition hover:bg-white/20"
             :aria-label="t(call.micMuted.value ? 'chat.call.unmute' : 'chat.call.mute')"
             :title="t(call.micMuted.value ? 'chat.call.unmute' : 'chat.call.mute')"
             @click="call.toggleMic"
           >
             <Icon :icon="call.micMuted.value ? 'lucide:mic-off' : 'lucide:mic'" class="size-3.5" aria-hidden="true" />
-          </button>
-          <button
+          </Button>
+          <Button
             v-if="!(call.video.value && call.remoteStream.value)"
             type="button"
-            class="grid size-7 place-items-center rounded-full bg-white/10 text-white transition hover:bg-white/20"
+            class="grid size-7 place-items-center rounded-full border-0 bg-white/10 p-0 text-white transition hover:bg-white/20"
             :aria-label="t('chat.call.expand')"
             :title="t('chat.call.expand')"
             @click="minimized = false"
           >
             <Icon icon="lucide:maximize-2" class="size-3.5" aria-hidden="true" />
-          </button>
-          <button
+          </Button>
+          <Button
             type="button"
-            class="grid size-7 place-items-center rounded-full bg-red-600 text-white transition hover:bg-red-500"
+            class="grid size-7 place-items-center rounded-full border-0 bg-red-600 p-0 text-white transition hover:bg-red-500"
             :aria-label="t('chat.call.hangUp')"
             :title="t('chat.call.hangUp')"
             @click="() => void call.hangUp()"
           >
             <Icon icon="lucide:phone-off" class="size-3.5" aria-hidden="true" />
-          </button>
+          </Button>
         </div>
       </div>
     </div>

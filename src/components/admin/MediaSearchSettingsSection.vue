@@ -10,6 +10,8 @@ import AdminSection from './AdminSection.vue'
 import AdminSkeleton from './AdminSkeleton.vue'
 import AdminToggle from './AdminToggle.vue'
 import StatusPill from './StatusPill.vue'
+import { Input } from '@ui-sdk/vue/input'
+import UiButton from '../ui/UiButton.vue'
 
 const { t } = useI18n()
 const status = ref<MediaSearchAdminStatus | null>(null)
@@ -28,8 +30,7 @@ const taskDetailError = ref('')
 let taskRefreshTimer: ReturnType<typeof setTimeout> | undefined
 let taskDetailTimer: ReturnType<typeof setTimeout> | undefined
 
-const inputClass = 'mt-1 w-full rounded border border-flixer-border bg-flixer-background px-3 py-2 font-mono text-sm text-flixer-text'
-const button = 'rounded bg-flixer-primary px-4 py-1.5 text-xs font-semibold text-white transition hover:bg-flixer-primary/80 disabled:opacity-60'
+const inputClass = 'mt-1 w-full font-mono h-11 rounded border border-flixer-border bg-flixer-surface/50 px-3.5 text-sm text-flixer-text outline-none placeholder:text-flixer-muted/70 focus:border-flixer-accent/60 disabled:opacity-60'
 const connectionTone = computed(() => (status.value?.connected === true ? 'good' : status.value?.connected === false ? 'bad' : 'neutral'))
 const connectionLabel = computed(() => (status.value?.connected === true ? t('admin.search.connected') : status.value?.connected === false ? t('admin.search.disconnected') : status.value?.enabled ? t('admin.search.notChecked') : t('admin.search.disabled')))
 
@@ -184,12 +185,12 @@ onBeforeUnmount(() => {
 <template>
   <AdminSection :title="t('admin.search.title')" :description="t('admin.search.description')">
     <template #actions>
-      <button type="button" class="rounded bg-white/10 px-4 py-1.5 text-xs font-semibold transition hover:bg-white/15 disabled:opacity-60" :disabled="isLoading || isRefreshing" @click="refresh">
+      <UiButton variant="secondary" size="xs" :disabled="isLoading || isRefreshing" @click="refresh">
         {{ isRefreshing ? t('admin.search.refreshing') : t('admin.search.refresh') }}
-      </button>
-      <button type="button" :class="button" :disabled="isLoading || isSaving" @click="save">
+      </UiButton>
+      <UiButton variant="primary" size="xs" :disabled="isLoading || isSaving" @click="save">
         {{ isSaving ? t('admin.search.saving') : t('common.save') }}
-      </button>
+      </UiButton>
     </template>
 
     <AdminSkeleton v-if="isLoading" variant="fields" :rows="3" />
@@ -198,7 +199,7 @@ onBeforeUnmount(() => {
 
       <label class="mt-4 block text-xs text-flixer-muted">
         {{ t('admin.search.urlLabel') }}
-        <input v-model.trim="form.customUrl" type="url" autocomplete="url" spellcheck="false" :placeholder="t('admin.search.urlPlaceholder')" :class="inputClass" />
+        <Input v-model.trim="form.customUrl" type="url" autocomplete="url" spellcheck="false" :placeholder="t('admin.search.urlPlaceholder')" :class="inputClass" />
         <span class="mt-1 block">{{ t('admin.search.urlHelp') }}</span>
       </label>
 
@@ -254,9 +255,9 @@ onBeforeUnmount(() => {
               <span class="font-mono text-xs text-flixer-muted">{{ t('admin.search.taskId', { id: task.uid }) }}</span>
               <span class="flex items-center gap-2">
                 <StatusPill :tone="taskTone(task.status)">{{ task.status }}</StatusPill>
-                <button type="button" class="rounded bg-white/10 px-2.5 py-1 text-xs font-semibold transition hover:bg-white/15" @click="openTask(task)">
+                <UiButton variant="secondary" size="xs" @click="openTask(task)">
                   {{ t('admin.search.viewTask') }}
-                </button>
+                </UiButton>
               </span>
             </div>
             <p class="mt-1 text-sm">{{ task.type }}</p>
@@ -282,12 +283,12 @@ onBeforeUnmount(() => {
       <div class="mt-4 flex flex-wrap items-center justify-between gap-3">
         <p class="text-xs text-flixer-muted">{{ t('admin.search.rebuildHelp') }}</p>
         <div class="flex flex-wrap gap-2">
-          <button type="button" class="rounded border border-red-400/40 bg-red-400/10 px-4 py-1.5 text-xs font-semibold text-red-200 transition hover:bg-red-400/20 disabled:opacity-60" :disabled="isRebuilding || isResetting || !form.enabled" @click="resetAndRebuild">
+          <UiButton variant="danger" size="xs" :disabled="isRebuilding || isResetting || !form.enabled" @click="resetAndRebuild">
             {{ isResetting ? t('admin.search.resetting') : t('admin.search.reset') }}
-          </button>
-          <button type="button" class="rounded bg-white/10 px-4 py-1.5 text-xs font-semibold transition hover:bg-white/15 disabled:opacity-60" :disabled="isRebuilding || isResetting || !form.enabled" @click="rebuild">
+          </UiButton>
+          <UiButton variant="secondary" size="xs" :disabled="isRebuilding || isResetting || !form.enabled" @click="rebuild">
             {{ isRebuilding ? t('admin.search.rebuilding') : t('admin.search.rebuild') }}
-          </button>
+          </UiButton>
         </div>
       </div>
     </template>
@@ -302,9 +303,9 @@ onBeforeUnmount(() => {
             <span class="text-xs text-flixer-muted">{{ selectedTask.type }}</span>
           </div>
         </div>
-        <button type="button" class="rounded bg-white/10 px-3 py-1.5 text-xs font-semibold transition hover:bg-white/15" @click="closeTask">
+        <UiButton variant="secondary" size="xs" @click="closeTask">
           {{ t('common.close') }}
-        </button>
+        </UiButton>
       </header>
       <p class="mt-4 rounded border border-flixer-border bg-white/[0.03] p-3 text-xs text-flixer-muted">
         {{ t('admin.search.taskDetailsNotice') }}

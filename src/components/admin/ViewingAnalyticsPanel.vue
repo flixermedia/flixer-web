@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { Field, FieldLabel } from '@ui-sdk/vue/field'
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@ui-sdk/vue/select'
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
+import UiSelect from '../ui/UiSelect.vue'
 import { useI18n } from 'vue-i18n'
 import { getViewingAnalytics, type ViewingAnalytics } from '../../api/analytics'
 import { describeRequestError } from '../../composables/useProfile'
@@ -44,16 +44,11 @@ onBeforeUnmount(() => { generation++ })
     <div class="space-y-4">
       <Field class="flex items-center gap-3 text-sm">
         <FieldLabel class="font-normal text-inherit">{{ t('analytics.advertising.range') }}</FieldLabel>
-        <Select :value="String(days)" @value-change="changeDays">
-          <SelectTrigger class="rounded border border-flixer-border bg-flixer-background px-3 py-2 text-left text-sm text-flixer-text focus-visible:outline-2 focus-visible:outline-flixer-accent">
-            <SelectValue />
-          </SelectTrigger>
-          <SelectContent class="rounded border border-flixer-border bg-flixer-surface p-1 text-sm text-flixer-text shadow-xl">
-            <SelectItem v-for="period in [7, 30, 90]" :key="period" :value="String(period)" class="cursor-pointer rounded px-3 py-2 outline-none data-highlighted:bg-white/10 data-selected:bg-white/10">
-              {{ t('analytics.advertising.days', { count: period }) }}
-            </SelectItem>
-          </SelectContent>
-        </Select>
+        <UiSelect
+          :model-value="String(days)"
+          :options="[7, 30, 90].map((period) => ({ value: String(period), label: t('analytics.advertising.days', { count: period }) }))"
+          @update:model-value="changeDays"
+        />
       </Field>
       <p class="text-xs text-flixer-muted">{{ t('analytics.viewing.rangeNote') }}</p>
       <p v-if="loading" role="status" class="text-sm text-flixer-muted">{{ t('common.loading') }}</p>

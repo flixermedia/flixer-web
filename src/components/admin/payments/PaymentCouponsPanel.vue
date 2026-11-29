@@ -10,7 +10,7 @@ import { describeRequestError } from "../../../composables/useProfile";
 import { catchError } from "../../../utils/catchError";
 import AdminSection from "../AdminSection.vue";
 import StatusPill from "../StatusPill.vue";
-import { dangerButton, primaryButton, secondaryButton } from "./adminPaymentStyles";
+import UiButton from "../../ui/UiButton.vue";
 import CouponEditModal from "./CouponEditModal.vue";
 
 const props = defineProps<{ currency: string; currencies: string[] }>();
@@ -48,7 +48,7 @@ onMounted(load);
 <template>
 	<AdminSection :title="t('payments.admin.coupons')" :description="t('payments.admin.couponsHint')">
 		<template #actions>
-			<button type="button" :class="primaryButton" @click="edit()">{{ t("payments.admin.newCoupon") }}</button>
+			<UiButton type="button" variant="primary" size="sm" @click="edit()">{{ t("payments.admin.newCoupon") }}</UiButton>
 		</template>
 
 		<p v-if="!loading && coupons.length === 0" class="text-sm text-flixer-muted">{{ t("payments.admin.noCoupons") }}</p>
@@ -64,8 +64,8 @@ onMounted(load);
 						{{ t("payments.admin.redeemed", { count: coupon.redeemed, max: coupon.maxRedemptions ?? "∞" }) }}<template v-if="coupon.expiresAt"> · {{ t("payments.admin.expiresOn", { date: date(coupon.expiresAt) }) }}</template>
 					</p>
 				</div>
-				<button type="button" :class="secondaryButton" @click="edit(coupon)">{{ t("payments.admin.edit") }}</button>
-				<button type="button" :class="dangerButton" @click="remove(coupon)">{{ t("common.delete") }}</button>
+				<UiButton type="button" variant="secondary" size="xs" @click="edit(coupon)">{{ t("payments.admin.edit") }}</UiButton>
+				<UiButton type="button" variant="danger" size="xs" @click="remove(coupon)">{{ t("common.delete") }}</UiButton>
 			</li>
 		</ul>
 	</AdminSection>

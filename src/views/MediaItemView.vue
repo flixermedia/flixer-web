@@ -22,13 +22,17 @@ import { useVideoOverlay } from '../composables/useVideoOverlay'
 import MusicBanner from '../components/ui/MusicBanner.vue'
 import PluginSlotHost from '../components/plugins/PluginSlotHost.vue'
 import AuthImage from '../components/ui/AuthImage.vue'
+import InfiniteScrollSentinel from '../components/ui/InfiniteScrollSentinel.vue'
 import FavoriteToggle from '../components/ui/FavoriteToggle.vue'
+import { useWindowedList } from '../composables/useWindowedList'
 import { useParty } from '../composables/useParty'
 import { notify } from '../composables/notify'
 import AddToPlaylistModal from '../components/AddToPlaylistModal.vue'
 import AddToVideoCollectionModal from '../components/AddToVideoCollectionModal.vue'
 import { getMobileTabs } from '../composables/homeNav'
 import { useAudioPlayer, type QueueTrack } from '../composables/useAudioPlayer'
+import { useOfflineDownloads, type DownloadQuality, type OfflineItemInput } from '../composables/useOfflineDownloads'
+import DownloadQualityModal from '../components/DownloadQualityModal.vue'
 import type { RemoteCastItem } from '../composables/useRemotePlayback'
 import { describeRequestError, useProfile } from '../composables/useProfile'
 import { useAccess } from '../composables/useAccess'
@@ -57,7 +61,11 @@ const isAdmin = computed(() => profile.value?.role === 'admin')
 const mobileTabs = computed(getMobileTabs)
 const actionMenuOpen = ref(false)
 const actionMenuRoot = ref<HTMLDivElement | null>(null)
-const actionMenuButton = ref<HTMLButtonElement | null>(null)
+const actionMenuButton = ref<{ $el?: HTMLElement } | HTMLButtonElement | null>(null)
+function getActionMenuTriggerEl(): HTMLElement | null {
+  if (!actionMenuButton.value) return null
+  return actionMenuButton.value instanceof HTMLElement ? actionMenuButton.value : (actionMenuButton.value.$el ?? null)
+}
 const actionMenuPanel = ref<HTMLDivElement | null>(null)
 const actionMenuPosition = ref({ top: '0px', left: '0px' })
 const actionMenuItemClass = 'flex min-h-10 w-full items-center gap-3 rounded px-3 py-2 text-left text-sm text-flixer-text hover:bg-white/10 focus-visible:outline focus-visible:outline-2 focus-visible:outline-flixer-accent disabled:cursor-not-allowed disabled:opacity-50'
@@ -113,6 +121,19 @@ const episodes = computed<ItemSummary[]>(() => {
   if (isShow.value) return seasons.value[activeSeason.value]?.episodes ?? []
   return item.value.children
 })
+const {
+  visibleItems: visibleEpisodes,
+  hasMore: hasMoreEpisodes,
+  setSentinel: setEpisodesSentinel,
+  reset: resetEpisodes,
+} = useWindowedList(episodes, 36)
+watch(activeSeason, resetEpisodes)
+const chapters = computed(() => item.value?.chapters ?? [])
+const {
+  visibleItems: visibleChapters,
+  hasMore: hasMoreChapters,
+  setSentinel: setChaptersSentinel,
+} = useWindowedList(chapters, 36)
 const listTitle = computed(() => {
   if (!item.value) return ''
   if (item.value.type === 'album') return t('mediaItem.tracks')
@@ -287,7 +308,7 @@ async function toggleActionMenu() {
   }
   actionMenuOpen.value = true
   await nextTick()
-  const trigger = actionMenuButton.value
+  const trigger = getActionMenuTriggerEl()
   const panel = actionMenuPanel.value
   if (!trigger || !panel) {
     closeActionMenu()
@@ -312,7 +333,7 @@ function onActionMenuPointerDown(event: PointerEvent) {
 function onActionMenuKeydown(event: KeyboardEvent) {
   if (event.key !== 'Escape' || !actionMenuOpen.value) return
   closeActionMenu()
-  actionMenuButton.value?.focus()
+  getActionMenuTriggerEl()?.focus()
 }
 
 function onActionMenuScroll(event: Event) {
@@ -515,6 +536,151 @@ function episodeLabel(episode: ItemSummary) {
 
 const WATCHABLE = ['movie', 'episode', 'video']
 const canMarkWatched = computed(() => item.value !== null && [...WATCHABLE, 'series'].includes(item.value.type))
+const offlineDownloads = useOfflineDownloads()
+const canDownloadItem = computed(() => {
+  if (!item.value || paywalled.value || isTvMode.value) return false
+  return ['movie', 'episode', 'video', 'track', 'album', 'season', 'series'].includes(item.value.type)
+})
+const downloadTargetId = computed(() => playTarget.value?.id ?? item.value?.id ?? '')
+const downloadTask = computed(() => (downloadTargetId.value ? offlineDownloads.taskFor(downloadTargetId.value) : null))
+const batchDownloadStats = computed(() => {
+  const current = item.value
+  if (!current) return null
+  if (current.type === 'series') {
+    const active = offlineDownloads.activeTasks.value.filter((t) => t.item.seriesId === current.id).length
+    const done = offlineDownloads.offlineItems.value.filter((i) => i.seriesId === current.id).length
+    return active > 0 || done > 0 ? { total: active + done, active, done } : null
+  }
+  if ((current.type !== 'album' && current.type !== 'season') || current.children.length === 0) return null
+  const childIds = current.children.map((c) => c.id)
+  const active = childIds.filter((id) => offlineDownloads.taskFor(id) !== null).length
+  const done = childIds.filter((id) => offlineDownloads.isDownloaded(id)).length
+  return { total: childIds.length, active, done }
+})
+const isItemDownloaded = computed(() => {
+  if (batchDownloadStats.value) return batchDownloadStats.value.done === batchDownloadStats.value.total
+  return downloadTargetId.value ? offlineDownloads.isDownloaded(downloadTargetId.value) : false
+})
+const isDownloadingItem = computed(() => {
+  if (batchDownloadStats.value) return batchDownloadStats.value.active > 0
+  return downloadTask.value !== null && downloadTask.value.status !== 'failed'
+})
+function formatDownloadLabel(): string {
+  if (batchDownloadStats.value && batchDownloadStats.value.active > 0) {
+    return `${batchDownloadStats.value.done}/${batchDownloadStats.value.total}`
+  }
+  const task = downloadTask.value
+  if (task) {
+    if (task.status === 'failed') return t('downloads.failed')
+    if (task.status === 'queued') return t('downloads.queued')
+    if (task.progress >= 0) return `${task.progress}%`
+    if (task.bytesLoaded > 0) return `${(task.bytesLoaded / (1024 * 1024)).toFixed(1)} MB`
+    return t('downloads.downloading')
+  }
+  return isItemDownloaded.value ? t('downloads.downloaded') : t('downloads.download')
+}
+
+async function downloadCurrent() {
+  const current = item.value
+  if (!current || !canDownloadItem.value) return
+  if (isDownloadingItem.value) {
+    void router.push({ name: 'downloads' })
+    return
+  }
+  if (current.type === 'album') {
+    const albumArt = current.poster !== null ? { itemId: current.id, index: current.poster, version: current.updatedAt } : null
+    const batch: OfflineItemInput[] = current.children.map((tr) => ({
+      id: tr.id,
+      type: 'track',
+      title: tr.title,
+      subtitle: current.artist ?? null,
+      albumId: current.id,
+      albumTitle: current.title,
+      year: current.year,
+      art: albumArt,
+    }))
+    offlineDownloads.enqueueBatch(batch, 'audio')
+    return
+  }
+  if (current.type === 'season') {
+    const quality = await openModal<DownloadQuality | null>(DownloadQualityModal, { group: 'default', props: { title: current.title } }).catch(() => null)
+    if (!quality) return
+    const seasonFallbackArt = poster.value ?? (current.poster !== null ? { itemId: current.id, index: current.poster, version: current.updatedAt } : null)
+    const batch: OfflineItemInput[] = current.children.map((ep) => ({
+      id: ep.id,
+      type: 'episode',
+      title: ep.title,
+      parentId: current.id,
+      seriesId: current.parent?.id ?? null,
+      seriesTitle: current.parent?.title ?? null,
+      seasonNumber: current.seasonNumber,
+      episodeNumber: ep.episodeNumber,
+      year: ep.year ?? current.year,
+      art: ep.poster !== null ? { itemId: ep.id, index: ep.poster, version: ep.updatedAt } : seasonFallbackArt,
+    }))
+    offlineDownloads.enqueueBatch(batch, quality)
+    return
+  }
+  if (current.type === 'series') {
+    const quality = await openModal<DownloadQuality | null>(DownloadQualityModal, { group: 'default', props: { title: current.title } }).catch(() => null)
+    if (!quality) return
+    const seriesArt = poster.value ?? (current.poster !== null ? { itemId: current.id, index: current.poster, version: current.updatedAt } : null)
+    const seasonDetails = await Promise.all(current.children.map((season) => getItemDetail(season.id).catch(() => null)))
+    const batch: OfflineItemInput[] = []
+    for (const season of seasonDetails) {
+      if (!season) continue
+      const seasonArt = season.poster !== null ? { itemId: season.id, index: season.poster, version: season.updatedAt } : seriesArt
+      for (const ep of season.children) {
+        batch.push({
+          id: ep.id,
+          type: 'episode',
+          title: ep.title,
+          parentId: season.id,
+          seriesId: current.id,
+          seriesTitle: current.title,
+          seasonNumber: season.seasonNumber,
+          episodeNumber: ep.episodeNumber,
+          year: ep.year ?? season.year ?? current.year,
+          art: ep.poster !== null ? { itemId: ep.id, index: ep.poster, version: ep.updatedAt } : seasonArt,
+        })
+      }
+    }
+    if (batch.length > 0) offlineDownloads.enqueueBatch(batch, quality)
+    return
+  }
+  if (isItemDownloaded.value) {
+    await offlineDownloads.removeOfflineItem(downloadTargetId.value)
+    return
+  }
+  if (current.type === 'track') {
+    offlineDownloads.enqueueDownload({
+      id: current.id,
+      type: 'track',
+      title: current.title,
+      subtitle: current.artist ?? null,
+      albumId: current.parent?.id ?? null,
+      albumTitle: current.parent?.title ?? null,
+      year: current.year,
+      art: current.parent ? { itemId: current.parent.id, index: 0, version: current.updatedAt } : null,
+    }, 'audio')
+    return
+  }
+  const target = playTarget.value ?? current
+  const quality = await openModal<DownloadQuality | null>(DownloadQualityModal, { group: 'default', props: { title: current.title } }).catch(() => null)
+  if (!quality) return
+  offlineDownloads.enqueueDownload({
+    id: target.id,
+    type: current.type,
+    title: target.title,
+    parentId: current.parent?.id ?? null,
+    seriesId: current.parent?.id ?? null,
+    seriesTitle: current.parent?.title ?? null,
+    seasonNumber: current.seasonNumber,
+    episodeNumber: current.episodeNumber,
+    year: current.year,
+    art: poster.value ?? (current.poster !== null ? { itemId: current.id, index: current.poster, version: current.updatedAt } : current.backdrop !== null ? { itemId: current.id, index: current.backdrop, version: current.updatedAt } : null),
+  }, quality)
+}
 const hasMoreActions = computed(() =>
   (canReportIssue.value && !isTvMode.value)
   || (partyItemId.value !== null && (!isTvMode.value || isTrack.value))
@@ -640,12 +806,12 @@ watch(
           <RouterLink to="/"
             class="rounded bg-white/10 px-4 py-2 text-sm font-semibold text-white transition motion-reduce:transition-none hover:bg-white/15">
             {{ t('mediaItem.backHome') }}</RouterLink>
-          <button v-if="failure === 'locked' && canUnlock" type="button"
-            class="rounded bg-flixer-primary px-4 py-2 text-sm font-semibold text-white transition motion-reduce:transition-none hover:brightness-110"
-            @click="requestUnlock()">{{ t('access.unlock') }}</button>
-          <button v-if="failure === 'error'" type="button"
-            class="rounded bg-white/10 px-4 py-2 text-sm font-semibold text-white transition motion-reduce:transition-none hover:bg-white/15"
-            @click="load(String(route.params.id))">{{ t('home.retry') }}</button>
+          <Button v-if="failure === 'locked' && canUnlock" type="button"
+            class="h-auto rounded border-0 bg-flixer-primary px-4 py-2 text-sm font-semibold text-white transition motion-reduce:transition-none hover:brightness-110"
+            @click="requestUnlock()">{{ t('access.unlock') }}</Button>
+          <Button v-if="failure === 'error'" type="button"
+            class="h-auto rounded border-0 bg-white/10 px-4 py-2 text-sm font-semibold text-white transition motion-reduce:transition-none hover:bg-white/15"
+            @click="load(String(route.params.id))">{{ t('home.retry') }}</Button>
         </div>
       </div>
 
@@ -692,15 +858,15 @@ watch(
               <div class="flex flex-wrap items-center gap-3">
                 <h1 class="mt-1 break-words text-4xl font-bold text-white drop-shadow-lg sm:text-5xl">{{ item.title }}
                 </h1>
-                <button v-if="themeMusic.available.value" type="button"
-                  class="mt-1 grid size-10 shrink-0 place-items-center rounded-full border border-white/20 bg-black/35 text-white/80 backdrop-blur transition motion-reduce:transition-none hover:border-white/40 hover:bg-black/55 hover:text-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-flixer-accent"
+                <Button v-if="themeMusic.available.value" type="button"
+                  class="mt-1 grid size-10 shrink-0 place-items-center rounded-full border border-white/20 bg-black/35 p-0 text-white/80 backdrop-blur transition motion-reduce:transition-none hover:border-white/40 hover:bg-black/55 hover:text-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-flixer-accent"
                   :aria-label="t(themeMusic.playing.value ? 'mediaItem.themeMusicStop' : 'mediaItem.themeMusicPlay')"
                   :aria-pressed="themeMusic.playing.value"
                   :title="t(themeMusic.playing.value ? 'mediaItem.themeMusicStop' : 'mediaItem.themeMusicPlay')"
                   @click="themeMusic.toggle">
                   <Icon :icon="themeMusic.playing.value ? 'lucide:pause' : 'lucide:volume-2'" class="size-5"
                     aria-hidden="true" />
-                </button>
+                </Button>
               </div>
               <p v-if="item.tagline" class="mt-2 text-base italic text-flixer-text/80">{{ item.tagline }}</p>
 
@@ -746,43 +912,43 @@ watch(
               </div>
 
               <div class="mt-6 flex flex-wrap items-center gap-2">
-                <button v-if="paywalled" type="button"
-                  class="inline-flex h-11 items-center gap-2 rounded bg-white px-4 text-sm font-bold text-flixer-background transition motion-reduce:transition-none hover:bg-white/85 focus-visible:outline focus-visible:outline-2 focus-visible:outline-flixer-accent"
+                <Button v-if="paywalled" type="button"
+                  class="inline-flex h-11 items-center gap-2 rounded border-0 bg-white px-4 text-sm font-bold text-flixer-background transition motion-reduce:transition-none hover:bg-white/85 focus-visible:outline focus-visible:outline-2 focus-visible:outline-flixer-accent"
                   @click="openOffers(item.id, item.title)">
                   <Icon icon="lucide:shopping-cart" class="size-5" aria-hidden="true" />
                   {{ unlockLabel }}
-                </button>
-                <button v-else-if="isAlbum && item.children.length > 0" type="button"
-                  class="inline-flex h-11 items-center gap-2 rounded bg-white px-4 text-sm font-bold text-flixer-background transition motion-reduce:transition-none hover:bg-white/85 focus-visible:outline focus-visible:outline-2 focus-visible:outline-flixer-accent"
+                </Button>
+                <Button v-else-if="isAlbum && item.children.length > 0" type="button"
+                  class="inline-flex h-11 items-center gap-2 rounded border-0 bg-white px-4 text-sm font-bold text-flixer-background transition motion-reduce:transition-none hover:bg-white/85 focus-visible:outline focus-visible:outline-2 focus-visible:outline-flixer-accent"
                   @click="playAlbum()">
                   <Icon icon="lucide:play" class="size-5" aria-hidden="true" />
                   {{ t('music.playAlbum') }}
-                </button>
-                <button v-else-if="isTrack" type="button"
-                  class="inline-flex h-11 items-center gap-2 rounded bg-white px-4 text-sm font-bold text-flixer-background transition motion-reduce:transition-none hover:bg-white/85 focus-visible:outline focus-visible:outline-2 focus-visible:outline-flixer-accent"
+                </Button>
+                <Button v-else-if="isTrack" type="button"
+                  class="inline-flex h-11 items-center gap-2 rounded border-0 bg-white px-4 text-sm font-bold text-flixer-background transition motion-reduce:transition-none hover:bg-white/85 focus-visible:outline focus-visible:outline-2 focus-visible:outline-flixer-accent"
                   @click="playTrackPage()">
                   <Icon icon="lucide:play" class="size-5" aria-hidden="true" />
                   {{ t('mediaItem.play') }}
-                </button>
-                <button v-if="playTarget && !paywalled" type="button"
-                  class="inline-flex h-11 items-center gap-2 rounded bg-white px-4 text-sm font-bold text-flixer-background transition motion-reduce:transition-none hover:bg-white/85 focus-visible:outline focus-visible:outline-2 focus-visible:outline-flixer-accent"
+                </Button>
+                <Button v-if="playTarget && !paywalled" type="button"
+                  class="inline-flex h-11 items-center gap-2 rounded border-0 bg-white px-4 text-sm font-bold text-flixer-background transition motion-reduce:transition-none hover:bg-white/85 focus-visible:outline focus-visible:outline-2 focus-visible:outline-flixer-accent"
                   @click="play(playTarget)">
                   <Icon icon="lucide:play" class="size-5" aria-hidden="true" />
                   {{ t('mediaItem.play') }}
-                </button>
-                <button v-if="!isTvMode && remoteCastItem && !paywalled" type="button"
+                </Button>
+                <Button v-if="!isTvMode && remoteCastItem && !paywalled" type="button"
                   class="inline-flex h-11 items-center gap-2 rounded border border-white/20 bg-white/5 px-3 text-sm font-semibold text-white transition motion-reduce:transition-none hover:bg-white/15 focus-visible:outline focus-visible:outline-2 focus-visible:outline-flixer-accent"
                   @click="castItem">
                   <Icon icon="lucide:cast" class="size-5" aria-hidden="true" />
                   {{ t('remotePlayback.cast') }}
-                </button>
-                <button v-if="item.type === 'movie' || item.type === 'series'" type="button"
+                </Button>
+                <Button v-if="item.type === 'movie' || item.type === 'series'" type="button"
                   class="inline-flex h-11 items-center gap-2 rounded border border-white/20 bg-white/5 px-3 text-sm font-semibold text-white transition motion-reduce:transition-none hover:bg-white/15 focus-visible:outline focus-visible:outline-2 focus-visible:outline-flixer-accent disabled:cursor-wait disabled:opacity-60"
                   :disabled="trailerLoading" @click="playTrailer">
                   <Icon icon="lucide:clapperboard" class="size-5" aria-hidden="true" />
                   {{ t('mediaItem.trailer') }}
-                </button>
-                <button v-if="canWatchLater" type="button"
+                </Button>
+                <Button v-if="canWatchLater" type="button"
                   class="inline-flex h-11 shrink-0 items-center justify-center gap-2 rounded border border-white/20 bg-white/5 px-3 text-sm font-semibold text-white/80 transition hover:bg-white/15 hover:text-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-flixer-accent disabled:opacity-60"
                   :aria-label="t(savedForLater ? 'userMedia.saved' : 'userMedia.save')"
                   :title="t(savedForLater ? 'userMedia.saved' : 'userMedia.save')" :aria-pressed="savedForLater"
@@ -790,18 +956,27 @@ watch(
                   <Icon :icon="savedForLater ? 'lucide:bookmark-check' : 'lucide:bookmark'" class="size-5"
                     aria-hidden="true" />
                   {{ t(savedForLater ? 'userMedia.saved' : 'userMedia.save') }}
-                </button>
+                </Button>
                 <div v-if="hasMoreActions" ref="actionMenuRoot" class="relative">
-                  <button ref="actionMenuButton" type="button"
-                    class="grid size-11 place-items-center rounded border border-white/20 bg-white/5 text-white/75 transition hover:bg-white/15 hover:text-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-flixer-accent"
+                  <Button ref="actionMenuButton" type="button"
+                    class="grid size-11 place-items-center rounded border border-white/20 bg-white/5 p-0 text-white/75 transition hover:bg-white/15 hover:text-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-flixer-accent"
                     :aria-label="t('home.nav.more')" :title="t('home.nav.more')"
                     :aria-expanded="actionMenuOpen" aria-controls="media-item-more-actions"
                     @click="toggleActionMenu">
                     <Icon icon="lucide:chevron-down" class="size-5 transition-transform"
                       :class="{ 'rotate-180': actionMenuOpen }" aria-hidden="true" />
-                  </button>
+                  </Button>
                 </div>
-                <div v-if="canFavorite || (!isTvMode && playTarget)" class="ml-auto flex items-center gap-1">
+                <div v-if="canFavorite || canDownloadItem || (!isTvMode && playTarget)" class="ml-auto flex shrink-0 items-center gap-1">
+                  <Button v-if="canDownloadItem" type="button"
+                    class="inline-flex h-10 shrink-0 items-center justify-center gap-1.5 rounded border-0 bg-transparent px-2 text-xs font-semibold transition hover:bg-white/10 focus-visible:outline focus-visible:outline-2 focus-visible:outline-flixer-accent"
+                    :class="isItemDownloaded || isDownloadingItem ? 'text-flixer-accent' : 'text-white/70 hover:text-white'"
+                    :aria-label="formatDownloadLabel()" :title="formatDownloadLabel()"
+                    @click="downloadCurrent">
+                    <span v-if="isDownloadingItem" class="size-4 animate-spin rounded-full border-2 border-flixer-accent/30 border-t-flixer-accent" aria-hidden="true"></span>
+                    <Icon v-else :icon="isItemDownloaded ? 'lucide:check-circle-2' : 'lucide:download'" class="size-5" aria-hidden="true" />
+                    <span v-if="isDownloadingItem">{{ formatDownloadLabel() }}</span>
+                  </Button>
                   <FavoriteToggle v-if="canFavorite" :item-id="item.id" compact
                     class="!bg-transparent hover:!bg-white/10" />
                   <Button v-if="!isTvMode && playTarget && !paywalled" type="button"
@@ -820,48 +995,48 @@ watch(
                   <div v-if="actionMenuOpen && hasMoreActions" id="media-item-more-actions" ref="actionMenuPanel"
                     class="fixed z-[60] max-h-[calc(100vh-1rem)] w-64 max-w-[calc(100vw-1rem)] overflow-y-auto rounded border border-white/10 bg-flixer-surface/95 p-1.5 shadow-2xl shadow-black/60 backdrop-blur-xl"
                     :style="actionMenuPosition">
-                    <button v-if="!isTvMode && canReportIssue" type="button" :class="actionMenuItemClass"
+                    <Button v-if="!isTvMode && canReportIssue" type="button" :class="actionMenuItemClass"
                       @click="closeActionMenu(); reportIssue()">
                       <Icon icon="lucide:flag" class="size-4 shrink-0 text-flixer-muted" aria-hidden="true" />
                       {{ t('issues.reportIssue') }}
-                    </button>
-                    <button v-if="partyItemId && (!isTvMode || isTrack)" type="button"
+                    </Button>
+                    <Button v-if="partyItemId && (!isTvMode || isTrack)" type="button"
                       :class="actionMenuItemClass" :disabled="partyBusy"
                       @click="closeActionMenu(); startParty()">
                       <Icon icon="lucide:users-round" class="size-4 shrink-0 text-flixer-muted" aria-hidden="true" />
                       {{ t(isTrack ? 'party.startListen' : 'party.startWatch') }}
-                    </button>
-                    <button v-if="isMusic" type="button" :class="actionMenuItemClass"
+                    </Button>
+                    <Button v-if="isMusic" type="button" :class="actionMenuItemClass"
                       @click="closeActionMenu(); addToPlaylist(item.id, item.title, isAlbum)">
                       <Icon icon="lucide:list-music" class="size-4 shrink-0 text-flixer-muted" aria-hidden="true" />
                       {{ t('social.addToPlaylist') }}
-                    </button>
-                    <button v-if="!isTvMode && canMarkWatched" type="button" :class="actionMenuItemClass"
+                    </Button>
+                    <Button v-if="!isTvMode && canMarkWatched" type="button" :class="actionMenuItemClass"
                       :aria-pressed="itemWatched"
                       @click="closeActionMenu(); toggleWatched(item.id, !itemWatched)">
                       <Icon icon="lucide:eye" class="size-4 shrink-0 text-flixer-muted" aria-hidden="true" />
                       {{ itemWatched ? t('mediaItem.markUnwatched') : t('mediaItem.markWatched') }}
-                    </button>
+                    </Button>
 
                     <div v-if="!isTvMode && isAdmin" class="mt-1 border-t border-white/10 pt-1">
                       <p class="px-3 py-1 text-[10px] font-semibold uppercase tracking-wider text-flixer-muted">
                         {{ t('header.administration') }}
                       </p>
-                      <button v-if="canManageSubtitles" type="button" :class="actionMenuItemClass"
+                      <Button v-if="canManageSubtitles" type="button" :class="actionMenuItemClass"
                         @click="closeActionMenu(); manageSubtitles()">
                         <Icon icon="lucide:captions" class="size-4 shrink-0 text-flixer-muted" aria-hidden="true" />
                         {{ t('subtitles.manage') }}
-                      </button>
-                      <button type="button" :class="actionMenuItemClass"
+                      </Button>
+                      <Button type="button" :class="actionMenuItemClass"
                         @click="closeActionMenu(); manageMedia()">
                         <Icon icon="lucide:pencil" class="size-4 shrink-0 text-flixer-muted" aria-hidden="true" />
                         {{ t('admin.media.edit') }}
-                      </button>
-                      <button v-if="canManageChapters" type="button" :class="actionMenuItemClass"
+                      </Button>
+                      <Button v-if="canManageChapters" type="button" :class="actionMenuItemClass"
                         @click="closeActionMenu(); manageChapters()">
                         <Icon icon="lucide:clapperboard" class="size-4 shrink-0 text-flixer-muted" aria-hidden="true" />
                         {{ t('mediaItem.manageChapters') }}
-                      </button>
+                      </Button>
                     </div>
                   </div>
                 </Teleport>
@@ -873,11 +1048,11 @@ watch(
         <div class="space-y-10 pt-4">
           <PluginSlotHost location="media.detail" :context="{ itemId: item.id, title: item.title, type: item.type }"
             class="page-gutter" />
-          <MediaRow v-if="playTarget && item.chapters.length > 0 && PLAYABLE.includes(item.type)"
+          <MediaRow v-if="playTarget && chapters.length > 0 && PLAYABLE.includes(item.type)"
             :title="t('mediaItem.chapters')">
-            <li v-for="(chapter, index) in item.chapters" :key="chapter.startMs" class="shrink-0 snap-start">
-              <button type="button"
-                class="group relative block aspect-video w-56 overflow-hidden rounded border border-flixer-border bg-flixer-surface text-left transition duration-300 hover:-translate-y-1 hover:border-white/30 hover:shadow-xl hover:shadow-black/50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-flixer-accent sm:w-64"
+            <li v-for="(chapter, index) in visibleChapters" :key="chapter.startMs" class="shrink-0 snap-start">
+              <Button type="button"
+                class="group relative block aspect-video h-auto w-56 overflow-hidden rounded border border-flixer-border bg-flixer-surface p-0 text-left font-normal transition duration-300 hover:-translate-y-1 hover:border-white/30 hover:bg-flixer-surface hover:shadow-xl hover:shadow-black/50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-flixer-accent sm:w-64"
                 :style="chapterThumbStyle(chapter.startMs)"
                 @click="play({ ...playTarget, startAt: chapter.startMs / 1000 })">
                 <span class="absolute inset-0 bg-gradient-to-t from-black/85 via-black/20 to-transparent" />
@@ -886,19 +1061,20 @@ watch(
                     t('mediaItem.chapterN', { n: index + 1 }) }}</span>
                   <span class="block font-mono text-xs text-white/70">{{ chapterTime(chapter.startMs) }}</span>
                 </span>
-              </button>
+              </Button>
             </li>
+            <li v-if="hasMoreChapters" key="__chapters_sentinel" :ref="setChaptersSentinel" class="w-1 shrink-0" aria-hidden="true" />
           </MediaRow>
 
           <section v-if="isShow && seasons.length > 0" :aria-label="t('mediaItem.seasons')" class="page-gutter">
             <h2 class="mb-3 text-xl font-semibold text-white">{{ t('mediaItem.seasons') }}</h2>
             <div class="flex flex-wrap gap-2" role="tablist">
-              <button v-for="(season, index) in seasons" :key="season.id" type="button" role="tab"
-                :aria-selected="index === activeSeason" class="rounded px-4 py-2 text-sm font-semibold transition"
-                :class="index === activeSeason ? 'bg-white text-flixer-background' : 'bg-white/10 text-white hover:bg-white/15'"
+              <Button v-for="(season, index) in seasons" :key="season.id" type="button" role="tab"
+                :aria-selected="index === activeSeason" class="h-auto rounded border-0 px-4 py-2 text-sm font-semibold transition"
+                :class="index === activeSeason ? 'bg-white text-flixer-background hover:bg-white' : 'bg-white/10 text-white hover:bg-white/15'"
                 @click="activeSeason = index">
                 {{ seasonLabel(season) }}
-              </button>
+              </Button>
             </div>
           </section>
 
@@ -906,7 +1082,7 @@ watch(
             <h2 v-if="!isShow" class="mb-3 text-xl font-semibold text-white">{{ listTitle }}</h2>
             <ul
               class="divide-y divide-flixer-border overflow-hidden rounded border border-flixer-border bg-flixer-surface/40">
-              <li v-for="episode in episodes" :key="episode.id"
+              <li v-for="episode in visibleEpisodes" :key="episode.id"
                 class="flex items-center transition motion-reduce:transition-none hover:bg-white/5">
                 <RouterLink :to="{ name: 'media-item', params: { id: episode.id } }"
                   class="flex min-w-0 flex-1 items-center gap-4 p-3 focus-visible:outline focus-visible:outline-2 focus-visible:outline-flixer-accent">
@@ -924,34 +1100,35 @@ watch(
                       }}</p>
                   </div>
                 </RouterLink>
-                <button v-if="!isTvMode && WATCHABLE.includes(episode.type)" type="button"
-                  class="mr-2 grid size-10 shrink-0 place-items-center rounded transition motion-reduce:transition-none hover:bg-white/10 focus-visible:outline focus-visible:outline-2 focus-visible:outline-flixer-accent"
+                <Button v-if="!isTvMode && WATCHABLE.includes(episode.type)" type="button"
+                  class="mr-2 grid size-10 shrink-0 place-items-center rounded border-0 bg-transparent p-0 transition motion-reduce:transition-none hover:bg-white/10 focus-visible:outline focus-visible:outline-2 focus-visible:outline-flixer-accent"
                   :class="episode.watched ? 'text-flixer-accent' : 'text-white/50'" :aria-pressed="episode.watched"
                   :aria-label="episode.watched ? t('mediaItem.markUnwatched') : t('mediaItem.markWatched')"
                   :title="episode.watched ? t('mediaItem.markUnwatched') : t('mediaItem.markWatched')"
                   @click="toggleWatched(episode.id, !episode.watched)">
                   <Icon icon="lucide:check" class="size-5" aria-hidden="true" />
-                </button>
+                </Button>
                 <FavoriteToggle v-if="episode.type === 'track'" :item-id="episode.id" :compact="true" class="mr-1" />
-                <button v-if="episode.type === 'track'" type="button"
-                  class="mr-1 grid size-10 shrink-0 place-items-center rounded bg-white/10 text-white transition motion-reduce:transition-none hover:bg-white/20 focus-visible:outline focus-visible:outline-2 focus-visible:outline-flixer-accent"
+                <Button v-if="episode.type === 'track'" type="button"
+                  class="mr-1 grid size-10 shrink-0 place-items-center rounded border-0 bg-white/10 p-0 text-white transition motion-reduce:transition-none hover:bg-white/20 focus-visible:outline focus-visible:outline-2 focus-visible:outline-flixer-accent"
                   :aria-label="t('social.addToPlaylistFor', { title: episode.title })"
                   :title="t('social.addToPlaylist')" @click="addToPlaylist(episode.id, episode.title)">
                   <Icon icon="lucide:plus" class="size-5" aria-hidden="true" />
-                </button>
-                <button v-if="episode.type === 'track'" type="button"
-                  class="mr-3 grid size-10 shrink-0 place-items-center rounded bg-white/10 text-white transition motion-reduce:transition-none hover:bg-white/20 focus-visible:outline focus-visible:outline-2 focus-visible:outline-flixer-accent"
+                </Button>
+                <Button v-if="episode.type === 'track'" type="button"
+                  class="mr-3 grid size-10 shrink-0 place-items-center rounded border-0 bg-white/10 p-0 text-white transition motion-reduce:transition-none hover:bg-white/20 focus-visible:outline focus-visible:outline-2 focus-visible:outline-flixer-accent"
                   :aria-label="t('music.playTrack', { title: episode.title })" @click="playAlbum(episode.id)">
                   <Icon icon="lucide:play" class="size-5" aria-hidden="true" />
-                </button>
-                <button v-else-if="PLAYABLE.includes(episode.type)" type="button"
-                  class="mr-3 grid size-10 shrink-0 place-items-center rounded bg-white/10 text-white transition motion-reduce:transition-none hover:bg-white/20 focus-visible:outline focus-visible:outline-2 focus-visible:outline-flixer-accent"
+                </Button>
+                <Button v-else-if="PLAYABLE.includes(episode.type)" type="button"
+                  class="mr-3 grid size-10 shrink-0 place-items-center rounded border-0 bg-white/10 p-0 text-white transition motion-reduce:transition-none hover:bg-white/20 focus-visible:outline focus-visible:outline-2 focus-visible:outline-flixer-accent"
                   :aria-label="`${t('mediaItem.play')} ${episode.title}`"
                   @click="play({ id: episode.id, title: playerTitle(episode, episode.seasonNumber ?? item.seasonNumber ?? seasons[activeSeason]?.seasonNumber ?? null) })">
                   <Icon icon="lucide:play" class="size-5" aria-hidden="true" />
-                </button>
+                </Button>
               </li>
             </ul>
+            <InfiniteScrollSentinel :has-more="hasMoreEpisodes" :set-sentinel="setEpisodesSentinel" />
           </section>
 
           <section v-if="item.cast.length > 0" :aria-label="t('mediaItem.cast')" class="page-gutter">

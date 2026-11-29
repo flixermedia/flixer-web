@@ -9,7 +9,8 @@ import { describeRequestError } from "../../../composables/useProfile";
 import { catchError } from "../../../utils/catchError";
 import AdminSection from "../AdminSection.vue";
 import StatusPill from "../StatusPill.vue";
-import { adminSelect, dangerButton, secondaryButton } from "./adminPaymentStyles";
+import UiButton from "../../ui/UiButton.vue";
+import UiSelect from "../../ui/UiSelect.vue";
 
 const STATUSES = ["active", "trialing", "past_due", "canceled", "expired"] as const;
 
@@ -52,10 +53,14 @@ onMounted(load);
 <template>
 	<AdminSection :title="t('payments.admin.subscriptions')" :description="t('payments.admin.subscriptionsHint')">
 		<template #actions>
-			<select v-model="status" :aria-label="t('payments.admin.filterStatus')" :class="adminSelect">
-				<option value="">{{ t("payments.admin.allStatuses") }}</option>
-				<option v-for="entry in STATUSES" :key="entry" :value="entry">{{ t(`payments.status.${entry}`) }}</option>
-			</select>
+			<UiSelect
+				v-model="status"
+				:aria-label="t('payments.admin.filterStatus')"
+				:options="[
+					{ value: '', label: t('payments.admin.allStatuses') },
+					...STATUSES.map((entry) => ({ value: entry, label: t(`payments.status.${entry}`) })),
+				]"
+			/>
 		</template>
 		<p v-if="!loading && subscriptions.length === 0" class="text-sm text-flixer-muted">{{ t("payments.admin.noSubscriptions") }}</p>
 		<ul class="divide-y divide-flixer-border">
@@ -68,8 +73,8 @@ onMounted(load);
 				</div>
 				<StatusPill :tone="tone(subscription.status)">{{ t(`payments.status.${subscription.status}`) }}</StatusPill>
 				<template v-if="live(subscription)">
-					<button v-if="!subscription.cancelAtPeriodEnd" type="button" :class="secondaryButton" :disabled="busyId === subscription.id" @click="cancel(subscription, false)">{{ t("payments.admin.cancelAtEnd") }}</button>
-					<button type="button" :class="dangerButton" :disabled="busyId === subscription.id" @click="cancel(subscription, true)">{{ t("payments.admin.cancelNow") }}</button>
+					<UiButton v-if="!subscription.cancelAtPeriodEnd" type="button" variant="secondary" size="xs" :disabled="busyId === subscription.id" @click="cancel(subscription, false)">{{ t("payments.admin.cancelAtEnd") }}</UiButton>
+					<UiButton type="button" variant="danger" size="xs" :disabled="busyId === subscription.id" @click="cancel(subscription, true)">{{ t("payments.admin.cancelNow") }}</UiButton>
 				</template>
 			</li>
 		</ul>

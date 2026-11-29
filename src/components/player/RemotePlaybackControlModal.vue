@@ -4,6 +4,8 @@ import { ModalContent, ModalDescription, ModalRoot, ModalTitle, useModalContext 
 import { Button } from '@ui-sdk/vue/button'
 import { useI18n } from 'vue-i18n'
 import { onRemotePreview, requestRemotePreview, useRemotePlayback } from '../../composables/useRemotePlayback'
+import UiSelect from '../ui/UiSelect.vue'
+import UiSlider from '../ui/UiSlider.vue'
 
 defineOptions({ modalGroup: 'default' })
 const props = defineProps<{ clientId: string }>()
@@ -51,8 +53,7 @@ function send(action: Parameters<typeof remote.sendCommand>[1]) {
   if (!remote.sendCommand(props.clientId, action)) preview.value = ''
 }
 
-function onScrub(event: Event) {
-  const position = Number((event.target as HTMLInputElement).value)
+function onScrub(position: number) {
   scrubPosition.value = position
   activeChapter.value = [...chapters.value].reverse().find((chapter) => position >= chapter.start)?.title ?? ''
   if (!trickplay.value || Date.now() - lastPreviewAt < 250) return
@@ -61,8 +62,7 @@ function onScrub(event: Event) {
   if (requestId) pendingPreview = requestId
 }
 
-function commitSeek(event: Event) {
-  const position = Number((event.target as HTMLInputElement).value)
+function commitSeek(position: number) {
   send({ action: 'seek', position })
   scrubPosition.value = null
 }
@@ -75,18 +75,17 @@ function nudge(seconds: number) {
   send({ action: 'seek', position: Math.max(0, Math.min(player.value?.duration ?? 86_400, currentPosition.value + seconds)) })
 }
 
-function onVolume(event: Event) {
-  const value = Number((event.target as HTMLInputElement).value)
+function onVolume(value: number) {
   send({ action: 'volume', volume: value, muted: value === 0 })
 }
 
-function selectAudioTrack(event: Event) {
-  send({ action: 'audio-track', index: Number((event.target as HTMLSelectElement).value) })
+function selectAudioTrack(value: string) {
+  send({ action: 'audio-track', index: Number(value) })
   settingsMenuOpen.value = false
 }
 
-function selectSubtitle(event: Event) {
-  send({ action: 'subtitle', id: (event.target as HTMLSelectElement).value })
+function selectSubtitle(value: string) {
+  send({ action: 'subtitle', id: value })
   settingsMenuOpen.value = false
 }
 
@@ -133,8 +132,16 @@ onBeforeUnmount(() => {
               <span class="max-w-48 truncate rounded border border-flixer-border bg-flixer-surface px-2 py-1 text-xs font-medium text-white shadow-lg shadow-black/40">{{ activeChapter || format(scrubPosition ?? currentPosition) }}</span>
             </div>
             <div class="relative flex h-5 items-center">
-              <!-- Keep native input/change semantics: previews update while dragging, but seek only commits on change. -->
-              <input type="range" min="0" :max="player.duration" step="0.25" :value="scrubPosition ?? currentPosition" :aria-label="t('remotePlayback.seek', { device: device.deviceName })" class="relative z-0 w-full accent-flixer-accent" @input="onScrub" @change="commitSeek" />
+              <UiSlider
+                :min="0"
+                :max="player.duration"
+                :step="0.25"
+                :model-value="scrubPosition ?? currentPosition"
+                :aria-label="t('remotePlayback.seek', { device: device.deviceName })"
+                class="relative z-0"
+                @update:model-value="onScrub"
+                @commit="commitSeek"
+              />
               <Button v-for="(chapter, index) in chapters" :key="`${chapter.start}-${index}`" type="button" class="absolute top-1/2 z-10 size-2 -translate-x-1/2 -translate-y-1/2 rounded-full border border-flixer-surface bg-white p-0 shadow-sm hover:bg-white" :style="{ left: `${Math.min(100, chapter.start / player.duration * 100)}%` }" :title="chapter.title" :aria-label="t('remotePlayback.seekChapter', { chapter: chapter.title })" data-agent-hidden @click="seekChapter(chapter.start)" />
             </div>
           </div>
@@ -161,7 +168,7 @@ onBeforeUnmount(() => {
             </Button>
             <div v-if="volumeMenuOpen" class="absolute bottom-full right-0 z-30 mb-2 flex w-56 items-center gap-3 rounded border border-flixer-border bg-flixer-surface p-3 shadow-xl shadow-black/40">
               <Icon :icon="player.muted || player.volume === 0 ? 'lucide:volume-x' : 'lucide:volume-2'" class="size-4 shrink-0 text-flixer-muted" aria-hidden="true" />
-              <input type="range" min="0" max="1" step="0.01" :value="player.muted ? 0 : player.volume" :aria-label="t('remotePlayback.volume')" class="min-w-0 flex-1 accent-flixer-accent" @input="onVolume" />
+              <UiSlider :min="0" :max="1" :step="0.01" :model-value="player.muted ? 0 : player.volume" :aria-label="t('remotePlayback.volume')" class="min-w-0 flex-1" @update:model-value="onVolume" />
             </div>
           </div>
           <div v-if="player.kind === 'video' && (player.audioTracks?.length || player.subtitles?.length)" class="relative">
@@ -169,17 +176,22 @@ onBeforeUnmount(() => {
               <Icon icon="lucide:settings-2" class="size-5" aria-hidden="true" />
             </Button>
             <div v-if="settingsMenuOpen" class="absolute bottom-full right-0 z-30 mb-2 w-64 space-y-3 rounded border border-flixer-border bg-flixer-surface p-3 shadow-xl shadow-black/40">
-              <label v-if="player.audioTracks?.length" class="block text-xs font-semibold uppercase text-flixer-muted">{{ t('remotePlayback.audioTrack') }}
-                <select :value="trackIndex" :aria-label="t('remotePlayback.audioTrack')" class="mt-1.5 w-full rounded border border-flixer-border bg-flixer-background px-3 py-2 text-sm font-normal text-flixer-text focus-visible:outline-2 focus-visible:outline-flixer-accent" @change="selectAudioTrack">
-                  <option v-for="track in player.audioTracks" :key="track.id" :value="track.id">{{ track.label }}</option>
-                </select>
-              </label>
-              <label v-if="player.subtitles?.length" class="block text-xs font-semibold uppercase text-flixer-muted">{{ t('remotePlayback.subtitles') }}
-                <select :value="player.subtitleId ?? ''" :aria-label="t('remotePlayback.subtitles')" class="mt-1.5 w-full rounded border border-flixer-border bg-flixer-background px-3 py-2 text-sm font-normal text-flixer-text focus-visible:outline-2 focus-visible:outline-flixer-accent" @change="selectSubtitle">
-                  <option value="">{{ t('player.subtitlesOff') }}</option>
-                  <option v-for="track in player.subtitles" :key="track.id" :value="track.id">{{ track.label }}</option>
-                </select>
-              </label>
+              <UiSelect
+                v-if="player.audioTracks?.length"
+                :label="t('remotePlayback.audioTrack')"
+                :model-value="String(trackIndex)"
+                :options="player.audioTracks.map((track) => ({ value: String(track.id), label: track.label }))"
+                size="sm"
+                @update:model-value="selectAudioTrack"
+              />
+              <UiSelect
+                v-if="player.subtitles?.length"
+                :label="t('remotePlayback.subtitles')"
+                :model-value="player.subtitleId ?? ''"
+                :options="[{ value: '', label: t('player.subtitlesOff') }, ...player.subtitles.map((track) => ({ value: String(track.id), label: track.label }))]"
+                size="sm"
+                @update:model-value="selectSubtitle"
+              />
             </div>
           </div>
         </div>

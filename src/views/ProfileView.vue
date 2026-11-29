@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { Button } from '@ui-sdk/vue/button'
 import { brandName } from '../composables/useAppearance'
 import { Capacitor } from '@capacitor/core'
 import { Share } from '@capacitor/share'
@@ -12,6 +13,7 @@ import MediaCard from '../components/home/MediaCard.vue'
 import MobileTabBar from '../components/home/MobileTabBar.vue'
 import AuthImage from '../components/ui/AuthImage.vue'
 import PlaylistEditorModal from '../components/PlaylistEditorModal.vue'
+import { useChatFeature } from '../composables/useChat'
 import FriendInviteModal from '../components/social/FriendInviteModal.vue'
 import UserAvatar from '../components/ui/UserAvatar.vue'
 import { getMobileTabs } from '../composables/homeNav'
@@ -104,6 +106,7 @@ function asQueueTrack(item: SocialItem): QueueTrack {
   return { id: item.id, title: item.title, artist: item.subtitle, artistId: null, album: null, albumId: null, art: item.imageIndex === null ? null : { itemId: item.imageItemId, index: item.imageIndex, version: item.imageUpdatedAt } }
 }
 const party = useParty()
+const { chatEnabled } = useChatFeature()
 const joiningParty = ref(false)
 async function messageUser() {
   if (!profile.value || openingChat.value) return
@@ -237,22 +240,22 @@ onBeforeUnmount(() => {
                 date: new
                   Date(profile.joinedAt).toLocaleDateString() }) }}</p>
               <div class="mt-4 flex flex-wrap gap-2">
-                <button v-if="profile.isSelf" type="button"
-                  class="rounded bg-white px-4 py-2 text-sm font-bold text-flixer-background transition hover:bg-white/85"
-                  @click="createPlaylist">{{ t('social.createPlaylist') }}</button>
+                <Button v-if="profile.isSelf" type="button"
+                  class="h-auto rounded border-0 bg-white px-4 py-2 text-sm font-bold text-flixer-background transition hover:bg-white/85"
+                  @click="createPlaylist">{{ t('social.createPlaylist') }}</Button>
                 <RouterLink v-if="profile.isSelf" :to="{ name: 'settings' }"
                   class="rounded bg-white/10 px-4 py-2 text-sm font-semibold text-white transition hover:bg-white/20">{{
                     t('social.editProfile') }}</RouterLink>
-                <button v-if="!profile.isSelf" type="button"
-                  class="rounded bg-white px-4 py-2 text-sm font-bold text-flixer-background transition hover:bg-white/85 disabled:opacity-60"
-                  :disabled="openingChat" @click="messageUser">{{ t('chat.message') }}</button>
-                <button v-if="!profile.isSelf" type="button"
-                  class="rounded bg-white/10 px-4 py-2 text-sm font-semibold text-white transition hover:bg-white/20 disabled:opacity-60"
+                <Button v-if="!profile.isSelf && chatEnabled" type="button"
+                  class="h-auto rounded border-0 bg-white px-4 py-2 text-sm font-bold text-flixer-background transition hover:bg-white/85 disabled:opacity-60"
+                  :disabled="openingChat" @click="messageUser">{{ t('chat.message') }}</Button>
+                <Button v-if="!profile.isSelf && chatEnabled" type="button"
+                  class="h-auto rounded border-0 bg-white/10 px-4 py-2 text-sm font-semibold text-white transition hover:bg-white/20 disabled:opacity-60"
                   :disabled="friendBusy" @click="changeFriendship">{{ t(`social.friendActions.${profile.friendship}`)
-                  }}</button>
-                <button type="button"
-                  class="rounded bg-white/10 px-4 py-2 text-sm font-semibold text-white transition hover:bg-white/20"
-                  @click="shareProfile">{{ t('social.shareProfile') }}</button>
+                  }}</Button>
+                <Button type="button"
+                  class="h-auto rounded border-0 bg-white/10 px-4 py-2 text-sm font-semibold text-white transition hover:bg-white/20"
+                  @click="shareProfile">{{ t('social.shareProfile') }}</Button>
               </div>
             </div>
             <div v-if="profile.party || profile.nowPlaying"
@@ -268,9 +271,9 @@ onBeforeUnmount(() => {
                   <p class="text-xs text-flixer-muted">{{ t('party.inThisParty', { count: profile.party.memberCount })
                     }}</p>
                 </div>
-                <button v-if="!profile.isSelf && party.party.value?.id !== profile.party.id && (!isTvMode || profile.party.kind === 'music')" type="button"
-                  class="shrink-0 rounded bg-white px-3 py-2 text-xs font-bold text-flixer-background transition hover:bg-white/85 disabled:opacity-60"
-                  :disabled="joiningParty" @click="joinParty(profile.party.id)">{{ t('party.join') }}</button>
+                <Button v-if="!profile.isSelf && party.party.value?.id !== profile.party.id && (!isTvMode || profile.party.kind === 'music')" type="button"
+                  class="h-auto shrink-0 rounded border-0 bg-white px-3 py-2 text-xs font-bold text-flixer-background transition hover:bg-white/85 disabled:opacity-60"
+                  :disabled="joiningParty" @click="joinParty(profile.party.id)">{{ t('party.join') }}</Button>
               </div>
               <RouterLink v-if="profile.nowPlaying"
                 :to="{ name: 'media-item', params: { id: profile.nowPlaying.item.id } }"
@@ -317,16 +320,15 @@ onBeforeUnmount(() => {
             <li v-for="(item, index) in profile.recentlyListened" :key="item.id"
               class="group flex items-center gap-3 rounded px-2 py-2 transition motion-reduce:transition-none hover:bg-white/10">
               <span class="w-5 shrink-0 text-center text-sm tabular-nums text-flixer-muted">{{ index + 1 }}</span>
-              <button type="button" class="relative size-11 shrink-0 overflow-hidden rounded bg-flixer-surface"
+              <Button type="button" class="relative size-11 shrink-0 overflow-hidden rounded border-0 bg-flixer-surface p-0 hover:bg-flixer-surface"
                 :aria-label="t('social.playTrackFrom', { title: item.title })" @click="playListened(index)">
                 <AuthImage v-if="item.imageIndex !== null" scope="library" :item-id="item.imageItemId"
                   :index="item.imageIndex" :version="item.imageUpdatedAt" :width="96" :alt="item.title" />
                 <span
                   class="absolute inset-0 grid place-items-center bg-black/55 text-white opacity-0 transition group-hover:opacity-100 focus-visible:opacity-100">
                   <Icon icon="lucide:play" class="size-5" aria-hidden="true" />
-                  >
                 </span>
-              </button>
+              </Button>
               <RouterLink :to="{ name: 'media-item', params: { id: item.id } }" class="min-w-0 flex-1">
                 <p class="truncate text-sm font-semibold text-white">{{ item.title }}</p>
                 <p class="truncate text-xs text-flixer-muted">{{ item.subtitle }}</p>
@@ -339,11 +341,11 @@ onBeforeUnmount(() => {
         <section v-if="favoriteGroups.length" class="mt-10">
           <h2 class="mb-3 text-xl font-bold tracking-tight text-white">{{ sectionTitle('favorites') }}</h2>
           <div class="mb-5 flex flex-wrap gap-2" role="group" :aria-label="sectionTitle('favorites')">
-            <button
+            <Button
               v-for="chip in [{ type: 'all', label: t('social.all') }, ...favoriteGroups.map((group) => ({ type: group.type, label: sectionTitle(group.label) }))]"
-              :key="chip.type" type="button" class="rounded-full px-3.5 py-1.5 text-xs font-semibold transition"
-              :class="filter === chip.type ? 'bg-white text-flixer-background' : 'bg-white/10 text-white hover:bg-white/20'"
-              :aria-pressed="filter === chip.type" @click="filter = chip.type">{{ chip.label }}</button>
+              :key="chip.type" type="button" class="h-auto rounded-full border-0 px-3.5 py-1.5 text-xs font-semibold transition"
+              :class="filter === chip.type ? 'bg-white text-flixer-background hover:bg-white' : 'bg-white/10 text-white hover:bg-white/20'"
+              :aria-pressed="filter === chip.type" @click="filter = chip.type">{{ chip.label }}</Button>
           </div>
           <div v-for="group in visibleGroups" :key="group.type" class="mb-6">
             <h3 class="mb-3 text-sm font-semibold uppercase tracking-wide text-flixer-muted">{{

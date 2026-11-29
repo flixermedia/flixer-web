@@ -8,6 +8,9 @@ import { describeRequestError } from '../../composables/useProfile'
 import { catchError } from '../../utils/catchError'
 import AdminSection from './AdminSection.vue'
 import AdminSkeleton from './AdminSkeleton.vue'
+import { Input } from '@ui-sdk/vue/input'
+import UiButton from '../ui/UiButton.vue'
+import UiSelect from '../ui/UiSelect.vue'
 
 const HW_ACCEL = [
   { value: 'none', label: 'admin.transcoding.noneSoftware' },
@@ -33,8 +36,7 @@ const saved = ref<Record<string, unknown>>({})
 const isLoading = ref(true)
 const isSaving = ref(false)
 
-const inputClass = 'mt-1 w-full rounded border border-flixer-border bg-flixer-background px-3 py-2 text-sm text-flixer-text'
-const button = 'rounded bg-flixer-primary px-4 py-1.5 text-xs font-semibold text-white transition hover:bg-flixer-primary/80 disabled:opacity-60'
+const inputClass = 'mt-1 w-full h-11 rounded border border-flixer-border bg-flixer-surface/50 px-3.5 text-sm text-flixer-text outline-none placeholder:text-flixer-muted/70 focus:border-flixer-accent/60 disabled:opacity-60'
 
 function number(value: unknown, fallback: number): number {
   return typeof value === 'number' ? value : fallback
@@ -112,32 +114,28 @@ onMounted(load)
   <div class="flex flex-col gap-6">
     <AdminSection :title="t('admin.transcoding.title')" :description="t('admin.transcoding.description')">
       <template #actions>
-        <button type="button" :class="button" :disabled="isLoading || isSaving" @click="save">{{ t('common.save') }}</button>
+        <UiButton variant="primary" size="xs" :disabled="isLoading || isSaving" @click="save">{{ t('common.save') }}</UiButton>
       </template>
       <AdminSkeleton v-if="isLoading" variant="fields" :rows="6" />
       <div v-else class="grid gap-x-8 gap-y-4 md:grid-cols-2">
         <label class="text-xs text-flixer-muted">
           {{ t('admin.transcoding.hardwareAcceleration') }}
-          <select v-model="form.hwAccel" :class="inputClass">
-            <option v-for="option in HW_ACCEL" :key="option.value" :value="option.value">{{ t(option.label) }}</option>
-          </select>
+          <UiSelect v-model="form.hwAccel" :options="HW_ACCEL.map((option) => ({ value: option.value, label: t(option.label) }))" class="mt-1" />
           <span class="mt-1 block">{{ t('admin.transcoding.hardwareHint') }}</span>
         </label>
         <label class="text-xs text-flixer-muted">
           {{ t('admin.transcoding.encoderPreset') }}
-          <select v-model="form.preset" :class="inputClass">
-            <option v-for="[value, key] in PRESETS" :key="value" :value="value">{{ t(`admin.transcoding.${key}`) }}</option>
-          </select>
+          <UiSelect v-model="form.preset" :options="PRESETS.map(([value, key]) => ({ value, label: t(`admin.transcoding.${key}`) }))" class="mt-1" />
           <span class="mt-1 block">{{ t('admin.transcoding.presetHint') }}</span>
         </label>
         <label class="text-xs text-flixer-muted">
           {{ t('admin.transcoding.concurrentTranscodes') }}
-          <input v-model.number="form.maxConcurrent" type="number" min="0" max="100" :class="inputClass" />
+          <Input :model-value="form.maxConcurrent === '' ? '' : String(form.maxConcurrent)" type="number" min="0" max="100" :class="inputClass" @update:model-value="form.maxConcurrent = $event === '' ? '' : Number($event)" />
           <span class="mt-1 block">{{ t('admin.transcoding.concurrentHint') }}</span>
         </label>
         <label class="text-xs text-flixer-muted">
           {{ t('admin.transcoding.encodingThreads') }}
-          <input v-model.number="form.threads" type="number" min="0" max="64" :class="inputClass" />
+          <Input :model-value="String(form.threads)" type="number" min="0" max="64" :class="inputClass" @update:model-value="form.threads = Number($event)" />
           <span class="mt-1 block">{{ t('admin.transcoding.threadsHint') }}</span>
         </label>
         <div class="text-xs text-flixer-muted">
@@ -158,7 +156,7 @@ onMounted(load)
         </div>
         <label class="text-xs text-flixer-muted">
           {{ t('admin.transcoding.maximumStreamingBitrate') }}
-          <input v-model.number="form.maxBitrateMbps" type="number" min="0" step="0.5" :class="inputClass" />
+          <Input :model-value="String(form.maxBitrateMbps)" type="number" min="0" step="0.5" :class="inputClass" @update:model-value="form.maxBitrateMbps = Number($event)" />
           <span class="mt-1 block">{{ t('admin.transcoding.bitrateHint') }}</span>
         </label>
       </div>

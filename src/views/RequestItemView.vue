@@ -2,17 +2,18 @@
 import { Button } from '@ui-sdk/vue/button'
 import { Checkbox, CheckboxIndicator } from '@ui-sdk/vue/checkbox'
 import { Input } from '@ui-sdk/vue/input'
-import { Select, SelectContent, SelectItem, SelectItemIndicator, SelectLabel, SelectTrigger, SelectValue } from '@ui-sdk/vue/select'
 import { computed, onMounted, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { RouterLink, useRoute } from 'vue-router'
-import { createMediaRequest, deleteMediaRequest, getExternalMediaDetail, listRequestServices, type ExternalMediaDetail, type MediaRequestView, type RequestMediaType, type RequestServiceView } from '../api'
+import { createMediaRequest, deleteMediaRequest, getExternalMediaDetail, listRequestServices, type ExternalCardType, type ExternalMediaDetail, type MediaRequestView, type RequestMediaType, type RequestServiceView } from '../api'
 import { describeRequestError, useProfile } from '../composables/useProfile'
 import { notify } from '../composables/notify'
 import { useRequestsConfig } from '../composables/useRequestsConfig'
 import ClampedText from '../components/ui/ClampedText.vue'
 import BlurImage from '../components/ui/BlurImage.vue'
+import MediaCard from '../components/home/MediaCard.vue'
 import Skeleton from '../components/ui/Skeleton.vue'
+import UiSelect from '../components/ui/UiSelect.vue'
 import { catchError } from '../utils/catchError'
 
 const { t } = useI18n()
@@ -27,9 +28,11 @@ const selectedSeasons = ref<number[]>([])
 const services = ref<RequestServiceView[]>([])
 const serviceId = ref('')
 const rootFolder = ref('')
-const type = computed(() => route.params.type as RequestMediaType)
+const type = computed(() => route.params.type as ExternalCardType)
 const id = computed(() => String(route.params.id))
 const tv = computed(() => type.value === 'tv')
+const isGroup = computed(() => type.value === 'artist' || type.value === 'collection')
+const missingGroupItems = computed(() => (detail.value?.items ?? []).filter((item) => item.status === 'none'))
 const selectedAll = computed(() => detail.value?.seasons?.every((season) => season.status === 'none' || selectedSeasons.value.includes(season.number)) ?? false)
 const requestAllowed = computed(() => config.config.value?.enabled && config.config.value?.canRequest && (config.config.value?.quota.remaining === null || (config.config.value?.quota.remaining ?? 0) > 0))
 const activeStatus = computed(() => ownRequest.value?.status ?? detail.value?.status ?? 'none')
@@ -37,7 +40,7 @@ async function load() {
   loading.value = true
   try {
     const requestedType = type.value
-    if (!['movie', 'tv', 'music'].includes(requestedType)) {
+    if (!['movie', 'tv', 'music', 'artist', 'collection'].includes(requestedType)) {
       notify.error(describeRequestError(new Error('Invalid media type'), t('requests.detailError')))
       return
     }
@@ -62,10 +65,10 @@ function toggleSeason(number: number, checked: boolean) {
   selectedSeasons.value = checked ? [...selected, number] : selected.filter((entry) => entry !== number)
 }
 async function submit() {
-  if (!detail.value || !requestAllowed.value || submitting.value) return
+  if (!detail.value || !requestAllowed.value || submitting.value || isGroup.value) return
   submitting.value = true
   try {
-    const [error, request] = await catchError(createMediaRequest({ type: type.value, externalId: id.value, ...(tv.value && !selectedAll.value ? { seasons: selectedSeasons.value } : {}), ...(serviceId.value ? { serviceId: serviceId.value } : {}), ...(rootFolder.value.trim() ? { rootFolder: rootFolder.value.trim() } : {}) }))
+    const [error, request] = await catchError(createMediaRequest({ type: type.value as RequestMediaType, externalId: id.value, ...(tv.value && !selectedAll.value ? { seasons: selectedSeasons.value } : {}), ...(serviceId.value ? { serviceId: serviceId.value } : {}), ...(rootFolder.value.trim() ? { rootFolder: rootFolder.value.trim() } : {}) }))
     if (error) {
       notify.error(describeRequestError(error, t('requests.actionError')))
       return
@@ -73,6 +76,29 @@ async function submit() {
     ownRequest.value = request
     notify.success(t('requests.requested'))
     await config.refresh()
+  } finally {
+    submitting.value = false
+  }
+}
+async function requestAllMissing() {
+  if (!detail.value || !requestAllowed.value || submitting.value || !missingGroupItems.value.length) return
+  submitting.value = true
+  try {
+    for (const item of missingGroupItems.value) {
+      if (item.type !== 'movie' && item.type !== 'tv' && item.type !== 'music') continue
+      const [error] = await catchError(createMediaRequest({
+        type: item.type,
+        externalId: item.id,
+        ...(serviceId.value ? { serviceId: serviceId.value } : {}),
+        ...(rootFolder.value.trim() ? { rootFolder: rootFolder.value.trim() } : {}),
+      }))
+      if (error) {
+        notify.error(describeRequestError(error, t('requests.actionError')))
+        break
+      }
+    }
+    notify.success(t('requests.requested'))
+    await Promise.all([config.refresh(), load()])
   } finally {
     submitting.value = false
   }
@@ -137,12 +163,12 @@ watch(
             <p v-if="detail.tagline" class="mt-2 text-base italic text-flixer-text/80">{{ detail.tagline }}</p>
 
             <div class="mt-4 flex flex-wrap items-center gap-3 text-sm">
-              <span class="font-medium text-white">{{ t(`home.itemType.${detail.type === 'tv' ? 'series' : detail.type === 'music' ? 'album' : 'movie'}`) }}</span>
+              <span class="font-medium text-white">{{ t(`home.itemType.${detail.type === 'tv' ? 'series' : detail.type === 'music' ? 'album' : detail.type === 'artist' ? 'artist' : detail.type === 'collection' ? 'collection' : 'movie'}`) }}</span>
               <span v-if="detail.year" class="text-flixer-muted">{{ detail.year }}</span>
               <span v-if="detail.runtimeMinutes" class="text-flixer-muted">{{ detail.runtimeMinutes }} min</span>
               <span v-if="detail.artist" class="text-flixer-muted">{{ detail.artist }}</span>
               <span v-if="detail.rating" class="text-flixer-muted">TMDB {{ detail.rating.toFixed(1) }}</span>
-              <span class="rounded border border-flixer-accent/40 bg-flixer-accent/10 px-2 py-0.5 text-xs font-semibold text-flixer-accent">{{ t(`requests.status.${activeStatus}`) }}</span>
+              <span v-if="!isGroup" class="rounded border border-flixer-accent/40 bg-flixer-accent/10 px-2 py-0.5 text-xs font-semibold text-flixer-accent">{{ t(`requests.status.${activeStatus}`) }}</span>
             </div>
 
             <ul v-if="detail.genres.length" class="mt-3 flex flex-wrap gap-2">
@@ -159,7 +185,13 @@ watch(
             <p v-if="!requestAllowed && !detail.libraryItemId && (activeStatus === 'none' || activeStatus === 'declined')" class="mt-4 max-w-xl rounded border border-amber-400/20 bg-amber-400/10 p-3 text-xs leading-5 text-amber-200">{{ config.config.value?.canRequest ? t('requests.quotaReached') : t('requests.notAllowed') }}</p>
             <p v-else-if="config.config.value?.quota.remaining !== null && config.config.value?.quota.remaining !== undefined && !detail.libraryItemId" class="mt-4 text-xs text-flixer-muted">{{ t('requests.quotaHint', { remaining: config.config.value.quota.remaining }) }}</p>
 
-            <div class="mt-6 flex flex-wrap items-center gap-3">
+            <div v-if="isGroup" class="mt-6 flex flex-wrap items-center gap-3">
+              <Button v-if="missingGroupItems.length" type="button" :disabled="!requestAllowed || submitting" class="inline-flex h-auto items-center gap-2 rounded border-0 bg-white px-6 py-3 text-sm font-bold text-flixer-background transition hover:bg-white/85 focus-visible:outline focus-visible:outline-2 focus-visible:outline-flixer-accent disabled:cursor-not-allowed disabled:opacity-50" @click="void requestAllMissing()">
+                <Icon icon="lucide:plus" class="size-5" aria-hidden="true" />
+                {{ submitting ? t('common.loading') : t('requests.requestAll') }}
+              </Button>
+            </div>
+            <div v-else class="mt-6 flex flex-wrap items-center gap-3">
               <RouterLink v-if="detail.libraryItemId" :to="{ name: 'media-item', params: { id: detail.libraryItemId } }" class="inline-flex items-center gap-2 rounded bg-white px-6 py-3 text-sm font-bold text-flixer-background transition hover:bg-white/85 focus-visible:outline focus-visible:outline-2 focus-visible:outline-flixer-accent">
                 <Icon icon="lucide:play" class="size-5" aria-hidden="true" />
                 {{ t('requests.play') }}
@@ -168,9 +200,9 @@ watch(
                 <Icon icon="lucide:plus" class="size-5" aria-hidden="true" />
                 {{ submitting ? t('common.loading') : t('requests.request') }}
               </Button>
-              <button v-else type="button" disabled aria-disabled="true" class="inline-flex cursor-default items-center gap-2 rounded border border-white/30 bg-white/10 px-6 py-3 text-sm font-bold text-white/80">
+              <Button v-else type="button" disabled aria-disabled="true" class="inline-flex h-auto cursor-default items-center gap-2 rounded border border-white/30 bg-white/10 px-6 py-3 text-sm font-bold text-white/80">
                 {{ t(`requests.status.${activeStatus}`) }}
-              </button>
+              </Button>
               <Button v-if="ownRequest?.status === 'pending'" type="button" class="inline-flex h-auto items-center gap-2 rounded border border-white/30 bg-white/10 px-5 py-3 text-sm font-semibold text-white transition hover:bg-white/20 focus-visible:outline focus-visible:outline-2 focus-visible:outline-flixer-accent" @click="void cancelRequest()">{{ t('requests.cancelRequest') }}</Button>
             </div>
           </div>
@@ -178,6 +210,26 @@ watch(
       </section>
 
       <div class="space-y-10 pt-4">
+        <section v-if="isGroup && detail.items?.length" :aria-label="detail.type === 'artist' ? t('requests.discography') : t('requests.collectionMovies')" class="page-gutter">
+          <div class="mb-4 flex flex-wrap items-end justify-between gap-3">
+            <h2 class="text-xl font-semibold text-white">{{ detail.type === 'artist' ? t('requests.discography') : t('requests.collectionMovies') }}</h2>
+            <span class="rounded-full border border-white/10 bg-white/[0.05] px-2.5 py-1 text-xs text-flixer-muted">{{ detail.items.length }}</span>
+          </div>
+          <ul data-tv-row data-tv-grid data-tv-scroll="nearest" class="grid grid-cols-[repeat(auto-fill,minmax(8.5rem,1fr))] gap-x-3 gap-y-5 sm:grid-cols-[repeat(auto-fill,minmax(10rem,1fr))] sm:gap-x-4">
+            <MediaCard
+              v-for="item in detail.items"
+              :key="`${item.source}:${item.type}:${item.id}`"
+              class="!w-auto"
+              :variant="item.type === 'music' ? 'square' : 'poster'"
+              :title="item.title"
+              :subtitle="item.year ? String(item.year) : undefined"
+              :poster-url="item.poster"
+              :request-status="item.status"
+              :to="{ name: 'request-item', params: { type: item.type, id: item.id } }"
+            />
+          </ul>
+        </section>
+
         <section v-if="tv && detail.seasons?.length" :aria-label="t('requests.seasons')" class="page-gutter">
           <div class="mb-3 flex flex-wrap items-center justify-between gap-3">
             <h2 class="text-xl font-semibold text-white">{{ t('requests.seasons') }}</h2>
@@ -215,28 +267,15 @@ watch(
         <section v-if="config.config.value?.isAdmin && services.length" :aria-label="t('requests.advanced')" class="page-gutter">
           <h2 class="mb-3 text-xl font-semibold text-white">{{ t('requests.advanced') }}</h2>
           <div class="grid gap-4 rounded border border-flixer-border bg-flixer-surface/40 p-4 sm:grid-cols-2">
-            <Select v-model:value="serviceId" virtual-focus class="w-full">
-              <SelectLabel class="block text-xs font-medium text-flixer-muted">{{ t('requests.server') }}</SelectLabel>
-              <SelectTrigger
-                class="mt-1.5 inline-flex h-auto w-full items-center justify-between gap-2 rounded border border-flixer-border bg-flixer-background px-4 py-3 text-sm text-flixer-text shadow-none focus-visible:outline focus-visible:outline-2 focus-visible:outline-flixer-accent">
-                <SelectValue />
-                <Icon icon="lucide:chevron-down" class="size-4 shrink-0" aria-hidden="true" />
-              </SelectTrigger>
-              <SelectContent
-                class="z-50 max-h-60 min-w-[var(--anchor-width)] overflow-auto rounded border border-flixer-border bg-flixer-background p-1 text-flixer-text shadow-xl">
-                <SelectItem value=""
-                  class="flex cursor-default items-center justify-between gap-3 rounded px-2 py-1.5 text-sm outline-none data-highlighted:bg-white/10 data-selected:bg-white/10">
-                  {{ t('requests.defaultServer') }}
-                  <SelectItemIndicator><Icon icon="lucide:check" class="size-4" aria-hidden="true" /></SelectItemIndicator>
-                </SelectItem>
-                <SelectItem v-for="service in services" :key="service.id" :value="service.id"
-                  class="flex cursor-default items-center justify-between gap-3 rounded px-2 py-1.5 text-sm outline-none data-highlighted:bg-white/10 data-selected:bg-white/10">
-                  {{ service.name }}
-                  <SelectItemIndicator><Icon icon="lucide:check" class="size-4" aria-hidden="true" /></SelectItemIndicator>
-                </SelectItem>
-              </SelectContent>
-            </Select>
-            <label class="text-xs font-medium text-flixer-muted">{{ t('requests.rootFolder') }}<Input v-model="rootFolder" class="mt-1.5 h-auto w-full rounded border border-flixer-border bg-flixer-background px-4 py-3 text-sm text-flixer-text focus-visible:border-flixer-border focus-visible:outline-2 focus-visible:outline-flixer-accent" /></label>
+            <UiSelect
+              v-model="serviceId"
+              :label="t('requests.server')"
+              :options="[
+                { value: '', label: t('requests.defaultServer') },
+                ...services.map((service) => ({ value: service.id, label: service.name })),
+              ]"
+            />
+            <label class="block text-xs font-medium text-flixer-muted">{{ t('requests.rootFolder') }}<Input v-model="rootFolder" class="mt-1.5 block h-11 w-full rounded border border-flixer-border bg-flixer-surface/50 px-3.5 text-sm text-flixer-text outline-none placeholder:text-flixer-muted/70 focus:border-flixer-accent/60 disabled:opacity-60" /></label>
           </div>
         </section>
       </div>

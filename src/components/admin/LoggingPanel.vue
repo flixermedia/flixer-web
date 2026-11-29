@@ -1,13 +1,19 @@
 <script setup lang="ts">
+import { Button } from '@ui-sdk/vue/button'
 import { Field, FieldLabel } from '@ui-sdk/vue/field'
 import { Input } from '@ui-sdk/vue/input'
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@ui-sdk/vue/select'
+import InfiniteScrollSentinel from '../ui/InfiniteScrollSentinel.vue'
+import UiButton from '../ui/UiButton.vue'
+import UiCheckbox from '../ui/UiCheckbox.vue'
+import UiPasswordInput from '../ui/UiPasswordInput.vue'
+import UiSelect from '../ui/UiSelect.vue'
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useRoute } from 'vue-router'
 import { AUTH_INVALID_EVENT, AUTH_TOKEN_CHANGED_EVENT, configureLogger, configureLoggerOwner, createLoggerOwnerPairing, discardLoggerPairing, getAccessToken, getLoggerCapacity, getLoggerCapacityPolicy, getLoggerConfiguration, getLoggerCredentials, getLoggerHealth, getLoggerIngestionPolicy, getLoggerOwnerConfiguration, getLoggerOwnerCredentials, getLoggerOwnerPairings, getLoggerPairing, getLoggerQuota, getLoggerRetention, getLoggerStatus, LoggerClient, LoggerRequestError, pairLogger, retryLoggerPairing, revokeLoggerCredential, revokeLoggerOwnerCredential, revokeLoggerOwnerPairing, setLoggerCapacityPolicy, setLoggerIngestionPolicy, setLoggerQuota, setLoggerRetention, type LoggerCapacity, type LoggerCredential, type LoggerDeploymentStatus, type LoggerErrorGroup, type LoggerEvent, type LoggerExporterStatus, type LoggerLevel, type LoggerOwnerCredential, type LoggerOwnerPairing, type LoggerSearch, type LoggerSourceCount } from '../../api'
 import { clearLoggerLogs } from '../../api/logger'
 import { confirmAction } from '../../composables/confirm'
+import { useWindowedList } from '../../composables/useWindowedList'
 import { copyToClipboard } from '../../utils/clipboard'
 import AdminSection from './AdminSection.vue'
 import AnalyticsTrendChart from './AnalyticsTrendChart.vue'
@@ -66,6 +72,7 @@ const ownerCredentialsLoaded = ref(false)
 const ownerCredentialsError = ref('')
 const issuedPairing = ref<(LoggerOwnerPairing & { token: string; deployment: string }) | null>(null)
 const events = ref<LoggerEvent[]>([])
+const { visibleItems: visibleEvents, hasMore: hasMoreEvents, setSentinel: setEventsSentinel } = useWindowedList(events, 50)
 const selected = ref<LoggerEvent | null>(null)
 const liveEvents = ref<LoggerEvent[]>([])
 const liveSelected = ref<LoggerEvent | null>(null)
@@ -137,10 +144,7 @@ let ownerPairingsGeneration = 0
 let ownerCredentialsGeneration = 0
 let scrollScheduled = false
 
-const input = 'w-full rounded border border-flixer-border bg-flixer-background px-3 py-2 text-sm'
-const selectContent = 'max-h-64 rounded border border-flixer-border bg-flixer-surface p-1 text-sm text-flixer-text shadow-xl'
-const selectItem = 'cursor-pointer rounded px-3 py-2 outline-none data-highlighted:bg-white/10 data-selected:bg-white/10 data-disabled:opacity-40'
-const button = 'rounded bg-white/10 px-4 py-2 text-sm font-semibold hover:bg-white/20 disabled:opacity-40'
+const input = 'mt-1.5 block w-full h-11 rounded border border-flixer-border bg-flixer-surface/50 px-3.5 text-sm text-flixer-text outline-none placeholder:text-flixer-muted/70 focus:border-flixer-accent/60 disabled:opacity-60'
 const summary = computed(() => Object.entries(analytics.value?.totals ?? {}).sort(([a], [b]) => a.localeCompare(b)))
 const visibleLiveEvents = computed(() => livePaused.value ? pausedEvents.value : liveEvents.value)
 const filteredLevel = computed({
@@ -1131,9 +1135,9 @@ onBeforeUnmount(() => {
 
     <AdminSection :title="t('admin.logging.configuration')" :description="t('admin.logging.configurationHelp')">
       <form class="grid gap-3 md:grid-cols-2" @submit.prevent="saveConfiguration">
-        <label class="text-sm">{{ t('admin.logging.endpoint') }}<input v-model="endpoint" :class="input" type="url" required autocomplete="url" /></label>
-        <label class="text-sm">{{ t('admin.logging.manageToken') }}<input v-model="manageToken" :class="input" type="password" required autocomplete="new-password" /></label>
-        <div><button :class="button" :disabled="busy" type="submit">{{ t('admin.logging.saveConfiguration') }}</button></div>
+        <label class="text-sm">{{ t('admin.logging.endpoint') }}<Input v-model="endpoint" :class="input" type="url" required autocomplete="url" /></label>
+        <label class="text-sm">{{ t('admin.logging.manageToken') }}<UiPasswordInput v-model="manageToken" class="mt-1.5" required autocomplete="new-password" /></label>
+        <div><UiButton variant="secondary" size="sm" :disabled="busy" type="submit">{{ t('admin.logging.saveConfiguration') }}</UiButton></div>
       </form>
       <p v-if="managementExpiry" class="mt-3 text-sm" :class="managementRenewal === 'automatic' ? 'text-flixer-muted' : 'text-amber-300'">{{ t(`admin.logging.managementExpiry_${managementRenewal}`, { time: new Date(managementExpiry).toLocaleString() }) }}</p>
     </AdminSection>
@@ -1142,14 +1146,14 @@ onBeforeUnmount(() => {
       <p v-if="pairingError" role="alert" class="mb-3 text-sm text-amber-300">{{ pairingError }}</p>
       <div v-if="pairingPending" class="mb-4 flex flex-wrap items-center gap-3">
         <p class="text-sm text-amber-300">{{ t('admin.logging.pairingPending', { endpoint: pairingPendingEndpoint }) }}</p>
-        <button :class="button" type="button" :disabled="busy" @click="submitPairing(true)">{{ t('admin.logging.pairingRetry') }}</button>
-        <button :class="button" type="button" :disabled="busy" @click="discardPendingPairing">{{ t('admin.logging.discardPairing') }}</button>
+        <UiButton variant="secondary" size="sm" type="button" :disabled="busy" @click="submitPairing(true)">{{ t('admin.logging.pairingRetry') }}</UiButton>
+        <UiButton variant="secondary" size="sm" type="button" :disabled="busy" @click="discardPendingPairing">{{ t('admin.logging.discardPairing') }}</UiButton>
       </div>
       <form class="grid gap-3 md:grid-cols-3" @submit.prevent="submitPairing(false)">
-        <label class="text-sm">{{ t('admin.logging.endpoint') }}<input v-model="pairingEndpoint" :class="input" type="url" required autocomplete="url" /></label>
-        <label class="text-sm">{{ t('admin.logging.pairingDeployment') }}<input v-model="pairingDeployment" :class="input" maxlength="128" required autocomplete="off" /></label>
-        <label class="text-sm">{{ t('admin.logging.pairingToken') }}<input v-model="pairingToken" :class="input" type="password" minlength="43" maxlength="43" required autocomplete="new-password" /></label>
-        <div><button :class="button" :disabled="busy || pairingPending" type="submit">{{ t('admin.logging.pairingConnect') }}</button></div>
+        <label class="text-sm">{{ t('admin.logging.endpoint') }}<Input v-model="pairingEndpoint" :class="input" type="url" required autocomplete="url" /></label>
+        <label class="text-sm">{{ t('admin.logging.pairingDeployment') }}<Input v-model="pairingDeployment" :class="input" maxlength="128" required autocomplete="off" /></label>
+        <label class="text-sm">{{ t('admin.logging.pairingToken') }}<UiPasswordInput v-model="pairingToken" class="mt-1.5" required autocomplete="new-password" /></label>
+        <div><UiButton variant="secondary" size="sm" :disabled="busy || pairingPending" type="submit">{{ t('admin.logging.pairingConnect') }}</UiButton></div>
       </form>
     </AdminSection>
 
@@ -1163,25 +1167,27 @@ onBeforeUnmount(() => {
         <p v-if="deploymentStatus?.retention" role="status" class="mt-2 text-sm" :class="deploymentStatus.retention.failed ? 'text-amber-300' : 'text-flixer-muted'">{{ t(deploymentStatus.retention.failed ? 'admin.logging.retentionSweepFailed' : 'admin.logging.retentionSweep', { time: new Date(deploymentStatus.retention.completed_at).toLocaleString(), count: deploymentStatus.retention.deleted }) }}</p>
         <p v-if="deploymentStatus?.retention?.batch_full" class="mt-2 text-sm text-flixer-muted">{{ t('admin.logging.retentionBatchFull') }}</p>
         <p v-if="statusError" role="status" class="mt-2 text-sm text-amber-300">{{ t('admin.logging.statusError') }}</p>
-        <button :class="button" class="mt-3" type="button" @click="loadHealth">{{ t('admin.logging.refresh') }}</button>
+        <UiButton variant="secondary" size="sm" class="mt-3" type="button" @click="loadHealth">{{ t('admin.logging.refresh') }}</UiButton>
       </AdminSection>
       <AdminSection :title="t('admin.logging.retention')" :description="t('admin.logging.retentionHelp')">
         <form class="space-y-4" @submit.prevent="saveRetention">
           <div class="flex flex-wrap items-end gap-4">
-            <label class="flex items-center gap-2 text-sm"><input v-model="retentionEnabled" type="checkbox" :disabled="!retentionLoaded" />{{ t('admin.logging.enableRetention') }}</label>
-            <label class="text-sm">{{ t('admin.logging.days') }}<input v-model.number="retentionDays" :class="input" type="number" min="1" max="3650" required :disabled="!retentionLoaded" /></label>
+            <div class="flex h-11 items-center">
+              <UiCheckbox v-model="retentionEnabled" :label="t('admin.logging.enableRetention')" :disabled="!retentionLoaded" />
+            </div>
+            <label class="text-sm">{{ t('admin.logging.days') }}<Input :model-value="String(retentionDays)" :class="input" type="number" min="1" max="3650" required :disabled="!retentionLoaded" @update:model-value="retentionDays = Number($event)" /></label>
           </div>
           <fieldset :disabled="!retentionLoaded">
             <legend class="mb-2 text-sm">{{ t('admin.logging.severityRetentionHelp') }}</legend>
             <div class="grid gap-3 sm:grid-cols-3 lg:grid-cols-6">
               <label v-for="severity in severityLevels" :key="severity" class="text-sm">
-                {{ severity }}<input v-model.number="severityDays[severity]" :class="input" type="number" min="0" max="3650" step="1" :placeholder="t('admin.logging.inheritRetention')" />
+                {{ severity }}<Input :model-value="severityDays[severity] === '' || severityDays[severity] === undefined ? '' : String(severityDays[severity])" :class="input" type="number" min="0" max="3650" step="1" :placeholder="t('admin.logging.inheritRetention')" @update:model-value="severityDays[severity] = $event === '' ? '' : Number($event)" />
               </label>
             </div>
           </fieldset>
           <div class="flex flex-wrap gap-4">
-            <button :class="button" :disabled="busy || !retentionLoaded" type="submit">{{ t('admin.logging.saveRetention') }}</button>
-            <button :class="button" :disabled="busy" type="button" @click="loadRetention">{{ t('admin.logging.refresh') }}</button>
+            <UiButton variant="secondary" size="sm" :disabled="busy || !retentionLoaded" type="submit">{{ t('admin.logging.saveRetention') }}</UiButton>
+            <UiButton variant="secondary" size="sm" :disabled="busy" type="button" @click="loadRetention">{{ t('admin.logging.refresh') }}</UiButton>
           </div>
         </form>
       </AdminSection>
@@ -1189,44 +1195,44 @@ onBeforeUnmount(() => {
       <AdminSection :title="t('admin.logging.quotaTitle')" :description="t('admin.logging.quotaHelp')">
         <p v-if="quotaLoaded" class="mb-3 text-sm text-flixer-muted">{{ t('admin.logging.quotaUsage', { bytes: quotaUsedBytes.toLocaleString() }) }}</p>
         <form class="flex flex-wrap items-end gap-4" @submit.prevent="saveQuota">
-          <label class="text-sm">{{ t('admin.logging.quotaLimit') }}<input v-model.number="quotaMaxBytes" :class="input" type="number" min="0" max="1125899906842624" step="1" required :disabled="!quotaLoaded" /></label>
-          <button :class="button" :disabled="busy || !quotaLoaded" type="submit">{{ t('admin.logging.quotaSave') }}</button>
-          <button :class="button" :disabled="busy" type="button" @click="loadQuota">{{ t('admin.logging.refresh') }}</button>
+          <label class="text-sm">{{ t('admin.logging.quotaLimit') }}<Input :model-value="String(quotaMaxBytes)" :class="input" type="number" min="0" max="1125899906842624" step="1" required :disabled="!quotaLoaded" @update:model-value="quotaMaxBytes = Number($event)" /></label>
+          <UiButton variant="secondary" size="sm" :disabled="busy || !quotaLoaded" type="submit">{{ t('admin.logging.quotaSave') }}</UiButton>
+          <UiButton variant="secondary" size="sm" :disabled="busy" type="button" @click="loadQuota">{{ t('admin.logging.refresh') }}</UiButton>
         </form>
       </AdminSection>
 
       <AdminSection :title="t('admin.logging.ownerTitle')" :description="t('admin.logging.ownerHelp')">
         <p v-if="ownerError" role="alert" class="mb-3 text-sm text-amber-300">{{ ownerError }}</p>
         <form class="flex flex-wrap items-end gap-4" @submit.prevent="saveOwner">
-          <label class="text-sm">{{ t('admin.logging.ownerToken') }}<input v-model="ownerToken" :class="input" type="password" minlength="32" maxlength="1024" required autocomplete="new-password" /></label>
-          <button :class="button" :disabled="busy" type="submit">{{ t('admin.logging.connectOwner') }}</button>
-          <button :class="button" :disabled="busy" type="button" @click="loadOwner">{{ t('admin.logging.refresh') }}</button>
+          <label class="text-sm">{{ t('admin.logging.ownerToken') }}<UiPasswordInput v-model="ownerToken" class="mt-1.5" required autocomplete="new-password" /></label>
+          <UiButton variant="secondary" size="sm" :disabled="busy" type="submit">{{ t('admin.logging.connectOwner') }}</UiButton>
+          <UiButton variant="secondary" size="sm" :disabled="busy" type="button" @click="loadOwner">{{ t('admin.logging.refresh') }}</UiButton>
         </form>
         <template v-if="ownerConfigured">
           <p v-if="ownerCapacity" class="mt-4 text-sm text-flixer-muted">{{ t('admin.logging.ownerCapacity', { database: ownerCapacity.database_bytes.toLocaleString(), available: ownerCapacity.filesystem_available_bytes.toLocaleString(), total: ownerCapacity.filesystem_total_bytes.toLocaleString(), debt: ownerCapacity.compaction_debt_bytes.toLocaleString(), compactions: ownerCapacity.compactions_in_progress }) }}</p>
           <p class="mt-4 text-sm text-amber-300">{{ t('admin.logging.capacityHelp') }}</p>
           <form class="mt-3 flex flex-wrap items-end gap-4" @submit.prevent="saveCapacity">
-            <label class="text-sm">{{ t('admin.logging.maxDatabaseBytes') }}<input v-model.number="maxDatabaseBytes" :class="input" type="number" min="0" max="1125899906842624" step="1" required :disabled="!capacityLoaded" /></label>
-            <label class="text-sm">{{ t('admin.logging.minFreeBytes') }}<input v-model.number="minFreeBytes" :class="input" type="number" min="0" max="1125899906842624" step="1" required :disabled="!capacityLoaded" /></label>
-            <button :class="button" :disabled="busy || !capacityLoaded" type="submit">{{ t('admin.logging.saveCapacity') }}</button>
+            <label class="text-sm">{{ t('admin.logging.maxDatabaseBytes') }}<Input :model-value="String(maxDatabaseBytes)" :class="input" type="number" min="0" max="1125899906842624" step="1" required :disabled="!capacityLoaded" @update:model-value="maxDatabaseBytes = Number($event)" /></label>
+            <label class="text-sm">{{ t('admin.logging.minFreeBytes') }}<Input :model-value="String(minFreeBytes)" :class="input" type="number" min="0" max="1125899906842624" step="1" required :disabled="!capacityLoaded" @update:model-value="minFreeBytes = Number($event)" /></label>
+            <UiButton variant="secondary" size="sm" :disabled="busy || !capacityLoaded" type="submit">{{ t('admin.logging.saveCapacity') }}</UiButton>
           </form>
           <div class="mt-6 border-t border-flixer-border pt-4">
             <h4 class="text-sm font-semibold">{{ t('admin.logging.ownerPairingsTitle') }}</h4>
             <p class="mt-2 text-sm text-flixer-muted">{{ t('admin.logging.ownerPairingsHelp') }}</p>
             <p v-if="ownerPairingsError" role="alert" class="mt-2 text-sm text-amber-300">{{ ownerPairingsError }}</p>
             <form class="mt-3 flex flex-wrap items-end gap-4" @submit.prevent="issueOwnerPairing">
-              <label class="text-sm">{{ t('admin.logging.ownerPairingDeployment') }}<input v-model="ownerPairingDeployment" :class="input" maxlength="128" required :disabled="busy" /></label>
-              <label class="text-sm">{{ t('admin.logging.ownerPairingMinutes') }}<input v-model.number="ownerPairingMinutes" :class="input" type="number" min="1" max="15" step="1" required :disabled="busy" /></label>
-              <label class="text-sm">{{ t('admin.logging.ownerPairingDays') }}<input v-model.number="ownerPairingDays" :class="input" type="number" min="1" max="364" step="1" required :disabled="busy" /></label>
-              <button :class="button" type="submit" :disabled="busy || Boolean(issuedPairing)">{{ t('admin.logging.issueOwnerPairing') }}</button>
-              <button :class="button" type="button" :disabled="busy || !ownerPairingDeployment" @click="loadOwnerPairings">{{ t('admin.logging.listOwnerPairings') }}</button>
+              <label class="text-sm">{{ t('admin.logging.ownerPairingDeployment') }}<Input v-model="ownerPairingDeployment" :class="input" maxlength="128" required :disabled="busy" /></label>
+              <label class="text-sm">{{ t('admin.logging.ownerPairingMinutes') }}<Input :model-value="String(ownerPairingMinutes)" :class="input" type="number" min="1" max="15" step="1" required :disabled="busy" @update:model-value="ownerPairingMinutes = Number($event)" /></label>
+              <label class="text-sm">{{ t('admin.logging.ownerPairingDays') }}<Input :model-value="String(ownerPairingDays)" :class="input" type="number" min="1" max="364" step="1" required :disabled="busy" @update:model-value="ownerPairingDays = Number($event)" /></label>
+              <UiButton variant="secondary" size="sm" type="submit" :disabled="busy || Boolean(issuedPairing)">{{ t('admin.logging.issueOwnerPairing') }}</UiButton>
+              <UiButton variant="secondary" size="sm" type="button" :disabled="busy || !ownerPairingDeployment" @click="loadOwnerPairings">{{ t('admin.logging.listOwnerPairings') }}</UiButton>
             </form>
             <div v-if="issuedPairing" class="mt-4 rounded border border-amber-500/40 p-3">
               <p class="text-sm text-amber-300">{{ t('admin.logging.ownerPairingSecretHelp', { deployment: issuedPairing.deployment, time: new Date(issuedPairing.expiresAt).toLocaleString() }) }}</p>
-              <label class="mt-2 block text-sm">{{ t('admin.logging.ownerPairingSecret') }}<input :value="issuedPairing.token" :class="input" type="password" readonly autocomplete="off" /></label>
+              <label class="mt-2 block text-sm">{{ t('admin.logging.ownerPairingSecret') }}<Input :value="issuedPairing.token" :class="input" type="password" readonly autocomplete="off" /></label>
               <div class="mt-3 flex gap-3">
-                <button :class="button" type="button" @click="copyOwnerPairing">{{ t('admin.logging.copyOwnerPairing') }}</button>
-                <button :class="button" type="button" @click="issuedPairing = null">{{ t('admin.logging.dismissOwnerPairing') }}</button>
+                <UiButton variant="secondary" size="sm" type="button" @click="copyOwnerPairing">{{ t('admin.logging.copyOwnerPairing') }}</UiButton>
+                <UiButton variant="secondary" size="sm" type="button" @click="issuedPairing = null">{{ t('admin.logging.dismissOwnerPairing') }}</UiButton>
               </div>
             </div>
             <p v-if="ownerPairingsLoaded && !ownerPairings.length" class="mt-3 text-sm text-flixer-muted">{{ t('admin.logging.noOwnerPairings') }}</p>
@@ -1234,19 +1240,19 @@ onBeforeUnmount(() => {
               <li v-for="pairing in ownerPairings" :key="pairing.id" class="flex flex-wrap items-center gap-3 py-2 text-sm">
                 <code class="break-all">{{ pairing.id }}</code>
                 <span class="text-flixer-muted">{{ t('admin.logging.ownerPairingExpires', { time: new Date(pairing.expiresAt).toLocaleString() }) }}</span>
-                <button :class="button" type="button" :disabled="busy" @click="revokeOwnerPairing(pairing)">{{ t('admin.logging.revoke') }}</button>
+                <UiButton variant="secondary" size="sm" type="button" :disabled="busy" @click="revokeOwnerPairing(pairing)">{{ t('admin.logging.revoke') }}</UiButton>
               </li>
             </ul>
             <h4 class="mt-5 text-sm font-semibold">{{ t('admin.logging.ownerCredentialsTitle') }}</h4>
             <p class="mt-2 text-sm text-flixer-muted">{{ t('admin.logging.ownerCredentialsHelp') }}</p>
-            <button :class="button" class="mt-3" type="button" :disabled="busy || !ownerPairingDeployment" @click="loadOwnerCredentials">{{ t('admin.logging.listOwnerCredentials') }}</button>
+            <UiButton variant="secondary" size="sm" class="mt-3" type="button" :disabled="busy || !ownerPairingDeployment" @click="loadOwnerCredentials">{{ t('admin.logging.listOwnerCredentials') }}</UiButton>
             <p v-if="ownerCredentialsError" role="alert" class="mt-2 text-sm text-amber-300">{{ ownerCredentialsError }}</p>
             <p v-else-if="ownerCredentialsLoaded && !ownerCredentials.length" class="mt-3 text-sm text-flixer-muted">{{ t('admin.logging.noOwnerCredentials') }}</p>
             <ul v-else-if="ownerCredentialsLoaded" class="mt-3 divide-y divide-flixer-border">
               <li v-for="credential in ownerCredentials" :key="credential.id" class="flex flex-wrap items-center gap-3 py-2 text-sm">
                 <code class="break-all">{{ credential.id }}</code>
                 <span class="text-flixer-muted">{{ t('admin.logging.ownerPairingExpires', { time: new Date(credential.expiresAt).toLocaleString() }) }}</span>
-                <button :class="button" type="button" :disabled="busy" @click="revokeOwnerManagement(credential)">{{ t('admin.logging.revoke') }}</button>
+                <UiButton variant="secondary" size="sm" type="button" :disabled="busy" @click="revokeOwnerManagement(credential)">{{ t('admin.logging.revoke') }}</UiButton>
               </li>
             </ul>
           </div>
@@ -1261,42 +1267,54 @@ onBeforeUnmount(() => {
             <strong>{{ credential.scope }}</strong><code class="break-all">{{ credential.id }}</code>
             <span v-if="credential.scope === 'ingest'" class="text-flixer-muted">{{ credential.app || t('admin.logging.unrestrictedCredential') }}</span>
             <span class="text-flixer-muted">{{ t('admin.logging.credentialExpiry', { time: new Date(credential.expiresAt).toLocaleString() }) }}</span>
-            <button :class="button" type="button" :disabled="credentialsBusy" @click="revokeCredential(credential)">{{ t('admin.logging.revoke') }}</button>
+            <UiButton variant="secondary" size="sm" type="button" :disabled="credentialsBusy" @click="revokeCredential(credential)">{{ t('admin.logging.revoke') }}</UiButton>
           </li>
         </ul>
-        <button :class="button" class="mt-3" type="button" :disabled="credentialsBusy" @click="loadCredentials">{{ t('admin.logging.refresh') }}</button>
+        <UiButton variant="secondary" size="sm" class="mt-3" type="button" :disabled="credentialsBusy" @click="loadCredentials">{{ t('admin.logging.refresh') }}</UiButton>
       </AdminSection>
 
       <AdminSection :title="t('admin.logging.rateTitle')" :description="t('admin.logging.rateHelp')">
         <form class="flex flex-wrap items-end gap-4" @submit.prevent="saveRate">
-          <label class="text-sm">{{ t('admin.logging.rate') }}<input v-model.number="rate" :class="input" type="number" min="1" max="100000" required :disabled="!rateLoaded" /></label>
-          <label class="text-sm">{{ t('admin.logging.burst') }}<input v-model.number="burst" :class="input" type="number" min="1000" max="1000000" required :disabled="!rateLoaded" /></label>
-          <label class="text-sm">{{ t('admin.logging.credentialRate') }}<input v-model.number="credentialRate" :class="input" type="number" min="0" max="100000" required :disabled="!rateLoaded" /></label>
-          <label class="text-sm">{{ t('admin.logging.credentialBurst') }}<input v-model.number="credentialBurst" :class="input" type="number" min="0" max="1000000" required :disabled="!rateLoaded" /></label>
-          <label class="text-sm">{{ t('admin.logging.serviceRate') }}<input v-model.number="serviceRate" :class="input" type="number" min="0" max="100000" required :disabled="!rateLoaded" /></label>
-          <label class="text-sm">{{ t('admin.logging.serviceBurst') }}<input v-model.number="serviceBurst" :class="input" type="number" min="0" max="1000000" required :disabled="!rateLoaded" /></label>
-          <button :class="button" type="submit" :disabled="busy || !rateLoaded">{{ t('admin.logging.saveRate') }}</button>
-          <button :class="button" type="button" :disabled="busy" @click="loadRate">{{ t('admin.logging.refresh') }}</button>
+          <label class="text-sm">{{ t('admin.logging.rate') }}<Input :model-value="String(rate)" :class="input" type="number" min="1" max="100000" required :disabled="!rateLoaded" @update:model-value="rate = Number($event)" /></label>
+          <label class="text-sm">{{ t('admin.logging.burst') }}<Input :model-value="String(burst)" :class="input" type="number" min="1000" max="1000000" required :disabled="!rateLoaded" @update:model-value="burst = Number($event)" /></label>
+          <label class="text-sm">{{ t('admin.logging.credentialRate') }}<Input :model-value="String(credentialRate)" :class="input" type="number" min="0" max="100000" required :disabled="!rateLoaded" @update:model-value="credentialRate = Number($event)" /></label>
+          <label class="text-sm">{{ t('admin.logging.credentialBurst') }}<Input :model-value="String(credentialBurst)" :class="input" type="number" min="0" max="1000000" required :disabled="!rateLoaded" @update:model-value="credentialBurst = Number($event)" /></label>
+          <label class="text-sm">{{ t('admin.logging.serviceRate') }}<Input :model-value="String(serviceRate)" :class="input" type="number" min="0" max="100000" required :disabled="!rateLoaded" @update:model-value="serviceRate = Number($event)" /></label>
+          <label class="text-sm">{{ t('admin.logging.serviceBurst') }}<Input :model-value="String(serviceBurst)" :class="input" type="number" min="0" max="1000000" required :disabled="!rateLoaded" @update:model-value="serviceBurst = Number($event)" /></label>
+          <UiButton variant="secondary" size="sm" type="submit" :disabled="busy || !rateLoaded">{{ t('admin.logging.saveRate') }}</UiButton>
+          <UiButton variant="secondary" size="sm" type="button" :disabled="busy" @click="loadRate">{{ t('admin.logging.refresh') }}</UiButton>
         </form>
       </AdminSection>
 
       <AdminSection :title="t('admin.logging.analytics')" :description="t('admin.logging.analyticsHelp')">
         <form class="mb-4 flex flex-wrap items-end gap-3" @submit.prevent="loadStats">
           <label class="text-sm">{{ t('admin.logging.analyticsWindow') }}
-            <select v-model.number="analyticsHours" :class="input" @change="changeAnalyticsWindow"><option :value="1">1h</option><option :value="24">24h</option><option :value="168">7d</option><option :value="720">30d</option></select>
+            <UiSelect
+              :model-value="String(analyticsHours)"
+              :options="[
+                { value: '1', label: '1h' },
+                { value: '24', label: '24h' },
+                { value: '168', label: '7d' },
+                { value: '720', label: '30d' },
+              ]"
+              @update:model-value="(v) => { analyticsHours = Number(v); changeAnalyticsWindow() }"
+            />
           </label>
           <Field class="text-sm">
             <FieldLabel>{{ t('admin.logging.analyticsBucket') }}</FieldLabel>
-            <Select :value="analyticsBucket" @value-change="changeAnalyticsBucket">
-              <SelectTrigger :class="[input, 'h-auto text-left']"><SelectValue /></SelectTrigger>
-              <SelectContent :class="selectContent">
-                <SelectItem value="minute" :disabled="analyticsHours > 24" :class="selectItem">{{ t('admin.logging.bucketMinute') }}</SelectItem>
-                <SelectItem value="hour" :class="selectItem">{{ t('admin.logging.bucketHour') }}</SelectItem>
-                <SelectItem value="day" :class="selectItem">{{ t('admin.logging.bucketDay') }}</SelectItem>
-              </SelectContent>
-            </Select>
+            <UiSelect
+              :model-value="analyticsBucket"
+              :aria-label="t('admin.logging.analyticsBucket')"
+              class="mt-1.5"
+              :options="[
+                { value: 'minute', label: t('admin.logging.bucketMinute'), disabled: analyticsHours > 24 },
+                { value: 'hour', label: t('admin.logging.bucketHour') },
+                { value: 'day', label: t('admin.logging.bucketDay') },
+              ]"
+              @update:model-value="changeAnalyticsBucket"
+            />
           </Field>
-          <button :class="button" type="submit">{{ t('admin.logging.applyAnalytics') }}</button>
+          <UiButton variant="secondary" size="sm" type="submit">{{ t('admin.logging.applyAnalytics') }}</UiButton>
         </form>
         <p v-if="appliedAnalytics" class="mb-2 text-sm text-flixer-muted">{{ t('admin.logging.analyticsApplied', { hours: appliedAnalytics.hours, bucket: t(analyticsBucketKeys[appliedAnalytics.bucket]) }) }}</p>
         <p v-if="analyticsStatus === 'loading'" role="status" class="text-sm text-flixer-muted">{{ t('admin.logging.statsLoading') }}</p>
@@ -1323,7 +1341,7 @@ onBeforeUnmount(() => {
             <span class="break-words text-flixer-muted">{{ sourceCount.source || t('admin.logging.unspecifiedSource') }}</span>
           </li>
         </ol>
-        <button :class="button" class="mt-3" type="button" @click="loadSources">{{ t('admin.logging.refresh') }}</button>
+        <UiButton variant="secondary" size="sm" class="mt-3" type="button" @click="loadSources">{{ t('admin.logging.refresh') }}</UiButton>
       </AdminSection>
 
       <AdminSection :title="t('admin.logging.applicationCounts')" :description="t('admin.logging.applicationCountsHelp')">
@@ -1336,7 +1354,7 @@ onBeforeUnmount(() => {
             <strong>{{ item.count.toLocaleString() }}</strong><span class="break-words">{{ item.app }}</span>
           </li>
         </ol>
-        <button :class="button" class="mt-3" type="button" @click="loadSources">{{ t('admin.logging.refresh') }}</button>
+        <UiButton variant="secondary" size="sm" class="mt-3" type="button" @click="loadSources">{{ t('admin.logging.refresh') }}</UiButton>
       </AdminSection>
 
       <AdminSection :title="t('admin.logging.errorGroups')" :description="t('admin.logging.errorGroupsHelp')">
@@ -1349,7 +1367,7 @@ onBeforeUnmount(() => {
             <span class="text-flixer-muted">{{ group.type }} {{ group.code }}</span>
           </li>
         </ul>
-        <button :class="button" class="mt-3" type="button" @click="loadErrorGroups">{{ t('admin.logging.refresh') }}</button>
+        <UiButton variant="secondary" size="sm" class="mt-3" type="button" @click="loadErrorGroups">{{ t('admin.logging.refresh') }}</UiButton>
       </AdminSection>
 
       <AdminSection :title="t('admin.logging.history')" :description="t('admin.logging.searchHelp')">
@@ -1357,30 +1375,36 @@ onBeforeUnmount(() => {
         <p v-if="presetError" role="alert" class="mb-3 text-sm text-amber-300">{{ presetError }}</p>
         <div class="mb-4 flex flex-wrap items-end gap-2">
           <label class="text-sm">{{ t('admin.logging.filterName') }}<Input v-model="filterName" :class="input" maxlength="80" /></label>
-          <button :class="button" type="button" :disabled="!filterName.trim()" @click="saveFilter">{{ t('admin.logging.saveFilter') }}</button>
+          <UiButton variant="secondary" size="sm" type="button" :disabled="!filterName.trim()" @click="saveFilter">{{ t('admin.logging.saveFilter') }}</UiButton>
           <label class="text-sm">{{ t('admin.logging.savedFilters') }}
-            <select v-model="selectedFilter" :class="input">
-              <option value="">{{ t('admin.logging.selectFilter') }}</option>
-              <option v-for="filter in savedFilters" :key="filter.name" :value="filter.name">{{ filter.name }}</option>
-            </select>
+            <UiSelect
+              v-model="selectedFilter"
+              :options="[
+                { value: '', label: t('admin.logging.selectFilter') },
+                ...savedFilters.map((f) => ({ value: f.name, label: f.name })),
+              ]"
+            />
           </label>
-          <button :class="button" type="button" :disabled="!selectedFilter" @click="loadFilter">{{ t('admin.logging.loadFilter') }}</button>
-          <button :class="button" type="button" :disabled="!selectedFilter" @click="removeFilter">{{ t('admin.logging.deleteFilter') }}</button>
-          <button :class="button" type="button" @click="copyFilterLink">{{ t('admin.logging.copyFilterLink') }}</button>
+          <UiButton variant="secondary" size="sm" type="button" :disabled="!selectedFilter" @click="loadFilter">{{ t('admin.logging.loadFilter') }}</UiButton>
+          <UiButton variant="secondary" size="sm" type="button" :disabled="!selectedFilter" @click="removeFilter">{{ t('admin.logging.deleteFilter') }}</UiButton>
+          <UiButton variant="secondary" size="sm" type="button" @click="copyFilterLink">{{ t('admin.logging.copyFilterLink') }}</UiButton>
         </div>
         <form class="grid gap-3 md:grid-cols-4" @submit.prevent="search(false)">
           <label class="text-sm">{{ t('admin.logging.text') }}<Input v-model="text" :class="input" type="search" /></label>
           <Field class="text-sm">
             <FieldLabel>{{ t('admin.logging.textMode') }}</FieldLabel>
-            <Select :value="textMode" @value-change="changeTextMode">
-              <SelectTrigger :class="[input, 'h-auto text-left']"><SelectValue /></SelectTrigger>
-              <SelectContent :class="selectContent">
-                <SelectItem value="all" :class="selectItem">{{ t('admin.logging.matchWords') }}</SelectItem>
-                <SelectItem value="phrase" :class="selectItem">{{ t('admin.logging.matchPhrase') }}</SelectItem>
-                <SelectItem value="substring" :class="selectItem">{{ t('admin.logging.matchSubstring') }}</SelectItem>
-                <SelectItem value="regex" :class="selectItem">{{ t('admin.logging.matchRegex') }}</SelectItem>
-              </SelectContent>
-            </Select>
+            <UiSelect
+              :model-value="textMode"
+              :aria-label="t('admin.logging.textMode')"
+              class="mt-1.5"
+              :options="[
+                { value: 'all', label: t('admin.logging.matchWords') },
+                { value: 'phrase', label: t('admin.logging.matchPhrase') },
+                { value: 'substring', label: t('admin.logging.matchSubstring') },
+                { value: 'regex', label: t('admin.logging.matchRegex') },
+              ]"
+              @update:model-value="changeTextMode"
+            />
           </Field>
           <label class="text-sm">{{ t('admin.logging.app') }}<Input v-model="app" :class="input" /></label>
           <label class="text-sm">{{ t('admin.logging.source') }}<Input v-model="source" :class="input" /></label>
@@ -1391,63 +1415,79 @@ onBeforeUnmount(() => {
           <label class="text-sm">{{ t('admin.logging.task') }}<Input v-model="task" :class="input" /></label>
           <Field class="text-sm">
             <FieldLabel>{{ t('admin.logging.level') }}</FieldLabel>
-            <Select v-model:value="filteredLevel">
-              <SelectTrigger :class="[input, 'h-auto text-left']"><SelectValue /></SelectTrigger>
-              <SelectContent :class="selectContent">
-                <SelectItem value="all" :class="selectItem">{{ t('admin.logging.allLevels') }}</SelectItem>
-                <SelectItem v-for="name in severityLevels" :key="name" :value="name" :class="selectItem">{{ name }}</SelectItem>
-              </SelectContent>
-            </Select>
+            <UiSelect
+              v-model="filteredLevel"
+              :aria-label="t('admin.logging.level')"
+              class="mt-1.5"
+              :options="[
+                { value: 'all', label: t('admin.logging.allLevels') },
+                ...severityLevels.map((name) => ({ value: name, label: name })),
+              ]"
+            />
           </Field>
           <label class="text-sm">{{ t('admin.logging.window') }}
-            <select v-model.number="hours" :class="input"><option :value="1">1h</option><option :value="24">24h</option><option :value="168">7d</option><option :value="720">30d</option></select>
+            <UiSelect
+              :model-value="String(hours)"
+              :options="[
+                { value: '1', label: '1h' },
+                { value: '24', label: '24h' },
+                { value: '168', label: '7d' },
+                { value: '720', label: '30d' },
+              ]"
+              @update:model-value="(v) => { hours = Number(v) }"
+            />
           </label>
           <Field class="text-sm">
             <FieldLabel>{{ t('admin.logging.timeZone') }}</FieldLabel>
-            <Select :value="timeZone" @value-change="changeTimeZone">
-              <SelectTrigger :class="[input, 'h-auto text-left']"><SelectValue /></SelectTrigger>
-              <SelectContent :class="selectContent">
-                <SelectItem value="local" :class="selectItem">{{ t('admin.logging.localTime') }}</SelectItem>
-                <SelectItem value="utc" :class="selectItem">UTC</SelectItem>
-              </SelectContent>
-            </Select>
+            <UiSelect
+              :model-value="timeZone"
+              :aria-label="t('admin.logging.timeZone')"
+              class="mt-1.5"
+              :options="[
+                { value: 'local', label: t('admin.logging.localTime') },
+                { value: 'utc', label: 'UTC' },
+              ]"
+              @update:model-value="changeTimeZone"
+            />
           </Field>
           <div class="flex flex-wrap items-end gap-2 md:col-span-3">
-            <button :class="button" type="submit" :disabled="searching">{{ t('admin.logging.search') }}</button>
-            <button :class="button" type="button" :disabled="searching" @click="loadRecent">{{ t('admin.logging.recent') }}</button>
+            <UiButton variant="secondary" size="sm" type="submit" :disabled="searching">{{ t('admin.logging.search') }}</UiButton>
+            <UiButton variant="secondary" size="sm" type="button" :disabled="searching" @click="loadRecent">{{ t('admin.logging.recent') }}</UiButton>
           </div>
         </form>
         <p v-if="textMode === 'regex'" class="mt-2 text-sm text-flixer-muted">{{ t('admin.logging.regexHelp') }}</p>
         <ul class="mt-4 max-h-[36rem] divide-y divide-flixer-border overflow-auto font-mono text-xs">
-          <li v-for="event in events" :key="event.event_id">
-            <button type="button" class="flex w-full flex-wrap gap-2 py-2 text-left hover:bg-white/5" @click="selected = event">
+          <li v-for="event in visibleEvents" :key="event.event_id">
+            <Button type="button" class="flex w-full flex-wrap gap-2 py-2 text-left hover:bg-white/5" @click="selected = event">
               <span class="text-flixer-muted">{{ formatLogTime(event.time, timeZone) }}</span>
               <strong :class="loggingLevelClass(event.level)">{{ event.level }}</strong><span>{{ event.app }}</span><span>{{ event.instance_id }}</span><span>{{ event.source }}</span>
               <span class="min-w-0 flex-1 whitespace-pre-wrap break-words">{{ event.message }}</span>
-            </button>
+            </Button>
           </li>
           <li v-if="events.length === 0" class="py-6 text-center text-flixer-muted">{{ t('admin.logging.empty') }}</li>
+          <li v-if="hasMoreEvents"><InfiniteScrollSentinel :has-more="hasMoreEvents" :set-sentinel="setEventsSentinel" /></li>
         </ul>
-        <button v-if="cursor" :class="button" class="mt-3" type="button" :disabled="searching" @click="search(true)">{{ t('admin.logging.more') }}</button>
+        <UiButton v-if="cursor" variant="secondary" size="sm" class="mt-3" type="button" :disabled="searching" @click="search(true)">{{ t('admin.logging.more') }}</UiButton>
         <div class="mt-3 flex flex-wrap items-center gap-3">
-          <button :class="button" type="button" :disabled="!events.length" @click="exportEvents(events, 'history')">{{ t('admin.logging.export') }}</button>
+          <UiButton variant="secondary" size="sm" type="button" :disabled="!events.length" @click="exportEvents(events, 'history')">{{ t('admin.logging.export') }}</UiButton>
           <span class="text-sm text-flixer-muted">{{ t('admin.logging.exportHelp', { limit: MAX_LOG_EXPORT_EVENTS }) }}</span>
         </div>
         <div class="mt-3">
-          <button
+          <UiButton
+            variant="danger"
+            size="sm"
             type="button"
-            class="rounded border border-red-500/50 px-4 py-2 text-sm font-semibold text-red-300 hover:bg-red-500/10 disabled:opacity-40"
             :disabled="busy || clearingLogs || searching"
             @click="clearLogs"
           >
             {{ clearingLogs ? t('admin.logging.clearingAll') : t('admin.logging.clearAll') }}
-          </button>
+          </UiButton>
         </div>
         <div v-if="selected" class="mt-4 rounded border border-flixer-border p-3">
-          <div class="flex flex-wrap justify-between gap-2"><h3 class="font-semibold">{{ t('admin.logging.details') }}</h3><div class="flex gap-2"><button :class="button" type="button" @click="copyEvent(selected)">{{ t('admin.logging.copy') }}</button><button :class="button" type="button" @click="selected = null">{{ t('admin.logging.close') }}</button></div></div>
+          <div class="flex flex-wrap justify-between gap-2"><h3 class="font-semibold">{{ t('admin.logging.details') }}</h3><div class="flex gap-2"><UiButton variant="secondary" size="sm" type="button" @click="copyEvent(selected)">{{ t('admin.logging.copy') }}</UiButton><UiButton variant="secondary" size="sm" type="button" @click="selected = null">{{ t('admin.logging.close') }}</UiButton></div></div>
           <div class="mt-3 flex flex-wrap gap-2">
-            <button v-if="selected.trace_id" :class="button" type="button" @click="inspectCorrelation('trace', selected.trace_id)">{{ t('admin.logging.inspectTrace') }}</button>
-            <button v-if="selected.task_id" :class="button" type="button" @click="inspectCorrelation('task', selected.task_id)">{{ t('admin.logging.inspectTask') }}</button>
+            <UiButton v-if="selected.trace_id" variant="secondary" size="sm" type="button" @click="inspectCorrelation('trace', selected.trace_id)">{{ t('admin.logging.inspectTrace') }}</UiButton>
+            <UiButton v-if="selected.task_id" variant="secondary" size="sm" type="button" @click="inspectCorrelation('task', selected.task_id)">{{ t('admin.logging.inspectTask') }}</UiButton>
           </div>
           <pre class="mt-3 max-h-80 overflow-auto whitespace-pre-wrap break-all text-xs">{{ JSON.stringify(selected, null, 2) }}</pre>
         </div>
@@ -1457,37 +1497,40 @@ onBeforeUnmount(() => {
         <AdminSection :title="t('admin.logging.correlationTitle')" :description="t('admin.logging.correlationHelp', { limit: MAX_CORRELATION_EVENTS })">
           <form class="flex flex-wrap items-end gap-3" @submit.prevent="loadCorrelation()">
             <label class="text-sm">{{ t('admin.logging.correlationKind') }}
-              <Select :value="correlationKind" @value-change="changeCorrelationKind">
-                <SelectTrigger :class="[input, 'h-auto text-left']"><SelectValue /></SelectTrigger>
-                <SelectContent :class="selectContent">
-                  <SelectItem value="trace" :class="selectItem">{{ t('admin.logging.trace') }}</SelectItem>
-                  <SelectItem value="task" :class="selectItem">{{ t('admin.logging.task') }}</SelectItem>
-                </SelectContent>
-              </Select>
+              <UiSelect
+                :model-value="correlationKind"
+                :aria-label="t('admin.logging.correlationKind')"
+                class="mt-1.5"
+                :options="[
+                  { value: 'trace', label: t('admin.logging.trace') },
+                  { value: 'task', label: t('admin.logging.task') },
+                ]"
+                @update:model-value="changeCorrelationKind"
+              />
             </label>
             <label class="min-w-0 flex-1 text-sm">{{ t('admin.logging.correlationId') }}
               <Input v-model="correlationId" :class="input" type="text" maxlength="1024" required />
             </label>
-            <button :class="button" type="submit" :disabled="correlationBusy">{{ t('admin.logging.search') }}</button>
+            <UiButton variant="secondary" size="sm" type="submit" :disabled="correlationBusy">{{ t('admin.logging.search') }}</UiButton>
           </form>
           <p v-if="correlationBusy" role="status" class="mt-3 text-sm text-flixer-muted">{{ t('admin.logging.correlationLoading') }}</p>
           <p v-if="correlationError" role="alert" class="mt-3 text-sm text-amber-300">{{ t('admin.logging.correlationError') }}</p>
           <template v-if="correlationQuery">
             <p class="mt-3 break-all text-sm text-flixer-muted">{{ t('admin.logging.correlationShowing', { kind: correlationQuery.kind, id: correlationQuery.id }) }}</p>
-            <button v-if="correlationCursor && correlationEvents.length < MAX_CORRELATION_EVENTS" :class="button" class="mt-3" type="button" :disabled="correlationBusy" @click="loadCorrelation(true)">{{ t('admin.logging.olderEvents') }}</button>
+            <UiButton v-if="correlationCursor && correlationEvents.length < MAX_CORRELATION_EVENTS" variant="secondary" size="sm" class="mt-3" type="button" :disabled="correlationBusy" @click="loadCorrelation(true)">{{ t('admin.logging.olderEvents') }}</UiButton>
             <p v-else-if="correlationCursor" class="mt-3 text-sm text-amber-300">{{ t('admin.logging.correlationLimit', { limit: MAX_CORRELATION_EVENTS }) }}</p>
             <ul class="mt-4 max-h-[36rem] divide-y divide-flixer-border overflow-auto font-mono text-xs">
               <li v-for="event in correlationEvents" :key="event.event_id">
-                <button type="button" class="flex w-full flex-wrap gap-2 py-2 text-left hover:bg-white/5" @click="correlationSelected = event">
+                <Button type="button" class="flex w-full flex-wrap gap-2 py-2 text-left hover:bg-white/5" @click="correlationSelected = event">
                   <span class="text-flixer-muted">{{ formatLogTime(event.ingested_at, timeZone) }}</span>
                   <strong :class="loggingLevelClass(event.level)">{{ event.level }}</strong><span>{{ event.app }}</span><span>{{ event.instance_id }}</span><span>{{ event.source }}</span>
                   <span class="min-w-0 flex-1 whitespace-pre-wrap break-words">{{ event.message }}</span>
-                </button>
+                </Button>
               </li>
               <li v-if="!correlationBusy && !correlationError && !correlationEvents.length" class="py-6 text-center text-flixer-muted">{{ t('admin.logging.empty') }}</li>
             </ul>
             <div v-if="correlationSelected" class="mt-4 rounded border border-flixer-border p-3">
-              <div class="flex flex-wrap justify-between gap-2"><h3 class="font-semibold">{{ t('admin.logging.details') }}</h3><div class="flex gap-2"><button :class="button" type="button" @click="copyEvent(correlationSelected)">{{ t('admin.logging.copy') }}</button><button :class="button" type="button" @click="correlationSelected = null">{{ t('admin.logging.close') }}</button></div></div>
+              <div class="flex flex-wrap justify-between gap-2"><h3 class="font-semibold">{{ t('admin.logging.details') }}</h3><div class="flex gap-2"><UiButton variant="secondary" size="sm" type="button" @click="copyEvent(correlationSelected)">{{ t('admin.logging.copy') }}</UiButton><UiButton variant="secondary" size="sm" type="button" @click="correlationSelected = null">{{ t('admin.logging.close') }}</UiButton></div></div>
               <pre class="mt-3 max-h-80 overflow-auto whitespace-pre-wrap break-all text-xs">{{ JSON.stringify(correlationSelected, null, 2) }}</pre>
             </div>
           </template>
@@ -1496,32 +1539,32 @@ onBeforeUnmount(() => {
 
       <AdminSection :title="t('admin.logging.liveTitle')" :description="t('admin.logging.liveFilterHelp')">
         <div class="flex flex-wrap items-center gap-3">
-          <button :class="button" type="button" @click="live ? stopLive() : startLive()">{{ live ? t('admin.logging.stopLive') : t('admin.logging.startLive') }}</button>
-          <button v-if="live" :class="button" type="button" @click="toggleLivePause">{{ livePaused ? t('admin.logging.resumeLive') : t('admin.logging.pauseLive') }}</button>
-          <label class="flex items-center gap-2 text-sm"><input v-model="autoScroll" type="checkbox" />{{ t('admin.logging.autoScroll') }}</label>
+          <UiButton variant="secondary" size="sm" type="button" @click="live ? stopLive() : startLive()">{{ live ? t('admin.logging.stopLive') : t('admin.logging.startLive') }}</UiButton>
+          <UiButton v-if="live" variant="secondary" size="sm" type="button" @click="toggleLivePause">{{ livePaused ? t('admin.logging.resumeLive') : t('admin.logging.pauseLive') }}</UiButton>
+          <UiCheckbox v-model="autoScroll" :label="t('admin.logging.autoScroll')" />
         </div>
         <p v-if="live" role="status" class="mt-3 text-sm">{{ t(`admin.logging.${liveStatus}`) }}</p>
         <p v-if="livePaused" role="status" class="mt-2 text-sm text-flixer-muted">{{ t('admin.logging.pausedHelp', { count: bufferedWhilePaused }) }}</p>
         <p v-if="gap" role="alert" class="mt-2 text-sm text-amber-300">{{ t('admin.logging.gap') }}</p>
         <ul ref="liveList" class="mt-4 max-h-[36rem] divide-y divide-flixer-border overflow-auto font-mono text-xs">
           <li v-for="event in visibleLiveEvents" :key="event.event_id">
-            <button type="button" class="flex w-full flex-wrap gap-2 py-2 text-left hover:bg-white/5" @click="liveSelected = event">
+            <Button type="button" class="flex w-full flex-wrap gap-2 py-2 text-left hover:bg-white/5" @click="liveSelected = event">
               <span class="text-flixer-muted">{{ formatLogTime(event.time, timeZone) }}</span>
               <strong :class="loggingLevelClass(event.level)">{{ event.level }}</strong><span>{{ event.app }}</span><span>{{ event.instance_id }}</span><span>{{ event.source }}</span>
               <span class="min-w-0 flex-1 whitespace-pre-wrap break-words">{{ event.message }}</span>
-            </button>
+            </Button>
           </li>
           <li v-if="visibleLiveEvents.length === 0" class="py-6 text-center text-flixer-muted">{{ t('admin.logging.empty') }}</li>
         </ul>
         <div class="mt-3 flex flex-wrap items-center gap-3">
-          <button :class="button" type="button" :disabled="!visibleLiveEvents.length" @click="exportEvents(visibleLiveEvents, 'live')">{{ t('admin.logging.export') }}</button>
+          <UiButton variant="secondary" size="sm" type="button" :disabled="!visibleLiveEvents.length" @click="exportEvents(visibleLiveEvents, 'live')">{{ t('admin.logging.export') }}</UiButton>
           <span class="text-sm text-flixer-muted">{{ t('admin.logging.exportHelp', { limit: MAX_LOG_EXPORT_EVENTS }) }}</span>
         </div>
         <div v-if="liveSelected" class="mt-4 rounded border border-flixer-border p-3">
-          <div class="flex flex-wrap justify-between gap-2"><h3 class="font-semibold">{{ t('admin.logging.details') }}</h3><div class="flex gap-2"><button :class="button" type="button" @click="copyEvent(liveSelected)">{{ t('admin.logging.copy') }}</button><button :class="button" type="button" @click="liveSelected = null">{{ t('admin.logging.close') }}</button></div></div>
+          <div class="flex flex-wrap justify-between gap-2"><h3 class="font-semibold">{{ t('admin.logging.details') }}</h3><div class="flex gap-2"><UiButton variant="secondary" size="sm" type="button" @click="copyEvent(liveSelected)">{{ t('admin.logging.copy') }}</UiButton><UiButton variant="secondary" size="sm" type="button" @click="liveSelected = null">{{ t('admin.logging.close') }}</UiButton></div></div>
           <div class="mt-3 flex flex-wrap gap-2">
-            <button v-if="liveSelected.trace_id" :class="button" type="button" @click="inspectCorrelation('trace', liveSelected.trace_id)">{{ t('admin.logging.inspectTrace') }}</button>
-            <button v-if="liveSelected.task_id" :class="button" type="button" @click="inspectCorrelation('task', liveSelected.task_id)">{{ t('admin.logging.inspectTask') }}</button>
+            <UiButton v-if="liveSelected.trace_id" variant="secondary" size="sm" type="button" @click="inspectCorrelation('trace', liveSelected.trace_id)">{{ t('admin.logging.inspectTrace') }}</UiButton>
+            <UiButton v-if="liveSelected.task_id" variant="secondary" size="sm" type="button" @click="inspectCorrelation('task', liveSelected.task_id)">{{ t('admin.logging.inspectTask') }}</UiButton>
           </div>
           <pre class="mt-3 max-h-80 overflow-auto whitespace-pre-wrap break-all text-xs">{{ JSON.stringify(liveSelected, null, 2) }}</pre>
         </div>

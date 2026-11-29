@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { ModalClosedError, openModal } from "@kolirt/vue-modal";
+import { Button } from "@ui-sdk/vue/button";
 import { computed, onMounted, ref } from "vue";
 import { useI18n } from "vue-i18n";
 import { RouterLink } from "vue-router";
@@ -26,9 +27,9 @@ onMounted(() => void loadAccess());
 const isAdmin = computed(() => profile.value?.role === "admin");
 const open = ref<"preferences" | "admin" | null>(null);
 
-const row = "flex w-full items-center gap-3 rounded px-3 py-2 text-left text-sm text-flixer-text transition hover:bg-white/10 focus-visible:bg-white/10 focus-visible:outline-none";
+const row = "flex h-auto w-full items-center justify-start gap-3 rounded-lg border-0 bg-transparent px-3 py-2 text-left text-sm font-normal text-flixer-text transition hover:bg-white/[0.08] focus-visible:bg-white/[0.08] focus-visible:outline-none";
 const iconClass = "size-4 shrink-0 text-flixer-muted";
-const subRow = "flex w-full items-center gap-3 rounded py-2 pl-9 pr-3 text-left text-sm text-flixer-text/90 transition hover:bg-white/10 focus-visible:bg-white/10 focus-visible:outline-none";
+const subRow = "flex h-auto w-full items-center justify-start gap-3 rounded-lg border-0 bg-transparent py-2 pl-9 pr-3 text-left text-sm font-normal text-flixer-text/90 transition hover:bg-white/[0.08] focus-visible:bg-white/[0.08] focus-visible:outline-none";
 
 function collapsedStyle(element: Element, height: string) {
 	const panel = element as HTMLElement
@@ -93,49 +94,51 @@ function openRemotePlayback() {
 </script>
 
 <template>
-	<div v-if="profile" class="flex items-center gap-3 px-3 py-2.5">
-		<span class="block size-10 shrink-0 overflow-hidden rounded text-sm"><UserAvatar :avatar-url="profile.avatarUrl" :name="profile.displayName" /></span>
+	<div v-if="profile" class="flex items-center gap-3 border-b border-white/10 px-4 py-3">
+		<span class="block size-10 shrink-0 overflow-hidden rounded-full text-sm ring-1 ring-white/15"><UserAvatar :avatar-url="profile.avatarUrl" :name="profile.displayName" /></span>
 		<div class="min-w-0">
 			<p class="truncate text-sm font-semibold text-white">{{ profile.displayName }}</p>
 			<p class="truncate text-xs text-flixer-muted">{{ profile.username }}</p>
 		</div>
 	</div>
-	<div v-if="profile" class="my-1.5 h-px bg-white/10"></div>
+
+	<div class="p-1.5">
 
 	<RouterLink v-if="profile" :to="{ name: 'profile', params: { username: profile.username } }" :class="row" role="menuitem" @click="emit('close')"><Icon icon="lucide:user-round" :class="iconClass" aria-hidden="true" />{{ t("header.profile") }}</RouterLink>
-	<button v-if="!isTvMode" type="button" :class="row" role="menuitem" aria-haspopup="dialog" @click="openRemotePlayback"><Icon icon="lucide:monitor-play" :class="iconClass" aria-hidden="true" />{{ t("remotePlayback.menu") }}</button>
+	<RouterLink to="/downloads" :class="row" role="menuitem" @click="emit('close')"><Icon icon="lucide:download" :class="iconClass" aria-hidden="true" />{{ t("downloads.title") }}</RouterLink>
+	<Button v-if="!isTvMode" type="button" :class="row" role="menuitem" aria-haspopup="dialog" @click="openRemotePlayback"><Icon icon="lucide:monitor-play" :class="iconClass" aria-hidden="true" />{{ t("remotePlayback.menu") }}</Button>
 
 	<RouterLink to="/people" :class="row" role="menuitem" @click="emit('close')"><Icon icon="lucide:users" :class="iconClass" aria-hidden="true" />{{ t("header.people") }}</RouterLink>
 	<RouterLink v-if="!isAdmin" to="/issues" :class="row" role="menuitem" @click="emit('close')"><Icon icon="lucide:flag" :class="iconClass" aria-hidden="true" />{{ t("issues.myReports") }}</RouterLink>
 	<RouterLink v-if="requestsEnabled" to="/requests" :class="row" role="menuitem" @click="emit('close')"><Icon icon="lucide:clapperboard" :class="iconClass" aria-hidden="true" />{{ t("requests.nav.requests") }}</RouterLink>
-	<button type="button" :class="row" role="menuitem" aria-haspopup="dialog" @click="openQuickConnect"><Icon icon="lucide:monitor-smartphone" :class="iconClass" aria-hidden="true" />{{ t("auth.quickConnectMenu") }}</button>
+	<Button type="button" :class="row" role="menuitem" aria-haspopup="dialog" @click="openQuickConnect"><Icon icon="lucide:monitor-smartphone" :class="iconClass" aria-hidden="true" />{{ t("auth.quickConnectMenu") }}</Button>
 
-	<button v-if="hasLimits && (isUnlocked || canUnlock)" type="button" :class="row" role="menuitem" @click="emit('close'); isUnlocked ? relock() : requestUnlock()">
+	<Button v-if="hasLimits && (isUnlocked || canUnlock)" type="button" :class="row" role="menuitem" @click="emit('close'); isUnlocked ? relock() : requestUnlock()">
 		<Icon :icon="isUnlocked ? 'lucide:lock' : 'lucide:lock-keyhole-open'" :class="iconClass" aria-hidden="true" />
 		<span class="min-w-0"><span class="block">{{ t(isUnlocked ? "access.unlockedMenu" : "access.lockedMenu") }}</span><span class="block text-xs text-flixer-muted">{{ t(isUnlocked ? "access.unlockedMenuDescription" : "access.lockedMenuDescription") }}</span></span>
-	</button>
+	</Button>
 
 	<div class="my-1.5 h-px bg-white/10"></div>
 
-	<button type="button" :class="row" role="menuitem" aria-haspopup="true" :aria-expanded="open === 'preferences'" @click="toggle('preferences')">
+	<Button type="button" :class="row" role="menuitem" aria-haspopup="true" :aria-expanded="open === 'preferences'" @click="toggle('preferences')">
 		<Icon icon="lucide:sliders-horizontal" :class="iconClass" aria-hidden="true" />
 		<span class="flex-1">{{ t("header.preferences") }}</span>
 		<Icon icon="lucide:chevron-down" class="size-4 text-flixer-muted transition-transform" :class="open === 'preferences' ? 'rotate-180' : ''" aria-hidden="true" />
-	</button>
+	</Button>
 	<Transition v-bind="accordion">
 	<div v-if="open === 'preferences'" role="group">
-		<button type="button" :class="subRow" role="menuitem" @click="openLanguage"><Icon icon="lucide:languages" :class="iconClass" aria-hidden="true" />{{ t("header.language") }}</button>
-		<button type="button" :class="subRow" role="menuitem" @click="openTheme"><Icon icon="lucide:palette" :class="iconClass" aria-hidden="true" />{{ t("header.theme") }}</button>
+		<Button type="button" :class="subRow" role="menuitem" @click="openLanguage"><Icon icon="lucide:languages" :class="iconClass" aria-hidden="true" />{{ t("header.language") }}</Button>
+		<Button type="button" :class="subRow" role="menuitem" @click="openTheme"><Icon icon="lucide:palette" :class="iconClass" aria-hidden="true" />{{ t("header.theme") }}</Button>
 		<RouterLink to="/settings" :class="subRow" role="menuitem" @click="emit('close')"><Icon icon="lucide:settings" :class="iconClass" aria-hidden="true" />{{ t("header.settings") }}</RouterLink>
 	</div>
 	</Transition>
 
 	<template v-if="isAdmin">
-		<button type="button" :class="row" role="menuitem" aria-haspopup="true" :aria-expanded="open === 'admin'" @click="toggle('admin')">
+		<Button type="button" :class="row" role="menuitem" aria-haspopup="true" :aria-expanded="open === 'admin'" @click="toggle('admin')">
 			<Icon icon="lucide:shield-check" :class="iconClass" aria-hidden="true" />
 			<span class="flex-1">{{ t("header.administration") }}</span>
 			<Icon icon="lucide:chevron-down" class="size-4 text-flixer-muted transition-transform" :class="open === 'admin' ? 'rotate-180' : ''" aria-hidden="true" />
-		</button>
+		</Button>
 		<Transition v-bind="accordion">
 		<div v-if="open === 'admin'" role="group">
 			<RouterLink to="/admin" :class="subRow" role="menuitem" @click="emit('close')"><Icon icon="lucide:layout-dashboard" :class="iconClass" aria-hidden="true" />{{ t("header.adminDashboard") }}</RouterLink>
@@ -146,8 +149,9 @@ function openRemotePlayback() {
 
 	<div class="my-1.5 h-px bg-white/10"></div>
 
-	<button type="button" class="flex w-full items-center gap-3 rounded px-3 py-2 text-left text-sm text-red-300 transition hover:bg-red-500/10 focus-visible:outline-none disabled:cursor-wait disabled:opacity-70" role="menuitem" :disabled="isSigningOut" @click="emit('logout')">
+	<Button type="button" class="flex h-auto w-full items-center justify-start gap-3 rounded-lg border-0 bg-transparent px-3 py-2 text-left text-sm font-normal text-red-300 transition hover:bg-red-500/10 focus-visible:outline-none disabled:cursor-wait disabled:opacity-70" role="menuitem" :disabled="isSigningOut" @click="emit('logout')">
 		<Icon icon="lucide:log-out" class="size-4 shrink-0" aria-hidden="true" />
 		{{ isSigningOut ? t("header.signingOut") : t("header.signOut") }}
-	</button>
+	</Button>
+	</div>
 </template>

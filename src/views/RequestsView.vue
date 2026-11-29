@@ -12,7 +12,9 @@ import { useRequestsConfig } from '../composables/useRequestsConfig'
 import DeclineRequestModal from '../components/DeclineRequestModal.vue'
 import MobileTabBar from '../components/home/MobileTabBar.vue'
 import BlurImage from '../components/ui/BlurImage.vue'
+import InfiniteScrollSentinel from '../components/ui/InfiniteScrollSentinel.vue'
 import { getMobileTabs } from '../composables/homeNav'
+import { useInfiniteScroll } from '../composables/useInfiniteScroll'
 import { catchError } from '../utils/catchError'
 
 const { t } = useI18n()
@@ -27,13 +29,19 @@ const rows = ref<MediaRequestView[]>([])
 const total = ref(0)
 const counts = ref<Record<RequestStatus, number>>({ pending: 0, approved: 0, declined: 0, failed: 0, available: 0 })
 const busy = ref(false)
+const failed = ref(false)
 const limit = 24
 const offset = ref(0)
+const hasMore = computed(() => rows.value.length < total.value)
+const canLoadMore = computed(() => hasMore.value && !busy.value && !failed.value)
+const { setSentinel, recheck } = useInfiniteScroll(() => void load(true), canLoadMore)
 async function load(append = false) {
   busy.value = true
+  failed.value = false
   try {
     const [error, result] = await catchError(listMediaRequests({ scope: scope.value, status: status.value || undefined, type: type.value || undefined, offset: append ? offset.value : 0, limit }))
     if (error) {
+      failed.value = true
       notify.error(describeRequestError(error, t('requests.loadError')))
       return
     }
@@ -49,6 +57,7 @@ async function load(append = false) {
     offset.value = rows.value.length
   } finally {
     busy.value = false
+    recheck()
   }
 }
 async function action(row: MediaRequestView, kind: 'approve' | 'decline' | 'retry' | 'delete') {
@@ -91,15 +100,15 @@ watch([scope, status, type], () => {
           <h1 class="mt-1 text-3xl font-bold tracking-tight text-white sm:text-4xl">{{ isAdmin && scope === 'all' ? t('requests.scope.all') : t('requests.scope.mine') }}</h1>
         </div>
         <div v-if="isAdmin" class="inline-flex rounded border border-flixer-border bg-flixer-surface/70 p-1" role="group" :aria-label="t('requests.title')">
-          <button v-for="tab in ['all', 'mine'] as const" :key="tab" type="button" class="rounded px-3 py-2 text-xs font-semibold transition focus-visible:outline focus-visible:outline-2 focus-visible:outline-flixer-accent sm:px-4 sm:text-sm" :class="scope === tab ? 'bg-white text-flixer-background shadow' : 'text-flixer-muted hover:text-white'" :aria-pressed="scope === tab" @click="scope = tab">{{ t(`requests.scope.${tab}`) }}</button>
+          <Button v-for="tab in ['all', 'mine'] as const" :key="tab" type="button" class="h-auto rounded border-0 bg-transparent px-3 py-2 text-xs font-semibold transition focus-visible:outline focus-visible:outline-2 focus-visible:outline-flixer-accent sm:px-4 sm:text-sm" :class="scope === tab ? 'bg-white text-flixer-background shadow' : 'text-flixer-muted hover:text-white'" :aria-pressed="scope === tab" @click="scope = tab">{{ t(`requests.scope.${tab}`) }}</Button>
         </div>
       </header>
       <div class="mt-5 grid grid-cols-1 gap-3 sm:grid-cols-[minmax(0,1fr)_11rem] sm:items-center">
         <div class="flex min-w-0 gap-2 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden" role="group" :aria-label="t('requests.allStatuses')">
-          <button v-for="entry in ['', 'pending', 'approved', 'declined', 'failed', 'available'] as const" :key="entry" type="button" class="inline-flex shrink-0 items-center gap-2 rounded-full border px-3 py-2 text-xs font-semibold transition focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-flixer-accent" :class="status === entry ? 'border-white bg-white text-flixer-background' : 'border-flixer-border bg-flixer-surface/50 text-flixer-muted hover:border-white/30 hover:text-white'" :aria-pressed="status === entry" @click="status = entry">
+          <Button v-for="entry in ['', 'pending', 'approved', 'declined', 'failed', 'available'] as const" :key="entry" type="button" class="inline-flex h-auto shrink-0 items-center gap-2 rounded-full border px-3 py-2 text-xs font-semibold transition focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-flixer-accent" :class="status === entry ? 'border-white bg-white text-flixer-background' : 'border-flixer-border bg-flixer-surface/50 text-flixer-muted hover:border-white/30 hover:text-white'" :aria-pressed="status === entry" @click="status = entry">
             <span>{{ entry ? t(`requests.status.${entry}`) : t('requests.allStatuses') }}</span
             ><span v-if="entry" class="rounded-full px-1.5 py-0.5 text-[10px]" :class="status === entry ? 'bg-black/10' : 'bg-white/10'">{{ counts[entry] }}</span>
-          </button>
+          </Button>
         </div>
         <div class="w-full">
           <Select v-model:value="type" virtual-focus>
@@ -181,9 +190,13 @@ watch([scope, status, type], () => {
         </div>
         <p class="mt-4 text-sm font-medium text-white">{{ t('requests.empty') }}</p>
       </div>
-      <div v-if="rows.length < total" class="mt-6 flex justify-center">
-        <Button type="button" class="h-auto rounded border border-flixer-border bg-flixer-surface px-5 py-2.5 text-sm font-semibold text-white transition hover:bg-white/10 focus-visible:outline focus-visible:outline-2 focus-visible:outline-flixer-accent disabled:opacity-50" :disabled="busy" @click="void load(true)">{{ busy ? t('common.loading') : t('requests.loadMore') }}</Button>
-      </div>
+      <InfiniteScrollSentinel
+        :has-more="hasMore"
+        :loading="busy && rows.length > 0"
+        :failed="failed && rows.length > 0"
+        :set-sentinel="setSentinel"
+        @retry="void load(true)"
+      />
     </main>
     <MobileTabBar :tabs="tabs" />
   </div>

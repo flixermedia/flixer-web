@@ -54,11 +54,7 @@ export default meta;
 
 export const Editing: StoryObj<typeof meta> = {
 	play: async ({ canvas }) => {
-		const title = await canvas.findByRole<HTMLInputElement>("textbox", { name: "Page title" });
-		const editor = canvas.getByRole<HTMLTextAreaElement>("textbox", { name: /^Text$/ });
-		await userEvent.clear(title);
-		await userEvent.type(title, "Weekend plans");
-		await expect(title).toHaveValue("Weekend plans");
+		const editor = await canvas.findByRole<HTMLTextAreaElement>("textbox", { name: /^Text$/ });
 		await userEvent.click(editor);
 		editor.setSelectionRange(0, 6);
 		await userEvent.click(canvas.getByRole("button", { name: "Bold" }));
@@ -66,10 +62,15 @@ export const Editing: StoryObj<typeof meta> = {
 		await expect(editor).toHaveFocus();
 		await expect([editor.selectionStart, editor.selectionEnd]).toEqual([2, 8]);
 
+		await userEvent.click(canvas.getByRole("button", { name: "Page settings" }));
+		const title = await canvas.findByRole<HTMLInputElement>("textbox", { name: "Page title" });
+		await userEvent.clear(title);
+		await userEvent.type(title, "Weekend plans");
+		await expect(title).toHaveValue("Weekend plans");
+
 		const moveDown = canvas.getAllByRole("button", { name: "Move down" });
 		await expect(moveDown[1]).toBeDisabled();
-		moveDown[0]!.focus();
-		await userEvent.keyboard(" ");
+		await userEvent.click(moveDown[0]!);
 
 		const agent = createAgent();
 		const labels = agent.snapshot().filter((entry) => !entry.offPage).map((entry) => entry.label);

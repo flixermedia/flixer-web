@@ -1,8 +1,8 @@
 <script setup lang="ts">
 import { Button } from '@ui-sdk/vue/button'
 import { Field, FieldLabel } from '@ui-sdk/vue/field'
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@ui-sdk/vue/select'
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import UiSelect from '../ui/UiSelect.vue'
 import { useI18n } from 'vue-i18n'
 import { getAnalyticsSnapshot, type AnalyticsSnapshot } from '../../api/analytics'
 import { describeRequestError } from '../../composables/useProfile'
@@ -87,16 +87,11 @@ onBeforeUnmount(() => { generation++ })
           <p class="rounded border border-flixer-border bg-flixer-background/50 p-4 text-sm text-flixer-muted">{{ t('analytics.advertising.note') }}</p>
           <Field class="flex items-center gap-3 text-sm">
             <FieldLabel class="font-normal text-inherit">{{ t('analytics.advertising.range') }}</FieldLabel>
-            <Select :value="String(adDays)" @value-change="changeAdDays">
-              <SelectTrigger class="rounded border border-flixer-border bg-flixer-background px-3 py-2 text-left text-sm text-flixer-text focus-visible:outline-2 focus-visible:outline-flixer-accent">
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent class="rounded border border-flixer-border bg-flixer-surface p-1 text-sm text-flixer-text shadow-xl">
-                <SelectItem v-for="days in [7, 30, 90]" :key="days" :value="String(days)" class="cursor-pointer rounded px-3 py-2 outline-none data-highlighted:bg-white/10 data-selected:bg-white/10">
-                  {{ t('analytics.advertising.days', { count: days }) }}
-                </SelectItem>
-              </SelectContent>
-            </Select>
+            <UiSelect
+              :model-value="String(adDays)"
+              :options="[7, 30, 90].map((days) => ({ value: String(days), label: t('analytics.advertising.days', { count: days }) }))"
+              @update:model-value="changeAdDays"
+            />
           </Field>
           <p class="text-xs text-flixer-muted">{{ t('analytics.advertising.rangeNote') }}</p>
           <div class="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">

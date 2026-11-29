@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { Button } from "@ui-sdk/vue/button";
 import { computed } from "vue";
 import { useRoute, useRouter } from "vue-router";
 import { clearAccessToken } from "../../api";
@@ -69,13 +70,13 @@ function handleSignOut() {
 						<span class="text-xs text-flixer-muted">{{ profile.email || 'Administrator' }}</span>
 					</div>
 
-					<button
+					<Button
 						type="button"
 						@click="handleSignOut"
-						class="flex items-center gap-1.5 rounded-lg border border-flixer-border/60 bg-white/5 px-3 py-1.5 text-xs font-semibold text-flixer-text transition hover:border-flixer-border hover:bg-white/10"
+						class="flex h-auto items-center gap-1.5 rounded-lg border border-flixer-border/60 bg-white/5 px-3 py-1.5 text-xs font-semibold text-flixer-text transition hover:border-flixer-border hover:bg-white/10"
 					>
 						Sign Out
-					</button>
+					</Button>
 				</div>
 			</div>
 

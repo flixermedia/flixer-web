@@ -7,7 +7,7 @@ import HomeSkeleton from '../components/home/HomeSkeleton.vue'
 import MobileTabBar from '../components/home/MobileTabBar.vue'
 import UserMediaListModal from '../components/home/UserMediaListModal.vue'
 import { openModal } from '@kolirt/vue-modal'
-import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useAccess } from '../composables/useAccess'
 import { useI18n } from 'vue-i18n'
 import { getHomeContent, getHomeMusicRecommendations, getHomeRecommendations, setItemWatched, type HomeContent, type HomeMusicRecommendation, type HomeRecommendation, type SocialItem } from '../api'
@@ -35,6 +35,39 @@ const watchLaterLoading = ref(true)
 const watchLaterFailed = ref(false)
 const videoQueue = useVideoQueue()
 const hasDismissedRecommendations = ref(false)
+const lowerRowsMounted = ref(typeof IntersectionObserver === 'undefined')
+const lowerSentinel = ref<HTMLElement | null>(null)
+let lowerObserver: IntersectionObserver | undefined
+
+function setLowerSentinel(el: unknown) {
+  lowerSentinel.value = (el as HTMLElement | null) ?? null
+}
+
+function stopLowerObserver() {
+  lowerObserver?.disconnect()
+  lowerObserver = undefined
+}
+
+watch(
+  lowerSentinel,
+  (el) => {
+    stopLowerObserver()
+    if (!el || lowerRowsMounted.value || typeof IntersectionObserver === 'undefined') return
+    lowerObserver = new IntersectionObserver(
+      (entries) => {
+        if (entries.some((entry) => entry.isIntersecting)) {
+          lowerRowsMounted.value = true
+          stopLowerObserver()
+        }
+      },
+      { rootMargin: '500px' },
+    )
+    lowerObserver.observe(el)
+  },
+  { flush: 'post' },
+)
+
+onBeforeUnmount(stopLowerObserver)
 
 const isEmpty = computed(() => {
   const home = content.value
@@ -299,17 +332,18 @@ onMounted(() => {
             :subtitle="item.year ? String(item.year) : undefined" :item-id="item.id" :image-index="item.poster"
             :version="item.updatedAt" :blurhash="item.posterBlurhash" dismissible @dismiss="dismissRecommendation(item.id)" />
         </MediaRow>
-        <MediaRow key="movies" v-if="content.recentMovies.length > 0" :title="t('home.recentMovies')">
+        <div v-if="!lowerRowsMounted" key="lower-rows-sentinel" :ref="setLowerSentinel" class="h-1 w-full" aria-hidden="true" />
+        <MediaRow key="movies" v-if="lowerRowsMounted && content.recentMovies.length > 0" :title="t('home.recentMovies')">
           <MediaCard v-for="item in content.recentMovies" :key="item.id" :title="item.title"
             :subtitle="item.year ? String(item.year) : undefined" :item-id="item.id" :image-index="item.poster"
             :version="item.updatedAt" :blurhash="item.posterBlurhash" markable @watched="markWatched(item.id)" />
         </MediaRow>
-        <MediaRow key="shows" v-if="content.recentShows.length > 0" :title="t('home.recentTvShows')">
+        <MediaRow key="shows" v-if="lowerRowsMounted && content.recentShows.length > 0" :title="t('home.recentTvShows')">
           <MediaCard v-for="item in content.recentShows" :key="item.id" :title="item.title"
             :subtitle="item.year ? String(item.year) : undefined" :item-id="item.id" :image-index="item.poster"
             :version="item.updatedAt" :blurhash="item.posterBlurhash" markable @watched="markWatched(item.id)" />
         </MediaRow>
-        <MediaRow key="music-recommendations" v-if="musicRecommendations.length > 0"
+        <MediaRow key="music-recommendations" v-if="lowerRowsMounted && musicRecommendations.length > 0"
           :title="t('home.musicRecommendations')">
           <template #actions><Button v-if="hasDismissedRecommendations && !recommendations.length" type="button"
               class="grid size-8 place-items-center rounded border-0 bg-transparent p-0 text-flixer-muted hover:bg-white/10 hover:text-white"
@@ -321,7 +355,7 @@ onMounted(() => {
             :subtitle="item.year ? String(item.year) : undefined" :item-id="item.id" :image-index="item.poster"
             :version="item.updatedAt" :blurhash="item.posterBlurhash" dismissible @dismiss="dismissRecommendation(item.id)" />
         </MediaRow>
-        <section v-if="hasDismissedRecommendations && !recommendations.length && !musicRecommendations.length"
+        <section v-if="lowerRowsMounted && hasDismissedRecommendations && !recommendations.length && !musicRecommendations.length"
           key="recommendation-review" class="page-gutter flex items-center gap-3">
           <h2 class="text-xl font-semibold text-white">{{ t('home.recommendedForYou') }}</h2><Button type="button"
             class="grid size-8 place-items-center rounded border-0 bg-transparent p-0 text-flixer-muted hover:bg-white/10 hover:text-white"
@@ -330,7 +364,7 @@ onMounted(() => {
             <Icon icon="lucide:eye-off" class="size-4" aria-hidden="true" />
           </Button>
         </section>
-        <MediaRow key="music" v-if="content.recentAlbums.length > 0" :title="t('home.recentMusic')">
+        <MediaRow key="music" v-if="lowerRowsMounted && content.recentAlbums.length > 0" :title="t('home.recentMusic')">
           <MediaCard v-for="item in content.recentAlbums" :key="item.id" variant="square" :title="item.title"
             :subtitle="item.year ? String(item.year) : undefined" :item-id="item.id" :image-index="item.poster"
             :version="item.updatedAt" :blurhash="item.posterBlurhash" />

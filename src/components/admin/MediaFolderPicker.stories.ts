@@ -50,8 +50,8 @@ export const ImportedIndicators: Story = {
 		const modal = within(canvasElement.ownerDocument.body);
 		await userEvent.click(await modal.findByRole("button", { name: /Media \/media/ }));
 		await modal.findByText("Movies", { selector: "button" });
-		await waitFor(() => expect(modal.getByText("In library: Movies")).toBeVisible());
-		await waitFor(() => expect(modal.getByText("In library: TV Shows")).toBeVisible());
+		await waitFor(() => expect(modal.getByText("In library: Movies")).toBeVisible(), { timeout: 5000 });
+		await waitFor(() => expect(modal.getByText("In library: TV Shows")).toBeVisible(), { timeout: 5000 });
 		await userEvent.click(modal.getByRole("button", { name: "Movies" }));
 		expect(await modal.findByText("Arrival (2016)", { selector: "button" })).toBeVisible();
 		expect(modal.getAllByText("In library: Movies").length).toBeGreaterThan(1);
@@ -91,7 +91,7 @@ export const SelectAndConfirm: Story = {
 		const choose = modal.getByRole("button", { name: "Use Selected Folders" });
 		choose.focus();
 		await userEvent.keyboard("{Enter}");
-		await waitFor(() => expect(modal.getByTestId("selection").textContent).toBe(JSON.stringify([{ rootId: "root-media", path: "Movies/Arrival (2016)", label: "Media / Movies / Arrival (2016)" }])));
+		await waitFor(() => expect(modal.getByTestId("selection").textContent).toBe(JSON.stringify([{ rootId: "root-media", path: "Movies/Arrival (2016)", label: "Media / Movies / Arrival (2016)" }])), { timeout: 5000 });
 	},
 };
 

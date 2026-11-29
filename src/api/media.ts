@@ -196,8 +196,18 @@ export async function saveWatchProgress(itemId: string, positionSeconds: number,
 	await api.put(`/media/items/${encodeURIComponent(itemId)}/progress`, request);
 }
 
-export async function searchMedia(query: string, filters: SearchFilters = {}, signal?: AbortSignal): Promise<HomeCard[]> {
-	const params: FlixerApiRouteQuery<"get", "/media/search"> & { includeChildren?: boolean } = { q: query, ...filters };
+export async function searchMedia(
+	query: string,
+	filters: SearchFilters = {},
+	signal?: AbortSignal,
+	pagination?: { limit?: number; offset?: number },
+): Promise<HomeCard[]> {
+	const params: FlixerApiRouteQuery<"get", "/media/search"> & { includeChildren?: boolean; limit?: number; offset?: number } = {
+		q: query,
+		...filters,
+		...(pagination?.limit !== undefined ? { limit: pagination.limit } : {}),
+		...(pagination?.offset !== undefined ? { offset: pagination.offset } : {}),
+	};
 	const response = await api.get<HomeCard[]>("/media/search", { params, signal });
 	return response.data;
 }

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { Button } from '@ui-sdk/vue/button'
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useUpdateOverlay } from '../../composables/useUpdateOverlay'
@@ -176,10 +177,10 @@ function reloadApp() {
         </div>
 
         <div v-if="run.log?.length" class="mt-5">
-          <button type="button" class="flex items-center gap-1.5 text-xs font-medium text-flixer-muted hover:text-flixer-text" @click="showLogs = !showLogs">
+          <Button type="button" class="flex items-center gap-1.5 text-xs font-medium text-flixer-muted hover:text-flixer-text" @click="showLogs = !showLogs">
             <Icon :icon="showLogs ? 'lucide:chevron-down' : 'lucide:chevron-right'" class="size-3.5" aria-hidden="true" />
             {{ t('admin.updates.overlay.logsToggle', { count: run.log.length }) }}
-          </button>
+          </Button>
           <pre v-if="showLogs" class="mt-2 max-h-44 overflow-y-auto rounded border border-flixer-border bg-flixer-background p-3 font-mono text-[11px] leading-relaxed text-flixer-text">{{ run.log.join('\n') }}</pre>
         </div>
       </div>
@@ -189,17 +190,17 @@ function reloadApp() {
           <template v-if="run.backup">{{ t('admin.updates.run.backup', { name: run.backup }) }}</template>
         </p>
         <div class="flex items-center gap-2.5">
-          <button v-if="isSucceeded && !isEmulated && kind !== 'backup'" type="button"
+          <Button v-if="isSucceeded && !isEmulated && kind !== 'backup'" type="button"
             class="inline-flex items-center gap-2 rounded bg-flixer-primary px-4 py-2 text-sm font-semibold text-white transition hover:bg-flixer-primary/80"
             @click="reloadApp">
             <Icon icon="lucide:rotate-cw" class="size-4" aria-hidden="true" />
             {{ t('admin.updates.overlay.reloadApp') }}
-          </button>
-          <button type="button"
+          </Button>
+          <Button type="button"
             class="rounded border border-flixer-border bg-flixer-background/60 px-4 py-2 text-sm font-semibold text-flixer-text transition hover:bg-flixer-background disabled:cursor-not-allowed disabled:opacity-40"
             :disabled="isRunning" @click="closeOverlay">
             {{ t('common.close') }}
-          </button>
+          </Button>
         </div>
       </div>
     </div>

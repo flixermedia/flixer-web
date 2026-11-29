@@ -114,6 +114,8 @@ onBeforeUnmount(stopAutoplay)
         <AuthImage v-if="(item.imageIndex ?? item.backdrop ?? item.poster ?? null) !== null" scope="library"
           :item-id="item.imageItemId ?? item.id" :index="(item.imageIndex ?? item.backdrop ?? item.poster)!"
           :version="item.updatedAt" :blurhash="item.blurhash" :width="1600" alt=""
+          :loading="index === activeSlide ? 'eager' : 'lazy'"
+          :fetchpriority="index === activeSlide ? 'high' : 'low'"
           :img-class="item.squareArtwork ? 'absolute inset-0 size-full scale-110 object-cover opacity-25 blur-2xl' : 'absolute inset-0 size-full object-cover object-top'" />
       </div>
       <div
@@ -127,7 +129,7 @@ onBeforeUnmount(stopAutoplay)
         class="absolute right-[10%] top-1/2 hidden aspect-square h-[min(52vh,34rem)] -translate-y-1/2 overflow-hidden rounded shadow-2xl shadow-black/60 sm:block">
         <AuthImage scope="library" :item-id="currentItem.imageItemId ?? currentItem.id"
           :index="(currentItem.imageIndex ?? currentItem.backdrop ?? currentItem.poster)!"
-          :version="currentItem.updatedAt" :width="900" alt="" img-class="size-full object-contain" />
+          :version="currentItem.updatedAt" :width="900" loading="eager" fetchpriority="high" alt="" img-class="size-full object-contain" />
       </div>
 
       <div v-if="currentItem" class="absolute inset-x-0 bottom-16 page-gutter">
@@ -141,6 +143,8 @@ onBeforeUnmount(stopAutoplay)
               :aria-level="index === activeSlide ? 1 : undefined">
               <AuthImage scope="library" :item-id="item.imageItemId ?? item.id" :index="item.logo"
                 :version="item.updatedAt" :width="600" :alt="item.title"
+                :loading="index === activeSlide ? 'eager' : 'lazy'"
+                :fetchpriority="index === activeSlide ? 'high' : 'low'"
                 img-class="max-h-24 w-auto max-w-full object-contain object-left drop-shadow-lg sm:max-h-28 lg:max-h-36" />
             </div>
             <div v-else class="line-clamp-3 max-w-4xl break-words font-bold uppercase text-white drop-shadow-lg"
@@ -168,11 +172,11 @@ onBeforeUnmount(stopAutoplay)
             <Icon icon="lucide:circle-question-mark" class="size-4" aria-hidden="true" />
             {{ t('home.moreInfo') }}
           </RouterLink>
-          <button v-if="!tv" type="button"
-            class="inline-flex min-h-11 items-center gap-2 rounded border border-white/30 bg-white/10 px-5 text-sm font-semibold text-white backdrop-blur-md transition hover:bg-white/20 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-flixer-accent">
+          <Button v-if="!tv" type="button"
+            class="inline-flex h-auto min-h-11 items-center gap-2 rounded border border-white/30 bg-white/10 px-5 text-sm font-semibold text-white backdrop-blur-md transition hover:bg-white/20 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-flixer-accent">
             <Icon icon="lucide:plus" class="size-4" aria-hidden="true" />
             {{ t('home.myList') }}
-          </button>
+          </Button>
         </div>
       </div>
 

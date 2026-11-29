@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { ModalContent, ModalDescription, ModalRoot, ModalTitle, useModalContext } from '@kolirt/vue-modal'
 import { Button } from '@ui-sdk/vue/button'
+import { Input } from '@ui-sdk/vue/input'
 import { computed, reactive, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { createMailDomain, runMailDiagnostics, sendMailTemplateTest, updateMailSettings, verifyMailDomain, type MailCheck, type MailDomain, type MailSettings } from '../../api'
@@ -54,7 +55,7 @@ const activeDomain = ref<MailDomain | null>(firstDomain ?? null)
 const diagnostics = ref<Record<string, MailCheck> | null>(null)
 const testEmail = ref('')
 
-const inputClass = 'mt-1 w-full rounded border border-flixer-border bg-flixer-background px-3 py-2 text-sm text-flixer-text placeholder:text-flixer-muted focus:border-flixer-accent focus:outline-none'
+const inputClass = 'mt-1 w-full h-11 rounded border border-flixer-border bg-flixer-surface/50 px-3.5 text-sm text-flixer-text outline-none placeholder:text-flixer-muted/70 focus:border-flixer-accent/60 disabled:opacity-60'
 const primaryButtonClass = 'rounded bg-flixer-primary px-4 py-2 text-xs font-semibold text-white transition hover:bg-flixer-primary/80 disabled:cursor-not-allowed disabled:opacity-50'
 const secondaryButtonClass = 'rounded border border-flixer-border bg-transparent px-3 py-2 text-xs font-semibold text-flixer-text transition hover:bg-white/5 disabled:cursor-not-allowed disabled:opacity-50'
 
@@ -151,19 +152,19 @@ async function sendTest() {
           <div class="grid gap-3 sm:grid-cols-2">
             <label class="text-xs text-flixer-muted sm:col-span-2">
               {{ t('admin.mail.domainName') }}
-              <input v-model="form.domain" :class="inputClass" :placeholder="t('admin.mail.setup.domainPlaceholder')" />
+              <Input v-model="form.domain" :class="inputClass" :placeholder="t('admin.mail.setup.domainPlaceholder')" />
             </label>
             <label class="text-xs text-flixer-muted">
               {{ t('admin.mail.hostname') }}
-              <input v-model="form.hostname" :class="inputClass" placeholder="mail.example.com" @input="hostnameTouched = true" />
+              <Input v-model="form.hostname" :class="inputClass" placeholder="mail.example.com" @input="hostnameTouched = true" />
             </label>
             <label class="text-xs text-flixer-muted">
               {{ t('admin.mail.noreplyAddress') }}
-              <input v-model="form.noreplyAddress" :class="inputClass" placeholder="noreply@example.com" @input="noreplyTouched = true" />
+              <Input v-model="form.noreplyAddress" :class="inputClass" placeholder="noreply@example.com" @input="noreplyTouched = true" />
             </label>
             <label class="text-xs text-flixer-muted sm:col-span-2">
               {{ t('admin.mail.senderName') }}
-              <input v-model="form.noreplyName" :class="inputClass" />
+              <Input v-model="form.noreplyName" :class="inputClass" />
             </label>
           </div>
           <div class="grid gap-2 sm:grid-cols-3">
@@ -230,7 +231,7 @@ async function sendTest() {
           <div class="grid gap-2 sm:grid-cols-[1fr_auto] sm:items-end">
             <label class="text-xs text-flixer-muted">
               {{ t('admin.mail.setup.testEmailLabel') }}
-              <input v-model="testEmail" type="email" :class="inputClass" placeholder="you@example.com" />
+              <Input v-model="testEmail" type="email" :class="inputClass" placeholder="you@example.com" />
             </label>
             <Button type="button" :class="primaryButtonClass" :disabled="busy || !testEmail.trim()" @click="sendTest">{{ t('admin.mail.setup.sendTest') }}</Button>
           </div>

@@ -1,12 +1,10 @@
 import { computed, ref, shallowRef, watch } from 'vue'
-import { getChatCallIce, getChatCallSignals, getChatConversation, postChatCallLog, type ChatCallIceConfig } from '../api'
+import { getChatCallIce, getChatConversation, postChatCallLog, type ChatCallIceConfig } from '../api'
 import { decryptChatMlsMessage, encryptChatMlsMessage, type ChatMlsGroup } from './chatMls'
 import { createChatCallGroup, joinChatCallGroup, type ChatCallInvite } from './chatMlsClient'
 import {
   conversationTitle,
-  emitChatCallSignals,
   getChatAudioContext,
-  isChatSocketOpen,
   onChatCallEvent,
   sendChatCallSignalAsync,
   unlockAudio,
@@ -509,9 +507,8 @@ function handleError(event: ChatCallError): void {
   if (current && current.id === event.callId && phase.value === 'calling') reset('unavailable')
 }
 
-let signalPollTimer: ReturnType<typeof setTimeout> | null = null
-let lastSignalSeq = 0
 const seenSignals = new Set<string>()
+let signalQueue: Promise<void> = Promise.resolve()
 
 function markSignalSeen(signal: ChatCallSignal): boolean {
   const key = `${signal.callId}:${signal.from}:${signal.payload}`
@@ -523,26 +520,6 @@ function markSignalSeen(signal: ChatCallSignal): boolean {
   }
   return true
 }
-
-async function pollHttpCallSignals() {
-  if (!listening) return
-  try {
-    if (!isChatSocketOpen() && selfUserId()) {
-      const { signals, cursor } = await getChatCallSignals(lastSignalSeq)
-      if (typeof cursor === 'number' && cursor > lastSignalSeq) lastSignalSeq = cursor
-      if (signals.length) emitChatCallSignals(signals)
-    }
-  } catch {
-    // Ignore transient polling failures
-  } finally {
-    if (listening) {
-      const delay = phase.value === 'idle' ? 2_000 : 500
-      signalPollTimer = setTimeout(() => void pollHttpCallSignals(), delay)
-    }
-  }
-}
-
-let signalQueue: Promise<void> = Promise.resolve()
 
 /** Starts listening for calls; safe to call repeatedly. */
 export function listenForChatCalls(): void {
@@ -559,9 +536,6 @@ export function listenForChatCalls(): void {
       handleError(event)
     }
   })
-  if (!signalPollTimer) {
-    signalPollTimer = setTimeout(() => void pollHttpCallSignals(), 1_000)
-  }
 }
 
 async function startCall(conversationId: string, video: boolean, label: string): Promise<void> {

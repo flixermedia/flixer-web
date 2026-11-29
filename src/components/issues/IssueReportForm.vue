@@ -4,6 +4,9 @@ import { Field, FieldLabel } from '@ui-sdk/vue/field'
 import { Input } from '@ui-sdk/vue/input'
 import { Textarea } from '@ui-sdk/vue/textarea'
 import { Icon } from '@iconify/vue'
+import UiButton from '../ui/UiButton.vue'
+import UiFileTrigger from '../ui/UiFileTrigger.vue'
+import UiSelect from '../ui/UiSelect.vue'
 import { computed, onMounted, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { createIssueReport, type IssueReport } from '../../api'
@@ -20,17 +23,14 @@ const title = ref(props.mediaTitle ? `${t('issues.issueWith')} ${props.mediaTitl
 const category = ref('')
 const description = ref('')
 const attachments = ref<IssueAttachmentDraft[]>([])
-const fileInput = ref<HTMLInputElement | null>(null)
 const capturing = ref(false)
 const loading = ref(true)
 const submitting = ref(false)
 const error = ref('')
 const canSubmit = computed(() => title.value.trim() && category.value && description.value.trim() && !submitting.value && !capturing.value)
 
-async function onFilesSelected(event: Event) {
-  const input = event.target as HTMLInputElement
-  const files = input.files
-  if (!files?.length) return
+async function onFilesSelected(files: File[]) {
+  if (!files.length) return
   error.value = ''
   try {
     const remaining = Math.max(0, 4 - attachments.value.length)
@@ -42,8 +42,6 @@ async function onFilesSelected(event: Event) {
     attachments.value.push(...added)
   } catch (err) {
     error.value = err instanceof Error ? err.message : 'Unable to read selected image.'
-  } finally {
-    input.value = ''
   }
 }
 
@@ -104,12 +102,11 @@ onMounted(async () => {
           <FieldLabel>{{ t('issues.subject') }}</FieldLabel>
           <Input v-model="title" maxlength="200" required class="h-auto rounded border border-flixer-border bg-flixer-background px-3 py-2 text-sm text-white outline-none focus:border-flixer-accent focus-visible:border-flixer-accent" />
         </Field>
-        <label class="flex flex-col gap-1 text-sm">
-          {{ t('issues.category') }}
-          <select v-model="category" required class="rounded border border-flixer-border bg-flixer-background px-3 py-2 text-sm text-white outline-none focus:border-flixer-accent">
-            <option v-for="name in config?.categories ?? []" :key="name" :value="name">{{ name }}</option>
-          </select>
-        </label>
+        <UiSelect
+          v-model="category"
+          :label="t('issues.category')"
+          :options="config?.categories ?? []"
+        />
         <Field class="gap-1 text-sm">
           <FieldLabel>{{ t('issues.description') }}</FieldLabel>
           <Textarea v-model="description" rows="5" maxlength="5000" required class="min-h-0 resize-y rounded border border-flixer-border bg-flixer-background px-3 py-2 text-sm text-white outline-none focus:border-flixer-accent focus-visible:border-flixer-accent" />
@@ -118,38 +115,37 @@ onMounted(async () => {
           <div class="flex flex-wrap items-center justify-between gap-2">
             <span class="text-flixer-muted">Images &amp; Screenshots (up to 4)</span>
             <div class="flex items-center gap-2">
-              <input ref="fileInput" type="file" accept="image/png,image/jpeg,image/webp,image/gif" multiple class="hidden" @change="onFilesSelected" />
-              <button
-                type="button"
+              <UiFileTrigger
+                accept="image/png,image/jpeg,image/webp,image/gif"
+                multiple
                 :disabled="attachments.length >= 4 || submitting"
-                class="inline-flex items-center gap-1.5 rounded border border-flixer-border bg-white/[0.06] px-2.5 py-1.5 text-xs font-medium text-white transition hover:bg-white/10 disabled:opacity-40"
-                @click="fileInput?.click()"
-              >
-                <Icon icon="lucide:image-plus" class="size-3.5 text-flixer-accent" />
-                Upload Image
-              </button>
-              <button
-                type="button"
+                icon="lucide:image-plus"
+                label="Upload Image"
+                @change="onFilesSelected"
+              />
+              <UiButton
+                variant="outline"
+                size="xs"
+                class="bg-white/[0.06]"
                 :disabled="attachments.length >= 4 || submitting || capturing"
-                class="inline-flex items-center gap-1.5 rounded border border-flixer-border bg-white/[0.06] px-2.5 py-1.5 text-xs font-medium text-white transition hover:bg-white/10 disabled:opacity-40"
                 @click="captureScreenshot"
               >
                 <Icon icon="lucide:camera" class="size-3.5 text-flixer-accent" />
                 {{ capturing ? 'Capturing...' : 'Screenshot' }}
-              </button>
+              </UiButton>
             </div>
           </div>
           <div v-if="attachments.length" class="grid grid-cols-2 gap-2 sm:grid-cols-4">
             <div v-for="(item, idx) in attachments" :key="`${item.name}-${idx}`" class="group relative overflow-hidden rounded border border-flixer-border bg-flixer-background">
               <img :src="item.dataUrl" :alt="item.name" class="h-20 w-full object-cover" />
-              <button
+              <Button
                 type="button"
-                class="absolute right-1 top-1 grid size-5 place-items-center rounded bg-black/75 text-white/90 transition hover:bg-red-500"
+                class="absolute right-1 top-1 grid size-5 place-items-center rounded border-0 bg-black/75 p-0 text-white/90 transition hover:bg-red-500"
                 aria-label="Remove attachment"
                 @click="removeAttachment(idx)"
               >
                 <Icon icon="lucide:x" class="size-3" />
-              </button>
+              </Button>
             </div>
           </div>
         </div>

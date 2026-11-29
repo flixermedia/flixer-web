@@ -1,8 +1,12 @@
 <script setup lang="ts">
 import { openModal } from "@kolirt/vue-modal";
+import { Input } from "@ui-sdk/vue/input";
 import { computed, onMounted, ref, watch } from "vue";
 import AdminSection from "./AdminSection.vue";
 import PasswordPromptModal from "../ui/PasswordPromptModal.vue";
+import UiButton from "../ui/UiButton.vue";
+import UiCheckbox from "../ui/UiCheckbox.vue";
+import UiSelect from "../ui/UiSelect.vue";
 import type { MediaLibrary } from "../../api";
 import { notify } from "../../composables/notify";
 import { createMediaOrganizationPlan, executeMediaOrganizationPlan, getMediaOrganization, getMediaOrganizationPlan, reconcileMediaOrganizationPlan, recoverUnmovedMediaOrganizationPlan, rollbackMediaOrganizationPlan, saveMediaOrganizationTemplates, saveMediaWritePermissions, type MediaOrganizationPlan, type OrganizationPlanReconciliation, type MediaOrganizationSettings, type MediaOrganizationTemplates } from "../../api/mediaOrganization";
@@ -249,58 +253,66 @@ onMounted(() => void load());
 		<template #actions>
 			<label class="flex items-center gap-2 text-xs text-flixer-muted">
 				Library
-				<select v-model="libraryId" :disabled="loading || busy" class="rounded border border-flixer-border bg-flixer-background px-3 py-1.5 text-sm text-flixer-text">
-					<option v-for="library in libraries" :key="library.id" :value="library.id">{{ library.name }}</option>
-				</select>
+				<UiSelect
+					v-model="libraryId"
+					:disabled="loading || busy"
+					:options="libraries.map((library) => ({ value: library.id, label: library.name }))"
+				/>
 			</label>
 		</template>
 		<p v-if="error" role="alert" class="mb-3 text-sm text-red-300">{{ error }}</p>
 		<div class="mb-4 grid gap-3 sm:grid-cols-2">
-			<label class="flex items-start gap-2 text-sm text-flixer-text">
-				<input v-model="organizationWritesEnabled" type="checkbox" class="mt-1 accent-flixer-primary" :disabled="busy || loading" />
-				<span><span class="font-semibold">Allow organization writes</span><span class="mt-1 block text-xs text-flixer-muted">Required to execute or roll back file moves for this library.</span></span>
-			</label>
-			<label class="flex items-start gap-2 text-sm text-flixer-text">
-				<input v-model="nfoWritesEnabled" type="checkbox" class="mt-1 accent-flixer-primary" :disabled="busy || loading" />
-				<span><span class="font-semibold">Write NFO corrections on save</span><span class="mt-1 block text-xs text-flixer-muted">Updates or creates sidecar NFO files when an admin saves media metadata.</span></span>
-			</label>
+			<UiCheckbox
+				v-model="organizationWritesEnabled"
+				label="Allow organization writes"
+				description="Required to execute or roll back file moves for this library."
+				:disabled="busy || loading"
+			/>
+			<UiCheckbox
+				v-model="nfoWritesEnabled"
+				label="Write NFO corrections on save"
+				description="Updates or creates sidecar NFO files when an admin saves media metadata."
+				:disabled="busy || loading"
+			/>
 		</div>
 		<div class="mb-4 flex flex-wrap items-center gap-3">
-			<button type="button" :disabled="busy || loading" class="rounded border border-flixer-border px-3 py-1.5 text-xs font-semibold transition hover:bg-white/10 disabled:opacity-50" @click="saveWritePermissions">Save write permissions</button>
+			<UiButton type="button" variant="outline" size="xs" :disabled="busy || loading" @click="saveWritePermissions">Save write permissions</UiButton>
 			<p class="text-xs text-amber-200">A writable host or share mount is still required. Writes are disabled by default.</p>
 		</div>
 
 		<div class="grid gap-3 md:grid-cols-2">
 			<label class="flex min-w-0 flex-col gap-1 text-xs text-flixer-muted">
 				Movies
-				<input v-model="templates.movie" :class="inputClass" aria-label="Movie path template" />
+				<Input v-model="templates.movie" :class="inputClass" aria-label="Movie path template" />
 			</label>
 			<label class="flex min-w-0 flex-col gap-1 text-xs text-flixer-muted">
 				Series folder
-				<input v-model="templates.series" :class="inputClass" aria-label="Series path template" />
+				<Input v-model="templates.series" :class="inputClass" aria-label="Series path template" />
 			</label>
 			<label class="flex min-w-0 flex-col gap-1 text-xs text-flixer-muted">
 				Episodes
-				<input v-model="templates.episode" :class="inputClass" aria-label="Episode path template" />
+				<Input v-model="templates.episode" :class="inputClass" aria-label="Episode path template" />
 			</label>
 			<label class="flex min-w-0 flex-col gap-1 text-xs text-flixer-muted">
 				Music tracks
-				<input v-model="templates.music" :class="inputClass" aria-label="Music path template" />
+				<Input v-model="templates.music" :class="inputClass" aria-label="Music path template" />
 			</label>
 		</div>
 		<p class="mt-2 text-xs text-flixer-muted">Placeholders: movie {title}, {year}, {filename}; series {seriesTitle}, {seriesYear}; episode {season}, {episode}, {filename}; music {artist}, {album}, {year}, {trackNumber}, {title}, {extension}. File templates must include {filename}, except music may compose a name from {title} and {extension}.</p>
 
 		<div class="mt-4 flex flex-wrap gap-2">
-			<button type="button" :disabled="busy || loading" class="rounded bg-white/10 px-3 py-2 text-sm font-semibold transition hover:bg-white/15 disabled:opacity-50" @click="saveTemplates">Save templates</button>
-			<button type="button" :disabled="busy || loading" class="rounded bg-flixer-primary px-3 py-2 text-sm font-semibold text-white transition hover:bg-flixer-primary/80 disabled:opacity-50" @click="createPlan">Create preview</button>
+			<UiButton type="button" variant="secondary" size="sm" :disabled="busy || loading" @click="saveTemplates">Save templates</UiButton>
+			<UiButton type="button" variant="primary" size="sm" :disabled="busy || loading" @click="createPlan">Create preview</UiButton>
 		</div>
 
 		<div v-if="settings?.plans.length" class="mt-6 border-t border-flixer-border pt-4">
 			<label class="flex max-w-xl flex-col gap-1 text-xs text-flixer-muted">
 				Saved plan
-				<select v-model="selectedPlanId" :class="inputClass" @change="loadPlan(selectedPlanId)">
-					<option v-for="entry in settings.plans" :key="entry.id" :value="entry.id">{{ entry.createdAt }} · {{ entry.state }} · {{ entry.summary.moveCount }} moves</option>
-				</select>
+				<UiSelect
+					v-model="selectedPlanId"
+					:options="settings.plans.map((entry) => ({ value: entry.id, label: `${entry.createdAt} · ${entry.state} · ${entry.summary.moveCount} moves` }))"
+					@update:model-value="loadPlan"
+				/>
 			</label>
 		</div>
 
@@ -312,14 +324,14 @@ onMounted(() => void load());
 			<div v-if="plan.state === 'executing' || plan.state === 'rolling_back'" class="mt-3 flex flex-wrap items-center justify-between gap-2 rounded border border-amber-400/30 bg-amber-400/5 p-3 text-sm text-amber-200" role="status">
 				<span>{{ plan.state === "executing" ? "This plan is already executing. Do not retry it." : "This plan is already rolling back. Do not retry it." }}</span>
 				<div class="flex flex-wrap gap-2">
-					<button type="button" class="rounded border border-amber-400/40 px-3 py-1.5 text-xs font-semibold hover:bg-amber-400/10" :disabled="loading || busy" @click="loadPlan(plan!.id)">Refresh status</button>
-					<button v-if="plan.state === 'executing'" type="button" class="rounded border border-amber-400/40 px-3 py-1.5 text-xs font-semibold hover:bg-amber-400/10 disabled:opacity-50" :disabled="busy || passwordPromptOpen" @click="recoverPlan">Verify and recover untouched plan</button>
+					<UiButton type="button" variant="outline" size="xs" class="border-amber-400/40 hover:bg-amber-400/10" :disabled="loading || busy" @click="loadPlan(plan!.id)">Refresh status</UiButton>
+					<UiButton v-if="plan.state === 'executing'" type="button" variant="outline" size="xs" class="border-amber-400/40 hover:bg-amber-400/10" :disabled="busy || passwordPromptOpen" @click="recoverPlan">Verify and recover untouched plan</UiButton>
 				</div>
 			</div>
 			<div v-if="plan.state === 'executing' || plan.state === 'rolling_back'" class="mt-3">
-				<button type="button" :disabled="reconciling" class="rounded border border-flixer-border px-3 py-1.5 text-xs font-semibold hover:bg-white/5 disabled:opacity-50" @click="reconcilePlan">
+				<UiButton type="button" variant="outline" size="xs" :disabled="reconciling" @click="reconcilePlan">
 					{{ reconciling ? `Inspecting ${reconcileProgress} of ${plan.moves.length} files…` : "Inspect source and destination status (read-only)" }}
-				</button>
+				</UiButton>
 				<p class="mt-1 text-xs text-flixer-muted">This checks file presence, size, and modification time only. It does not change files or plan state.</p>
 				<div v-if="reconciliation" class="mt-3 rounded border border-flixer-border bg-flixer-background/50 p-3 text-xs">
 					<p class="font-semibold text-flixer-text">{{ reconciliation.scanned }} files inspected</p>
@@ -353,8 +365,8 @@ onMounted(() => void load());
 			<p v-if="plan.moves.length > visibleMoves.length" class="mt-2 text-xs text-flixer-muted">Showing the first {{ visibleMoves.length }} of {{ plan.moves.length }} moves.</p>
 
 			<div v-if="plan.state === 'preview' || plan.state === 'completed'" class="mt-4 flex flex-wrap items-end gap-2">
-				<button v-if="plan.state === 'preview'" type="button" :disabled="busy || passwordPromptOpen || !settings?.organizationWritesEnabled" class="rounded bg-red-500/20 px-3 py-2 text-sm font-semibold text-red-200 transition hover:bg-red-500/30 disabled:opacity-50" @click="executePlan">Execute plan</button>
-				<button v-else type="button" :disabled="busy || passwordPromptOpen || !settings?.organizationWritesEnabled" class="rounded bg-white/10 px-3 py-2 text-sm transition hover:bg-white/15 disabled:opacity-50" @click="rollbackPlan">Roll back</button>
+				<UiButton v-if="plan.state === 'preview'" type="button" variant="danger" size="sm" :disabled="busy || passwordPromptOpen || !settings?.organizationWritesEnabled" @click="executePlan">Execute plan</UiButton>
+				<UiButton v-else type="button" variant="secondary" size="sm" :disabled="busy || passwordPromptOpen || !settings?.organizationWritesEnabled" @click="rollbackPlan">Roll back</UiButton>
 			</div>
 
 			<ol v-if="plan.audit?.length" class="mt-4 border-t border-flixer-border pt-3 text-xs text-flixer-muted">

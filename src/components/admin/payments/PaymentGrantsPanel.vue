@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { Input } from "@ui-sdk/vue/input";
 import { computed, onMounted, ref, watch } from "vue";
 import { useI18n } from "vue-i18n";
 import { createGrant, listAdminUsers, listGrants, revokeGrant, type AdminUser, type ContentScope, type Grant } from "../../../api";
@@ -8,7 +9,9 @@ import { usePaymentFormat } from "../../../composables/usePaymentFormat";
 import { describeRequestError } from "../../../composables/useProfile";
 import { catchError } from "../../../utils/catchError";
 import AdminSection from "../AdminSection.vue";
-import { adminInput, adminSelect, dangerButton, primaryButton } from "./adminPaymentStyles";
+import UiButton from "../../ui/UiButton.vue";
+import UiSelect from "../../ui/UiSelect.vue";
+import { adminInput } from "./adminPaymentStyles";
 import ScopePicker from "./ScopePicker.vue";
 
 const { t } = useI18n();
@@ -71,10 +74,14 @@ onMounted(async () => {
 		<div class="space-y-4">
 			<label class="block text-sm font-medium">
 				{{ t("payments.admin.user") }}
-				<select v-model="userId" :class="[adminSelect, 'mt-2 w-full sm:w-80']">
-					<option value="">{{ t("payments.admin.chooseUser") }}</option>
-					<option v-for="user in users" :key="user.id" :value="user.id">{{ user.displayName || user.username }} (@{{ user.username }})</option>
-				</select>
+				<UiSelect
+					v-model="userId"
+					class="mt-2 w-full sm:w-80"
+					:options="[
+						{ value: '', label: t('payments.admin.chooseUser') },
+						...users.map((user) => ({ value: user.id, label: `${user.displayName || user.username} (@${user.username})` })),
+					]"
+				/>
 			</label>
 
 			<template v-if="userId">
@@ -84,7 +91,7 @@ onMounted(async () => {
 							<p class="truncate text-sm font-medium">{{ describe(entry.scope) }}</p>
 							<p class="text-xs text-flixer-muted">{{ entry.expiresAt ? t("payments.admin.expiresOn", { date: dateTime(entry.expiresAt) }) : t("payments.admin.neverExpires") }}</p>
 						</div>
-						<button type="button" :class="dangerButton" @click="revoke(entry)">{{ t("payments.admin.revoke") }}</button>
+						<UiButton type="button" variant="danger" size="xs" @click="revoke(entry)">{{ t("payments.admin.revoke") }}</UiButton>
 					</li>
 				</ul>
 				<p v-else class="text-sm text-flixer-muted">{{ t("payments.admin.noGrants") }}</p>
@@ -93,10 +100,10 @@ onMounted(async () => {
 					<ScopePicker v-model="scopes" :label="t('payments.admin.grantScope')" />
 					<label class="block text-sm font-medium sm:w-1/2">
 						{{ t("payments.admin.grantHours") }}
-						<input v-model.number="hours" type="number" min="1" max="87600" :placeholder="t('payments.admin.neverExpires')" :class="[adminInput, 'mt-2 w-full']" />
+						<Input :model-value="hours === null ? '' : String(hours)" type="number" min="1" max="87600" :placeholder="t('payments.admin.neverExpires')" :class="[adminInput, 'mt-2 w-full']" @update:model-value="hours = $event === '' ? null : Number($event)" />
 					</label>
 					<div class="flex justify-end">
-						<button type="submit" :class="primaryButton" :disabled="saving || !scopeOf">{{ t("payments.admin.grant") }}</button>
+						<UiButton type="submit" variant="primary" size="sm" :disabled="saving || !scopeOf">{{ t("payments.admin.grant") }}</UiButton>
 					</div>
 				</form>
 			</template>

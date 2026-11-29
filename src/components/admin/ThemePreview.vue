@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { Button } from '@ui-sdk/vue/button'
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { themeAttributes, themeVariableMap } from '../../composables/themeCss'
@@ -33,8 +34,8 @@ const floating = computed(() => props.config.header.style === 'floating')
         <p class="font-semibold">{{ t('admin.appearance.preview.sample') }}</p>
         <p class="text-flixer-muted">{{ t('admin.appearance.preview.sampleBody') }}</p>
         <div class="flex flex-wrap gap-2">
-          <button type="button" tabindex="-1" class="rounded bg-flixer-primary px-3 py-1 font-semibold text-white">{{ t('admin.appearance.preview.primary') }}</button>
-          <button type="button" tabindex="-1" class="rounded border border-flixer-border px-3 py-1 font-semibold">{{ t('admin.appearance.preview.secondary') }}</button>
+          <Button type="button" tabindex="-1" class="rounded bg-flixer-primary px-3 py-1 font-semibold text-white">{{ t('admin.appearance.preview.primary') }}</Button>
+          <Button type="button" tabindex="-1" class="rounded border border-flixer-border px-3 py-1 font-semibold">{{ t('admin.appearance.preview.secondary') }}</Button>
           <span class="rounded-full bg-flixer-accent/20 px-2 py-1 text-flixer-accent">{{ t('admin.appearance.preview.badge') }}</span>
         </div>
       </div>

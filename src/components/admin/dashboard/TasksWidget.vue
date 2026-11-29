@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { Button } from '@ui-sdk/vue/button'
 import { computed, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { listAdminScheduledTasks, runAdminScheduledTask } from '../../../api'
@@ -63,14 +64,14 @@ async function triggerTask(id: string) {
       <ul class="mt-3 space-y-1.5">
         <li v-for="task in featured" :key="task.id" class="flex items-center justify-between gap-2 text-xs">
           <span class="min-w-0 truncate">{{ task.name }}</span>
-          <button
+          <Button
             type="button"
             class="shrink-0 rounded bg-white/10 px-2 py-0.5 text-[11px] font-medium transition hover:bg-flixer-primary hover:text-white disabled:opacity-40"
             :disabled="task.state === 'running' || runningId === task.id"
             @click="triggerTask(task.id)"
           >
             {{ task.state === 'running' ? t('admin.dashboard.running') : t('admin.dashboard.runNow') }}
-          </button>
+          </Button>
         </li>
       </ul>
     </template>

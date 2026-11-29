@@ -9,7 +9,8 @@ import { describeRequestError } from "../../../composables/useProfile";
 import { catchError } from "../../../utils/catchError";
 import AdminSection from "../AdminSection.vue";
 import StatusPill from "../StatusPill.vue";
-import { adminSelect, dangerButton, secondaryButton } from "./adminPaymentStyles";
+import UiButton from "../../ui/UiButton.vue";
+import UiSelect from "../../ui/UiSelect.vue";
 
 const PAGE_SIZE = 25;
 const STATUSES = ["paid", "pending", "requires_action", "failed", "refunded", "partially_refunded"] as const;
@@ -62,10 +63,14 @@ onMounted(load);
 <template>
 	<AdminSection :title="t('payments.admin.orders')" :description="t('payments.admin.ordersHint')">
 		<template #actions>
-			<select v-model="status" :aria-label="t('payments.admin.filterStatus')" :class="adminSelect">
-				<option value="">{{ t("payments.admin.allStatuses") }}</option>
-				<option v-for="entry in STATUSES" :key="entry" :value="entry">{{ t(`payments.orderStatus.${entry}`) }}</option>
-			</select>
+			<UiSelect
+				v-model="status"
+				:aria-label="t('payments.admin.filterStatus')"
+				:options="[
+					{ value: '', label: t('payments.admin.allStatuses') },
+					...STATUSES.map((entry) => ({ value: entry, label: t(`payments.orderStatus.${entry}`) })),
+				]"
+			/>
 		</template>
 		<p v-if="!loading && orders.length === 0" class="text-sm text-flixer-muted">{{ t("payments.admin.noOrders") }}</p>
 		<ul class="divide-y divide-flixer-border">
@@ -80,13 +85,13 @@ onMounted(load);
 				</div>
 				<span class="text-sm font-semibold">{{ money(order.totalMinor, order.currency) }}</span>
 				<StatusPill :tone="tone(order.status)">{{ t(`payments.orderStatus.${order.status}`) }}</StatusPill>
-				<button v-if="refundable(order)" type="button" :class="dangerButton" :disabled="busyId === order.id" @click="refund(order)">{{ t("payments.admin.refund") }}</button>
+				<UiButton v-if="refundable(order)" type="button" variant="danger" size="xs" :disabled="busyId === order.id" @click="refund(order)">{{ t("payments.admin.refund") }}</UiButton>
 			</li>
 		</ul>
 		<div v-if="pages > 1" class="mt-4 flex items-center justify-between text-sm">
-			<button type="button" :class="secondaryButton" :disabled="page === 0" @click="(page--, load())">{{ t("payments.admin.previous") }}</button>
+			<UiButton type="button" variant="secondary" size="xs" :disabled="page === 0" @click="(page--, load())">{{ t("payments.admin.previous") }}</UiButton>
 			<span class="text-flixer-muted">{{ t("payments.admin.pageOf", { page: page + 1, pages }) }}</span>
-			<button type="button" :class="secondaryButton" :disabled="page + 1 >= pages" @click="(page++, load())">{{ t("payments.admin.next") }}</button>
+			<UiButton type="button" variant="secondary" size="xs" :disabled="page + 1 >= pages" @click="(page++, load())">{{ t("payments.admin.next") }}</UiButton>
 		</div>
 	</AdminSection>
 </template>

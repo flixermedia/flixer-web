@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { Button } from "@ui-sdk/vue/button";
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from "vue";
 import { useI18n } from "vue-i18n";
 import { activeLineIndex, instrumentalDotCount, isInstrumentalCue, type LyricLine, type ParsedLyrics } from "../../composables/lrc";
@@ -135,7 +136,7 @@ onBeforeUnmount(() => {
 			<li v-for="(line, index) in lyrics.lines" :key="index"
 				:ref="(element) => { if (element) lineRefs[index] = element as HTMLElement; }"
 				class="lyric-line" :class="{ 'is-active': index === activeIndex, 'is-past': index < activeIndex, 'is-distant': Math.abs(index - activeIndex) > 1, 'is-instrumental': isInstrumentalCue(line.text) }">
-				<button type="button" class="lyric-button" :aria-current="index === activeIndex ? 'true' : undefined"
+				<Button type="button" class="lyric-button" :aria-current="index === activeIndex ? 'true' : undefined"
 					:aria-label="isInstrumentalCue(line.text) ? t('music.instrumental') : undefined"
 					:disabled="line.time === null" @click="seekToLine(index)">
 					<span v-if="isInstrumentalCue(line.text)" class="instrumental-dots" aria-hidden="true">
@@ -146,7 +147,7 @@ onBeforeUnmount(() => {
 							:style="{ '--word-fill': wordFill(line, index, wordIndex) }">{{ word.text }}</span>
 					</template>
 					<template v-else>{{ line.text }}</template>
-				</button>
+				</Button>
 			</li>
 		</ul>
 	</div>

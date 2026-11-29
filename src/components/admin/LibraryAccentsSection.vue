@@ -8,6 +8,8 @@ import { contrastRatio } from '../../composables/themeCss'
 import { refreshAppearance } from '../../composables/useAppearance'
 import { describeRequestError } from '../../composables/useProfile'
 import AdminSection from './AdminSection.vue'
+import UiButton from '../ui/UiButton.vue'
+import UiColorPicker from '../ui/UiColorPicker.vue'
 
 const props = defineProps<{ state: AppearanceState }>()
 const emit = defineEmits<{ saved: [state: AppearanceState] }>()
@@ -55,17 +57,23 @@ async function save() {
 <template>
   <AdminSection v-if="libraries.length" :title="t('admin.appearance.libraryAccents.title')" :description="t('admin.appearance.libraryAccents.description')">
     <template #actions>
-      <button type="button" :disabled="!dirty || saving" class="rounded bg-flixer-primary px-3 py-2 text-sm font-semibold text-white hover:bg-flixer-primary/80 disabled:cursor-not-allowed disabled:opacity-50" @click="save">{{ saving ? t('admin.appearance.saving') : t('admin.appearance.libraryAccents.save') }}</button>
+      <UiButton variant="primary" size="sm" :disabled="!dirty || saving" @click="save">{{ saving ? t('admin.appearance.saving') : t('admin.appearance.libraryAccents.save') }}</UiButton>
     </template>
     <ul class="grid gap-2 sm:grid-cols-2">
       <li v-for="library in libraries" :key="library.id" class="flex items-center gap-3 rounded border border-flixer-border bg-flixer-background/30 p-2">
-        <input type="color" :value="colors[library.id] ?? '#7645d7'" class="size-9 shrink-0 cursor-pointer rounded border-0 bg-transparent p-0" :aria-label="library.name" @input="set(library.id, ($event.target as HTMLInputElement).value)" />
+        <div class="w-32 shrink-0">
+          <UiColorPicker
+            :model-value="colors[library.id] ?? '#7645d7'"
+            :aria-label="library.name"
+            @update:model-value="set(library.id, $event)"
+          />
+        </div>
         <div class="min-w-0 flex-1">
           <p class="truncate text-sm font-medium">{{ library.name }}</p>
           <p v-if="colors[library.id] && contrastRatio(colors[library.id], '#ffffff') < 3" class="flex items-center gap-1 text-[11px] text-amber-400"><Icon icon="lucide:triangle-alert" class="size-3" />{{ t('admin.appearance.libraryAccents.lowContrast') }}</p>
           <p v-else class="text-[11px] text-flixer-muted">{{ colors[library.id] ?? t('admin.appearance.libraryAccents.themeDefault') }}</p>
         </div>
-        <button v-if="colors[library.id]" type="button" class="rounded p-2 text-flixer-muted hover:bg-white/10 hover:text-white" :aria-label="t('admin.appearance.libraryAccents.clear')" @click="clear(library.id)"><Icon icon="lucide:rotate-ccw" class="size-4" /></button>
+        <UiButton v-if="colors[library.id]" variant="ghost" size="icon-sm" icon="lucide:rotate-ccw" :aria-label="t('admin.appearance.libraryAccents.clear')" @click="clear(library.id)" />
       </li>
     </ul>
   </AdminSection>

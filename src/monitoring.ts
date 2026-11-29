@@ -1,4 +1,3 @@
-import * as Sentry from '@sentry/vue'
 import type { App } from 'vue'
 import type { SentryConfig } from 'flixer-api-client'
 import { api } from './api'
@@ -28,6 +27,7 @@ async function fetchConfig(): Promise<SentryConfig | null> {
 export async function initMonitoring(app: App): Promise<void> {
   const config = await fetchConfig()
   if (!config?.enabled || !config.dsn) return
+  const Sentry = await import('@sentry/vue')
   Sentry.init({
     dsn: config.dsn,
     environment: import.meta.env.MODE,

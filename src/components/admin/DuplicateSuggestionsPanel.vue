@@ -5,6 +5,7 @@ import { listMediaLibraries, scanMediaLibrary, type MediaLibrary } from "../../a
 import { listDuplicateSuggestions, type DuplicateSuggestionsPage } from "../../api/duplicateSuggestions";
 import { describeRequestError } from "../../composables/useProfile";
 import { catchError } from "../../utils/catchError";
+import UiSelect from "../ui/UiSelect.vue";
 import AdminSection from "./AdminSection.vue";
 
 const PAGE_SIZE = 25;
@@ -79,13 +80,15 @@ onMounted(() => {
 			<div class="flex flex-wrap items-center gap-2">
 				<label class="flex items-center gap-2 text-xs text-flixer-muted">
 					Library
-					<select v-model="hashLibraryId" class="rounded border border-flixer-border bg-flixer-background px-2 py-1.5 text-sm text-flixer-text">
-						<option v-for="library in libraries" :key="library.id" :value="library.id">{{ library.name }}</option>
-					</select>
+					<UiSelect
+						v-model="hashLibraryId"
+						:options="libraries.map((library) => ({ value: library.id, label: library.name }))"
+						aria-label="Library"
+					/>
 				</label>
-				<button type="button" class="rounded border border-flixer-border px-3 py-2 text-sm text-flixer-text hover:bg-white/5 disabled:opacity-50" :disabled="!hashLibraryId || hashScanBusy" @click="scanFiles">
+				<Button type="button" class="rounded border border-flixer-border px-3 py-2 text-sm text-flixer-text hover:bg-white/5 disabled:opacity-50" :disabled="!hashLibraryId || hashScanBusy" @click="scanFiles">
 					{{ hashScanBusy ? "Queueing…" : "Calculate file hashes" }}
-				</button>
+				</Button>
 				<Button type="button" class="rounded border border-flixer-border px-3 py-2 text-sm text-flixer-text hover:bg-white/5 disabled:opacity-50" :disabled="loading" @click="refresh">
 					{{ loading ? "Checking…" : "Refresh" }}
 				</Button>

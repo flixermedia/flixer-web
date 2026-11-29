@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { Button } from '@ui-sdk/vue/button'
 import { useI18n } from 'vue-i18n'
 
 const { t } = useI18n()
@@ -18,9 +19,9 @@ const emit = defineEmits<{ verify: []; back: [] }>()
     </h1>
     <p class="mt-2 text-sm leading-6 text-flixer-muted">{{ t('auth.passkeySecondFactorDescription') }}</p>
 
-    <button class="mt-8 flex h-12 w-full items-center justify-center rounded bg-gradient-to-r from-flixer-primary to-flixer-secondary text-sm font-semibold text-white shadow-lg shadow-flixer-primary/20 transition hover:brightness-110 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-flixer-accent disabled:cursor-not-allowed disabled:opacity-60" type="button" :disabled="isSubmitting" @click="emit('verify')">
+    <Button class="mt-8 flex h-12 w-full items-center justify-center rounded border-0 bg-gradient-to-r from-flixer-primary to-flixer-secondary text-sm font-semibold text-white shadow-lg shadow-flixer-primary/20 transition hover:brightness-110 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-flixer-accent disabled:cursor-not-allowed disabled:opacity-60" type="button" :disabled="isSubmitting" @click="emit('verify')">
       {{ isSubmitting ? t('auth.waitingForPasskey') : t('auth.continueWithPasskey') }}
-    </button>
-    <button class="mt-3 flex h-12 w-full items-center justify-center rounded border border-flixer-border text-sm font-semibold text-flixer-text transition hover:bg-flixer-surface focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-flixer-accent" type="button" :disabled="isSubmitting" @click="emit('back')">{{ t('auth.backToSignIn') }}</button>
+    </Button>
+    <Button class="mt-3 flex h-12 w-full items-center justify-center rounded border border-flixer-border bg-transparent text-sm font-semibold text-flixer-text transition hover:bg-flixer-surface focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-flixer-accent" type="button" :disabled="isSubmitting" @click="emit('back')">{{ t('auth.backToSignIn') }}</Button>
   </div>
 </template>

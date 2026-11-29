@@ -3,8 +3,8 @@ import { api } from './client'
 import axios from 'axios'
 import { catchError } from '../utils/catchError'
 import type {
-  ExternalMediaCard,
-  ExternalMediaDetail,
+  ExternalMediaCard as ApiExternalMediaCard,
+  ExternalMediaDetail as ApiExternalMediaDetail,
   MediaRequestView,
   RequestMediaType,
   RequestServiceTest,
@@ -17,8 +17,6 @@ import type {
 } from 'flixer-api-client'
 import type { RequestServiceInput } from 'flixer-api-client'
 export type {
-  ExternalMediaCard,
-  ExternalMediaDetail,
   ExternalRequestStatus,
   MediaRequestView,
   RequestMediaType,
@@ -30,6 +28,13 @@ export type {
   RequestsConfig,
   RequestSource,
 } from 'flixer-api-client'
+
+export type ExternalCardType = RequestMediaType | 'artist' | 'collection'
+export type ExternalMediaCard = Omit<ApiExternalMediaCard, 'type'> & { type: ExternalCardType }
+export type ExternalMediaDetail = Omit<ApiExternalMediaDetail, 'type'> & {
+  type: ExternalCardType
+  items?: ExternalMediaCard[] | null
+}
 
 export interface RequestWebhookCredentials {
   username: string
@@ -55,9 +60,14 @@ export async function discoverRequests(section: NonNullable<FlixerApiRouteQuery<
   const params: FlixerApiRouteQuery<'get', '/requests/discover'> = { section }
   return (await api.get<ExternalMediaCard[]>('/requests/discover', { params, signal })).data.map(withPoster)
 }
-export async function getExternalMediaDetail(type: RequestMediaType, id: string): Promise<ExternalMediaDetail> {
+export async function getExternalMediaDetail(type: ExternalCardType, id: string): Promise<ExternalMediaDetail> {
   const detail = (await api.get<ExternalMediaDetail>(`/requests/details/${type}/${encodeURIComponent(id)}`)).data
-  return { ...withPoster(detail), backdrop: withApiBase(detail.backdrop), requests: detail.requests.map(withPoster) }
+  return {
+    ...withPoster(detail),
+    backdrop: withApiBase(detail.backdrop),
+    requests: detail.requests.map(withPoster),
+    items: detail.items ? detail.items.map(withPoster) : null,
+  }
 }
 export async function createMediaRequest(input: FlixerApiRouteBody<'post', '/requests'>): Promise<MediaRequestView> {
   return (await api.post<MediaRequestView>('/requests', input)).data

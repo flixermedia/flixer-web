@@ -11,8 +11,10 @@ import ClampedText from '../components/ui/ClampedText.vue'
 import MusicBanner from '../components/ui/MusicBanner.vue'
 import PersonAvatar from '../components/ui/PersonAvatar.vue'
 import Skeleton from '../components/ui/Skeleton.vue'
+import InfiniteScrollSentinel from '../components/ui/InfiniteScrollSentinel.vue'
 import MobileTabBar from '../components/home/MobileTabBar.vue'
 import { getMobileTabs } from '../composables/homeNav'
+import { useWindowedList } from '../composables/useWindowedList'
 import { catchError } from '../utils/catchError'
 import { isTvMode } from '../platform/tvMode'
 
@@ -45,6 +47,22 @@ const yearRange = computed(() => {
 const kinds = computed(() => groups.value.map((entry) => (te(`person.kinds.${entry.role}`) ? t(`person.kinds.${entry.role}`) : entry.role)))
 const profile = ref<PersonCredits['profile']>(null)
 const groups = ref<PersonCredits['groups']>([])
+const flatCredits = computed(() => groups.value.flatMap((group) => group.items.map((item) => ({ role: group.role, item }))))
+const { visibleItems: visibleCredits, hasMore: hasMoreCredits, setSentinel: setCreditsSentinel } = useWindowedList(flatCredits, 24)
+const visibleGroups = computed(() => {
+  const byRole = new Map<string, PersonCredits['groups'][number]['items']>()
+  for (const { role, item } of visibleCredits.value) {
+    let list = byRole.get(role)
+    if (!list) {
+      list = []
+      byRole.set(role, list)
+    }
+    list.push(item)
+  }
+  return groups.value
+    .filter((group) => byRole.has(group.role))
+    .map((group) => ({ role: group.role, totalCount: group.items.length, items: byRole.get(group.role)! }))
+})
 const isLoading = ref(true)
 const failed = ref(false)
 const notFound = ref(false)
@@ -141,11 +159,11 @@ onBeforeUnmount(() => controller?.abort())
         </header>
 
         <div class="page-gutter space-y-10 pt-4">
-          <section v-for="group in groups" :key="group.role">
+          <section v-for="group in visibleGroups" :key="group.role">
             <div class="mb-5 flex items-baseline gap-3">
               <h2 class="text-xl font-semibold text-white sm:text-2xl">{{ te(`person.roles.${group.role}`) ?
                 t(`person.roles.${group.role}`) : group.role }}</h2>
-              <span class="text-sm tabular-nums text-flixer-muted">{{ group.items.length }}</span>
+              <span class="text-sm tabular-nums text-flixer-muted">{{ group.totalCount }}</span>
             </div>
             <ul data-tv-row data-tv-grid data-tv-scroll="nearest"
               class="grid grid-cols-[repeat(auto-fill,minmax(9rem,1fr))] gap-x-4 gap-y-6 sm:grid-cols-[repeat(auto-fill,minmax(11rem,1fr))]">
@@ -155,6 +173,7 @@ onBeforeUnmount(() => controller?.abort())
                 :image-index="entry.poster ?? entry.backdrop" :version="entry.updatedAt" />
             </ul>
           </section>
+          <InfiniteScrollSentinel :has-more="hasMoreCredits" :set-sentinel="setCreditsSentinel" />
         </div>
       </template>
     </main>

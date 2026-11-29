@@ -1,6 +1,6 @@
 import type { Meta, StoryObj } from "@storybook/vue3-vite";
 import { createAgent } from "@ui-sdk/vue/agent";
-import { expect, mocked, userEvent } from "storybook/test";
+import { expect, mocked, userEvent, waitFor } from "storybook/test";
 import { fetchHomeImage, fetchMediaImage } from "../../api";
 import { artworkBlob } from "../../storybook/fixturesAccount";
 import { withNamedRoutes } from "../../storybook/routeDecorator";
@@ -37,7 +37,7 @@ export const SlideControls: Story = {
 		second.focus();
 		await userEvent.keyboard(" ");
 		await expect(second).toHaveAttribute("aria-current", "true");
-		await expect(canvas.getByRole("heading", { name: "Severance" })).toBeVisible();
+		await waitFor(() => expect(canvas.getByRole("heading", { name: "Severance" })).toBeVisible());
 		const agent = createAgent();
 		await expect(agent.snapshot()).toEqual(expect.arrayContaining([
 			expect.objectContaining({ component: "button", label: "Show Blade Runner 2049" }),

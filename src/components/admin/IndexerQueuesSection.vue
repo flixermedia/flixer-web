@@ -9,6 +9,8 @@ import { useLiveTopic } from '../../composables/useLive'
 import AdminSection from './AdminSection.vue'
 import StatusPill from './StatusPill.vue'
 import { confirmAction } from '../../composables/confirm'
+import { Input } from '@ui-sdk/vue/input'
+import UiButton from '../ui/UiButton.vue'
 
 const { t } = useI18n()
 
@@ -139,9 +141,9 @@ watch(live.data, (value) => {
 <template>
   <AdminSection :title="t('admin.indexer.queuesTitle')" :description="t('admin.indexer.queuesDescription')">
     <template #actions>
-      <button type="button" :disabled="clearingPending || cancelling || !anyPending || !status?.reachable" class="mr-2 rounded bg-red-500/20 px-4 py-1.5 text-xs font-semibold text-red-200 transition hover:bg-red-500/30 disabled:opacity-50" @click="clearPending">{{ t('admin.indexer.clearAllPending') }}</button>
-      <button type="button" :disabled="cancelling || clearingPending || !anyActive || !status?.reachable" class="mr-2 rounded bg-red-500/20 px-4 py-1.5 text-xs font-semibold text-red-200 transition hover:bg-red-500/30 disabled:opacity-50" @click="cancelRunning([...INDEXER_QUEUES])">{{ t('admin.indexer.cancelAllRunning') }}</button>
-      <button type="button" :disabled="!dirty || saving || !status?.reachable" class="rounded bg-flixer-primary px-4 py-1.5 text-xs font-semibold text-white transition hover:bg-flixer-primary/80 disabled:opacity-50" @click="saveWorkers">{{ t('admin.indexer.saveWorkers') }}</button>
+      <UiButton variant="danger" size="xs" class="mr-2" :disabled="clearingPending || cancelling || !anyPending || !status?.reachable" @click="clearPending">{{ t('admin.indexer.clearAllPending') }}</UiButton>
+      <UiButton variant="danger" size="xs" class="mr-2" :disabled="cancelling || clearingPending || !anyActive || !status?.reachable" @click="cancelRunning([...INDEXER_QUEUES])">{{ t('admin.indexer.cancelAllRunning') }}</UiButton>
+      <UiButton variant="primary" size="xs" :disabled="!dirty || saving || !status?.reachable" @click="saveWorkers">{{ t('admin.indexer.saveWorkers') }}</UiButton>
     </template>
 
     <p v-if="error" role="alert" class="mb-3 text-sm text-red-300">{{ error }}</p>
@@ -171,11 +173,11 @@ watch(live.data, (value) => {
             <td class="py-2 pr-3 tabular-nums">{{ statsFor(queue)?.retry ?? 0 }}</td>
             <td class="py-2 pr-3 tabular-nums" :class="(statsFor(queue)?.archived ?? 0) > 0 ? 'text-red-300' : ''">{{ statsFor(queue)?.archived ?? 0 }}</td>
             <td class="py-2 pr-3">
-              <input v-model.number="workers[queue]" type="number" min="1" :max="status?.maxConcurrency ?? 64" :aria-label="`${t('admin.indexer.workers')} ${t(`admin.indexer.queueNames.${queue}`)}`" class="w-20 rounded border border-flixer-border bg-flixer-background px-2 py-1 text-sm text-flixer-text" @input="dirty = true" />
+              <Input :model-value="workers[queue] === undefined ? '' : String(workers[queue])" type="number" min="1" :max="status?.maxConcurrency ?? 64" :aria-label="`${t('admin.indexer.workers')} ${t(`admin.indexer.queueNames.${queue}`)}`" class="w-20 rounded border border-flixer-border bg-flixer-background px-2 py-1 text-sm text-flixer-text" @input="dirty = true" @update:model-value="(v) => { workers[queue] = v === '' ? undefined : Number(v) }" />
             </td>
             <td class="py-2 text-right">
-              <button type="button" :disabled="cancelling || (statsFor(queue)?.active ?? 0) + (statsFor(queue)?.pending ?? 0) === 0 || !status?.reachable" class="mr-2 rounded bg-red-500/20 px-3 py-1 text-xs font-semibold text-red-200 transition hover:bg-red-500/30 disabled:opacity-50" @click="cancelRunning([queue])">{{ t('admin.indexer.cancelRunning') }}</button>
-              <button type="button" :disabled="busyQueue === queue || !status?.reachable" class="rounded bg-white/10 px-3 py-1 text-xs font-semibold transition hover:bg-white/15 disabled:opacity-50" @click="togglePause(queue)">{{ statsFor(queue)?.paused ? t('admin.indexer.resume') : t('admin.indexer.pause') }}</button>
+              <UiButton variant="danger" size="xs" class="mr-2" :disabled="cancelling || (statsFor(queue)?.active ?? 0) + (statsFor(queue)?.pending ?? 0) === 0 || !status?.reachable" @click="cancelRunning([queue])">{{ t('admin.indexer.cancelRunning') }}</UiButton>
+              <UiButton variant="secondary" size="xs" :disabled="busyQueue === queue || !status?.reachable" @click="togglePause(queue)">{{ statsFor(queue)?.paused ? t('admin.indexer.resume') : t('admin.indexer.pause') }}</UiButton>
             </td>
           </tr>
         </tbody>

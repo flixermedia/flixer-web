@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { Button } from '@ui-sdk/vue/button'
 import { useI18n } from 'vue-i18n'
 
 const { t } = useI18n()
@@ -21,6 +22,6 @@ const emit = defineEmits<{ back: [] }>()
     </p>
     <p class="mt-4 text-xs text-flixer-muted">{{ t('auth.cantFindEmail') }}</p>
 
-    <button class="mt-8 flex h-12 w-full items-center justify-center rounded bg-gradient-to-r from-flixer-primary to-flixer-secondary text-sm font-semibold text-white shadow-lg shadow-flixer-primary/20 transition hover:brightness-110 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-flixer-accent" type="button" @click="emit('back')">{{ t('auth.goToSignIn') }}</button>
+    <Button class="mt-8 flex h-12 w-full items-center justify-center rounded border-0 bg-gradient-to-r from-flixer-primary to-flixer-secondary text-sm font-semibold text-white shadow-lg shadow-flixer-primary/20 transition hover:brightness-110 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-flixer-accent" type="button" @click="emit('back')">{{ t('auth.goToSignIn') }}</Button>
   </div>
 </template>

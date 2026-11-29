@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import UiButton from '../ui/UiButton.vue'
 import { Icon } from '@iconify/vue'
 import { Checkbox, CheckboxIndicator } from '@ui-sdk/vue/checkbox'
 import { computed, onMounted } from 'vue'
@@ -76,14 +77,15 @@ onMounted(() => {
     <div class="space-y-3">
       <div class="flex items-center justify-between gap-3">
         <h3 class="text-xs font-semibold uppercase tracking-wide text-flixer-muted">Chat &amp; Sound</h3>
-        <button
-          type="button"
-          class="inline-flex items-center gap-1.5 rounded border border-flixer-border bg-white/[0.06] px-2.5 py-1 text-xs font-medium text-white transition hover:bg-white/10"
+        <UiButton
+          variant="outline"
+          size="xs"
+          class="bg-white/[0.06]"
           @click="testChime"
         >
           <Icon icon="lucide:volume-2" class="size-3.5 text-flixer-accent" aria-hidden="true" />
           Test chime
-        </button>
+        </UiButton>
       </div>
 
       <label class="flex cursor-pointer items-start gap-3 rounded border border-flixer-border bg-flixer-surface p-4">
@@ -167,15 +169,16 @@ onMounted(() => {
           <p class="text-sm font-medium text-white">This browser</p>
           <p class="mt-0.5 text-xs text-flixer-muted">{{ pushStatusLabel }}</p>
         </div>
-        <button
+        <UiButton
           v-if="notifications.enabled.value && notifications.pushSupported && notifications.permission.value !== 'denied'"
-          type="button"
-          class="rounded border border-flixer-border bg-white/[0.06] px-3 py-1.5 text-xs font-semibold text-white transition hover:bg-white/10 disabled:opacity-50"
+          variant="outline"
+          size="xs"
+          class="bg-white/[0.06]"
           :disabled="notifications.pushBusy.value"
           @click="togglePushSubscription"
         >
           {{ notifications.pushEnabled.value ? 'Unsubscribe device' : 'Subscribe device' }}
-        </button>
+        </UiButton>
       </div>
     </div>
 

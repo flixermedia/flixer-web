@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { Button } from '@ui-sdk/vue/button'
 import { Input } from '@ui-sdk/vue/input'
 import { Textarea } from '@ui-sdk/vue/textarea'
 import { onMounted, ref } from 'vue'
@@ -7,6 +8,7 @@ import { listSettings, updateSetting } from '../../api'
 import { notify } from '../../composables/notify'
 import { describeRequestError } from '../../composables/useProfile'
 import { catchError } from '../../utils/catchError'
+import UiPasswordInput from '../ui/UiPasswordInput.vue'
 import AdminSection from './AdminSection.vue'
 import AdminToggle from './AdminToggle.vue'
 
@@ -103,13 +105,15 @@ async function clearSecret() {
         {{ t('admin.communications.calls.usernameLabel') }}
         <Input v-model="turnUsername" autocomplete="off" class="mt-1 h-auto w-full rounded border border-white/10 bg-white/5 p-2 text-xs text-flixer-text" :placeholder="t('admin.communications.calls.usernameAuto')" />
       </label>
-      <label class="block text-sm font-medium">
-        {{ t('admin.communications.calls.secretLabel') }}
-        <input v-model="turnSecret" type="password" autocomplete="new-password" class="mt-1 w-full rounded border border-white/10 bg-white/5 p-2 text-xs" :placeholder="secretStored ? t('admin.communications.calls.secretStored') : t('admin.communications.calls.secretAuto')" />
-      </label>
-      <button v-if="secretStored" type="button" class="text-xs text-flixer-accent underline" :disabled="saving" @click="clearSecret">{{ t('admin.communications.calls.secretClear') }}</button>
+      <UiPasswordInput
+        v-model="turnSecret"
+        :label="t('admin.communications.calls.secretLabel')"
+        auto-complete="new-password"
+        :placeholder="secretStored ? t('admin.communications.calls.secretStored') : t('admin.communications.calls.secretAuto')"
+      />
+      <Button v-if="secretStored" type="button" class="text-xs text-flixer-accent underline" :disabled="saving" @click="clearSecret">{{ t('admin.communications.calls.secretClear') }}</Button>
       <p class="text-xs text-flixer-muted">{{ t('admin.communications.calls.urlsHint') }} {{ t('admin.communications.calls.turnHint') }}</p>
-      <button type="button" class="rounded bg-flixer-primary px-4 py-2 text-sm font-semibold text-white disabled:opacity-50" :disabled="saving" @click="saveServers">{{ t('admin.communications.calls.save') }}</button>
+      <Button type="button" class="rounded bg-flixer-primary px-4 py-2 text-sm font-semibold text-white disabled:opacity-50" :disabled="saving" @click="saveServers">{{ t('admin.communications.calls.save') }}</Button>
       <AdminToggle :model-value="relayOnly" :disabled="saving" :label="t('admin.communications.calls.relayOnly')" :description="t('admin.communications.calls.relayOnlyDescription')" @update:model-value="saveToggle('calls_relay_only', relayOnly, (value) => (relayOnly = value), $event)" />
     </div>
   </AdminSection>

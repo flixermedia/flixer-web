@@ -39,10 +39,10 @@ onBeforeUnmount(() => {
   <div v-if="current" ref="root" class="relative">
     <Button type="button" :class="buttonClass" class="border-0 bg-transparent p-0" :aria-label="label" :title="label" aria-haspopup="dialog" :aria-expanded="open" @click="open = !open">
       <Icon icon="lucide:users-round" class="size-5" aria-hidden="true" />
-      <span class="absolute right-1 top-1 grid min-w-4 place-items-center rounded px-1 text-[10px] font-bold leading-4 text-flixer-background" :class="reconnecting ? 'bg-amber-400' : 'bg-flixer-accent'">{{ current.members.length }}</span>
+      <span class="absolute right-0.5 top-0.5 grid min-w-4 place-items-center rounded-full px-1 text-[10px] font-bold leading-4 text-flixer-background" :class="reconnecting ? 'bg-amber-400' : 'bg-flixer-accent'">{{ current.members.length }}</span>
     </Button>
     <Transition name="party-panel">
-      <div v-if="open" class="theme-dark absolute right-0 top-12 z-50 w-64 max-w-[calc(100vw-2rem)] origin-top-right rounded border border-flixer-border bg-flixer-surface p-2 text-flixer-text shadow-2xl shadow-black/60">
+      <div v-if="open" class="theme-dark absolute right-0 top-full z-50 mt-3 w-64 max-w-[calc(100vw-2rem)] origin-top-right rounded-xl border border-white/12 bg-flixer-surface/95 p-2 text-flixer-text shadow-2xl shadow-black/70 backdrop-blur-2xl">
         <PartyPanel @left="open = false" />
       </div>
     </Transition>

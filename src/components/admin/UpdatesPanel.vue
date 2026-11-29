@@ -1,5 +1,7 @@
 <script setup lang="ts">
+import { Input } from '@ui-sdk/vue/input'
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
+import UiButton from '../ui/UiButton.vue'
 import { useI18n } from 'vue-i18n'
 import { applyUpdates, getUpdateStatus, listSettings, updateSetting, type SettingRequestValue, type UpdateComponent, type UpdateStatus } from '../../api'
 import { notify } from '../../composables/notify'
@@ -39,8 +41,7 @@ const components = computed(() => (status.value?.components ?? []).map((componen
     : component,
 ))
 
-const inputClass = 'w-full rounded border border-flixer-border bg-flixer-background px-3 py-2 text-sm outline-none transition focus:border-flixer-accent'
-const buttonClass = 'rounded bg-flixer-primary px-4 py-2 text-sm font-semibold text-white transition hover:bg-flixer-primary/80 disabled:opacity-60'
+const inputClass = 'w-full h-11 rounded border border-flixer-border bg-flixer-surface/50 px-3.5 text-sm text-flixer-text outline-none placeholder:text-flixer-muted/70 focus:border-flixer-accent/60 disabled:opacity-60'
 
 function tone(component: UpdateComponent) {
   if (!component.reachable) return 'bad'
@@ -179,15 +180,15 @@ onBeforeUnmount(() => {
   <div class="flex flex-col gap-6">
     <AdminSection :title="t('admin.updates.title')" :description="t('admin.updates.description')">
       <template #actions>
-        <button v-if="status?.run" type="button" class="rounded bg-white/10 px-4 py-2 text-sm font-semibold transition hover:bg-white/15" @click="openOverlay">
+        <UiButton v-if="status?.run" type="button" variant="secondary" size="sm" @click="openOverlay">
           {{ t('admin.updates.viewProgress') }}
-        </button>
-        <button type="button" class="rounded bg-white/10 px-4 py-2 text-sm font-semibold transition hover:bg-white/15 disabled:opacity-60" :disabled="isChecking || running" @click="check">
+        </UiButton>
+        <UiButton type="button" variant="secondary" size="sm" :disabled="isChecking || running" @click="check">
           {{ isChecking ? t('admin.updates.checking') : t('admin.updates.check') }}
-        </button>
-        <button type="button" :class="buttonClass" :disabled="!canUpdate" @click="updateAll">
+        </UiButton>
+        <UiButton type="button" variant="primary" size="sm" :disabled="!canUpdate" @click="updateAll">
           {{ running || isApplying ? t('admin.updates.updating') : t('admin.updates.updateAll') }}
-        </button>
+        </UiButton>
       </template>
 
       <div class="overflow-x-auto">
@@ -219,15 +220,15 @@ onBeforeUnmount(() => {
 
       <div v-if="isDev || status?.updaterMode === 'development'" class="mt-3 flex flex-wrap items-center gap-2 rounded border border-white/10 bg-white/[0.03] px-3 py-2.5 text-xs">
         <span class="font-medium text-flixer-muted">{{ t('admin.updates.devTools') }}</span>
-        <button type="button" class="rounded bg-white/10 px-2.5 py-1 font-medium text-white transition hover:bg-white/15" @click="startEmulation(false)">
+        <UiButton type="button" variant="secondary" size="xs" @click="startEmulation(false)">
           {{ t('admin.updates.simulateUpdate') }}
-        </button>
-        <button type="button" class="rounded bg-white/10 px-2.5 py-1 font-medium text-white transition hover:bg-white/15" @click="startEmulation(true)">
+        </UiButton>
+        <UiButton type="button" variant="secondary" size="xs" @click="startEmulation(true)">
           {{ t('admin.updates.simulateRollback') }}
-        </button>
-        <button type="button" class="rounded bg-white/10 px-2.5 py-1 font-medium text-white transition hover:bg-white/15" @click="enterMaintenance(true)">
+        </UiButton>
+        <UiButton type="button" variant="secondary" size="xs" @click="enterMaintenance(true)">
           {{ t('admin.updates.previewMaintenance') }}
-        </button>
+        </UiButton>
       </div>
 
       <div v-if="status?.run" class="mt-4 rounded border px-3 py-2 text-sm" :class="status.run.status === 'failed' || status.run.status === 'rollback_failed' ? 'border-red-500/40 bg-red-500/10' : status.run.status === 'rolled_back' ? 'border-amber-500/40 bg-amber-500/10' : status.run.status === 'running' ? 'border-flixer-accent/40 bg-flixer-accent/10' : 'border-emerald-500/30 bg-emerald-500/10'">
@@ -250,8 +251,8 @@ onBeforeUnmount(() => {
         <form class="flex flex-col gap-1 text-sm" @submit.prevent="saveUrl">
           <label for="updater-url">{{ t('admin.updates.settings.url') }}</label>
           <div class="flex gap-2">
-            <input id="updater-url" v-model="updaterUrl" placeholder="http://flixer-updater:8093" :class="inputClass" />
-            <button type="submit" :class="buttonClass" class="shrink-0" :disabled="updaterUrl.trim() === savedUrl">{{ t('admin.updates.settings.save') }}</button>
+            <Input id="updater-url" v-model="updaterUrl" placeholder="http://flixer-updater:8093" :class="inputClass" />
+            <UiButton type="submit" variant="primary" size="sm" class="shrink-0" :disabled="updaterUrl.trim() === savedUrl">{{ t('admin.updates.settings.save') }}</UiButton>
           </div>
           <span class="text-xs text-flixer-muted">{{ t('admin.updates.settings.urlHelp') }}</span>
         </form>

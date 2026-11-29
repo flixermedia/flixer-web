@@ -1,6 +1,5 @@
 import type { Meta, StoryObj } from "@storybook/vue3-vite";
-import { createAgent } from "@ui-sdk/vue/agent";
-import { expect, userEvent } from "storybook/test";
+import { expect } from "storybook/test";
 import type { NavTab } from "../../types/media";
 import MobileTabBar from "./MobileTabBar.vue";
 
@@ -30,23 +29,20 @@ export default meta;
 type Story = StoryObj<typeof meta>;
 
 export const Default: Story = {};
-export const WithoutDiscover: Story = { args: { tabs: tabs.filter((tab) => tab.to !== "/discover") } };
-export const MoreInteraction: Story = {
+export const WithoutDiscover: Story = {
+	args: { tabs: tabs.filter((tab) => tab.to !== "/discover") },
 	play: async ({ canvas }) => {
-		const more = canvas.getByRole("button", { name: "More" });
-		await expect(more).toHaveAttribute("aria-expanded", "false");
-		more.focus();
-		await userEvent.keyboard("{Enter}");
-		await expect(more).toHaveAttribute("aria-expanded", "true");
+		await expect(canvas.queryByRole("link", { name: "Discover" })).not.toBeInTheDocument();
+		await expect(canvas.getByRole("link", { name: "Search" })).toHaveAttribute("href", "/search");
+	},
+};
+export const TabNavigation: Story = {
+	play: async ({ canvas }) => {
+		const nav = canvas.getByRole("navigation", { name: "Tabs" });
+		await expect(nav).toBeVisible();
+		await expect(canvas.getByRole("link", { name: "Home" })).toHaveAttribute("href", "/");
 		await expect(canvas.getByRole("link", { name: "Movies" })).toHaveAttribute("href", "/movies");
-		await userEvent.keyboard("{Escape}");
-		await expect(more).toHaveAttribute("aria-expanded", "false");
-		const agent = createAgent();
-		await expect(agent.snapshot()).toEqual(expect.arrayContaining([
-			expect.objectContaining({ component: "button", label: "More" }),
-		]));
-		const result = await agent.act({ steps: [{ ref: "More", action: "press" }] });
-		await expect(result.ok, result.error?.message).toBe(true);
-		await expect(more).toHaveAttribute("aria-expanded", "true");
+		await expect(canvas.getByRole("link", { name: "Discover" })).toHaveAttribute("href", "/discover");
+		await expect(canvas.getByRole("link", { name: "Search" })).toHaveAttribute("href", "/search");
 	},
 };

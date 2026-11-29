@@ -7,6 +7,7 @@ import { notify } from '../../composables/notify'
 import { describeRequestError } from '../../composables/useProfile'
 import { catchError } from '../../utils/catchError'
 import TextInput from '../ui/TextInput.vue'
+import UiButton from '../ui/UiButton.vue'
 import AdminToggle from './AdminToggle.vue'
 
 defineOptions({ modalGroup: 'default' })
@@ -58,8 +59,8 @@ async function submit() {
 
         </div>
         <div class="flixer-modal-actions flex flex-col-reverse gap-3 sm:flex-row sm:justify-end">
-          <button type="button" class="flex h-11 items-center justify-center rounded border border-flixer-border px-6 text-sm font-semibold text-flixer-text transition hover:bg-white/5 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-flixer-accent" :disabled="busy" @click="close()">{{ t('common.cancel') }}</button>
-          <button type="submit" class="flex h-11 items-center justify-center rounded bg-flixer-primary px-6 text-sm font-semibold text-white transition hover:brightness-110 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-flixer-accent disabled:opacity-60" :disabled="busy">{{ t('admin.users.create') }}</button>
+          <UiButton type="button" variant="outline" size="lg" :disabled="busy" @click="close()">{{ t('common.cancel') }}</UiButton>
+          <UiButton type="submit" variant="primary" size="lg" :disabled="busy">{{ t('admin.users.create') }}</UiButton>
         </div>
       </form>
     </ModalContent>

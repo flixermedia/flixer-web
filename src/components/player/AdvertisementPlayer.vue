@@ -132,24 +132,24 @@ function retry() {
   <div class="relative size-full bg-black text-white">
     <video v-if="!loading && !failed" ref="video" :src="currentAd.streamUrl" class="size-full object-contain" :autoplay="shouldAutoplay" playsinline @play="started" @pause="playing = false; previous = undefined" @seeking="previous = undefined" @waiting="previous = undefined" @timeupdate="recordProgress" @ended="finish(false)" @error="failed = true" />
     <p v-if="loading" class="absolute inset-0 grid place-items-center" role="status">{{ t('common.loading') }}</p>
-    <button v-if="!loading && !playing && !failed" type="button" class="absolute inset-0 m-auto grid size-20 place-items-center rounded bg-flixer-primary/90 text-white shadow-2xl shadow-black/60 transition hover:scale-105 hover:bg-flixer-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-flixer-accent" :aria-label="t('player.play')" @click="play">
+    <Button v-if="!loading && !playing && !failed" type="button" class="absolute inset-0 m-auto grid size-20 place-items-center rounded border-0 bg-flixer-primary/90 p-0 text-white shadow-2xl shadow-black/60 transition hover:scale-105 hover:bg-flixer-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-flixer-accent" :aria-label="t('player.play')" @click="play">
       <Icon icon="lucide:play" class="ml-1 size-9" aria-hidden="true" />
-    </button>
+    </Button>
     <div class="absolute inset-x-0 top-0 flex items-center justify-between bg-gradient-to-b from-black/80 to-transparent p-5">
       <span class="rounded bg-black/60 px-3 py-1 text-sm font-semibold">{{ t('advertisements.label') }} · {{ currentAd.name }}</span>
-      <button type="button" :class="playerActionButton" @click="emit('close')">{{ t('player.closePlayer') }}</button>
+      <Button type="button" :class="playerActionButton" @click="emit('close')">{{ t('player.closePlayer') }}</Button>
     </div>
     <div class="absolute inset-x-0 bottom-0 flex flex-wrap items-end justify-between gap-3 bg-gradient-to-t from-black/90 to-transparent p-5">
       <a :href="currentAd.targetUrl" target="_blank" rel="noopener noreferrer" :class="playerActionButton" @click="clicked = true; reportView()">{{ t('advertisements.visit') }} ↗</a>
-      <button v-if="remaining !== null" type="button" :disabled="loading || failed || remaining > 0" :class="playerActionButton" class="disabled:cursor-not-allowed disabled:opacity-60 disabled:hover:bg-black/70 disabled:hover:text-white" @click="finish(true)">
+      <Button v-if="remaining !== null" type="button" :disabled="loading || failed || remaining > 0" :class="playerActionButton" class="disabled:cursor-not-allowed disabled:opacity-60 disabled:hover:bg-black/70 disabled:hover:text-white" @click="finish(true)">
         {{ remaining > 0 ? t('advertisements.skipIn', { seconds: remaining }) : t('advertisements.skip') }}
-      </button>
+      </Button>
     </div>
     <div v-if="failed" class="absolute inset-0 grid place-items-center bg-black/90" role="alert">
       <div class="text-center">
         <p>{{ t('advertisements.playbackError') }}</p>
         <Button type="button" :class="playerActionButton" class="mt-4 h-auto whitespace-normal" @click="retry">{{ t('player.tryAgain') }}</Button>
-        <button type="button" :class="playerActionButton" class="ml-3 mt-4" @click="emit('close')">{{ t('player.closePlayer') }}</button>
+        <Button type="button" :class="playerActionButton" class="ml-3 mt-4" @click="emit('close')">{{ t('player.closePlayer') }}</Button>
       </div>
     </div>
   </div>

@@ -1,6 +1,9 @@
 <script setup lang="ts">
 import { onMounted, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
+import TextInput from '../ui/TextInput.vue'
+import UiButton from '../ui/UiButton.vue'
+import UiPasswordInput from '../ui/UiPasswordInput.vue'
 import { linkExternalDirectory, listExternalAuthProviders, listLinkedExternalProviders, unlinkExternalProvider, type ExternalAuthProvider } from '../../api'
 import { beginExternalOAuth } from '../../composables/externalOAuth'
 import { notify } from '../../composables/notify'
@@ -80,26 +83,19 @@ onMounted(load)
                     <p v-if="linked.includes(provider.id)" class="text-xs text-flixer-muted">{{ t('externalAuth.linked')
                         }}</p>
                 </div>
-                <button v-if="linked.includes(provider.id)" type="button"
-                    class="rounded border border-flixer-border px-3 py-2 text-sm hover:bg-white/10 disabled:opacity-50"
-                    :disabled="busy" @click="unlink(provider)">{{ t('externalAuth.unlink') }}</button>
-                <button v-else type="button"
-                    class="rounded border border-flixer-border px-3 py-2 text-sm hover:bg-white/10 disabled:opacity-50"
-                    :disabled="busy" @click="link(provider)">{{ t('externalAuth.link') }}</button>
+                <UiButton v-if="linked.includes(provider.id)" variant="outline" size="sm"
+                    :disabled="busy" @click="unlink(provider)">{{ t('externalAuth.unlink') }}</UiButton>
+                <UiButton v-else variant="outline" size="sm"
+                    :disabled="busy" @click="link(provider)">{{ t('externalAuth.link') }}</UiButton>
             </li>
         </ul>
         <form v-if="selected" class="mt-4 max-w-md space-y-3" @submit.prevent="linkDirectory">
-            <label class="block text-sm text-flixer-muted">{{ t('externalAuth.username') }}<input
-                    v-model.trim="username" type="text" autocomplete="username" maxlength="254" required
-                    class="mt-1 h-11 w-full rounded border border-flixer-border bg-flixer-background px-3 text-flixer-text" /></label>
-            <label class="block text-sm text-flixer-muted">{{ t('externalAuth.password') }}<input v-model="password"
-                    type="password" autocomplete="current-password" maxlength="1024" required
-                    class="mt-1 h-11 w-full rounded border border-flixer-border bg-flixer-background px-3 text-flixer-text" /></label>
-            <div class="flex gap-2"><button type="submit" :disabled="busy"
-                    class="rounded bg-white px-4 py-2 text-sm font-semibold text-flixer-background disabled:opacity-50">{{
-                        t('externalAuth.link') }}</button><button type="button"
-                    class="rounded px-4 py-2 text-sm text-flixer-muted hover:text-white"
-                    @click="selected = null; password = ''">{{ t('common.cancel') }}</button></div>
+            <TextInput v-model.trim="username" :label="t('externalAuth.username')" type="text" autocomplete="username" maxlength="254" required />
+            <UiPasswordInput v-model="password" :label="t('externalAuth.password')" auto-complete="current-password" maxlength="1024" required />
+            <div class="flex gap-2">
+                <UiButton type="submit" variant="secondary" class="bg-white text-flixer-background hover:bg-white/85" :disabled="busy">{{ t('externalAuth.link') }}</UiButton>
+                <UiButton variant="ghost" @click="selected = null; password = ''">{{ t('common.cancel') }}</UiButton>
+            </div>
         </form>
     </section>
 </template>

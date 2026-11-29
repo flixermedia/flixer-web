@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { ModalContent, ModalDescription, ModalRoot, ModalTitle, useModalContext } from "@kolirt/vue-modal";
+import { Input } from "@ui-sdk/vue/input";
 import { ref, useId } from "vue";
 import { useI18n } from "vue-i18n";
 import { savePlan, type Plan, type PlanInput } from "../../../api";
@@ -7,7 +8,9 @@ import { notify } from "../../../composables/notify";
 import { describeRequestError } from "../../../composables/useProfile";
 import { catchError } from "../../../utils/catchError";
 import AdminToggle from "../AdminToggle.vue";
-import { adminInput, adminSelect, secondaryButton } from "./adminPaymentStyles";
+import UiButton from "../../ui/UiButton.vue";
+import UiSelect from "../../ui/UiSelect.vue";
+import { adminInput } from "./adminPaymentStyles";
 import PriceListEditor from "./PriceListEditor.vue";
 import ScopePicker from "./ScopePicker.vue";
 
@@ -57,23 +60,27 @@ async function save() {
 				<div class="grid gap-4 sm:grid-cols-2">
 					<label class="block text-sm font-medium">
 						{{ t("payments.admin.name") }}
-						<input v-model="editing.data.name" required maxlength="120" :class="[adminInput, 'mt-2 w-full']" />
+						<Input v-model="editing.data.name" required maxlength="120" :class="[adminInput, 'mt-2 w-full']" />
 					</label>
 					<label class="block text-sm font-medium">
 						{{ t("payments.admin.interval") }}
-						<select v-model="editing.data.interval" :class="[adminSelect, 'mt-2 w-full']">
-							<option value="month">{{ t("payments.interval.month") }}</option>
-							<option value="year">{{ t("payments.interval.year") }}</option>
-						</select>
+						<UiSelect
+							v-model="editing.data.interval"
+							class="mt-2 w-full"
+							:options="[
+								{ value: 'month', label: t('payments.interval.month') },
+								{ value: 'year', label: t('payments.interval.year') },
+							]"
+						/>
 					</label>
 				</div>
 				<label class="block text-sm font-medium">
 					{{ t("payments.admin.description") }}
-					<input :value="editing.data.description ?? ''" maxlength="500" :class="[adminInput, 'mt-2 w-full']" @input="editing.data.description = ($event.target as HTMLInputElement).value" />
+					<Input :value="editing.data.description ?? ''" maxlength="500" :class="[adminInput, 'mt-2 w-full']" @input="editing.data.description = ($event.target as HTMLInputElement).value" />
 				</label>
 				<label class="block text-sm font-medium sm:w-1/2">
 					{{ t("payments.admin.trialDays") }}
-					<input v-model.number="editing.data.trialDays" type="number" min="0" max="365" :class="[adminInput, 'mt-2 w-full']" />
+					<Input :model-value="String(editing.data.trialDays)" type="number" min="0" max="365" :class="[adminInput, 'mt-2 w-full']" @update:model-value="editing.data.trialDays = Number($event)" />
 				</label>
 				<div class="border-t border-flixer-border pt-5">
 					<PriceListEditor v-model="editing.data.prices" :label="t('payments.admin.prices')" :default-currency="currency" :currencies="currencies" />
@@ -86,8 +93,8 @@ async function save() {
 			</form>
 			</div>
 			<footer class="flex shrink-0 flex-col-reverse gap-3 border-t border-flixer-border px-6 py-4 sm:flex-row sm:justify-end">
-				<button type="button" :class="secondaryButton" :disabled="saving" @click="close()">{{ t("common.cancel") }}</button>
-				<button type="submit" :form="formId" class="flex h-11 items-center justify-center rounded bg-flixer-primary px-6 text-sm font-semibold text-white transition hover:brightness-110 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-flixer-accent disabled:opacity-60" :disabled="saving">{{ t("common.save") }}</button>
+				<UiButton type="button" variant="secondary" size="sm" :disabled="saving" @click="close()">{{ t("common.cancel") }}</UiButton>
+				<UiButton type="submit" :form="formId" variant="primary" size="lg" class="px-6" :disabled="saving">{{ t("common.save") }}</UiButton>
 			</footer>
 		</ModalContent>
 	</ModalRoot>

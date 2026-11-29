@@ -100,6 +100,11 @@ export async function getItemPlaybackInfo(id: string): Promise<PlaybackInfo> {
   return { ...response.data, advertisements: response.data.advertisements?.map((ad) => ({ ...ad, streamUrl: resolveServerResourceUrl(ad.streamUrl) })), mediaSource: { ...response.data.mediaSource, streamUrl: resolveServerResourceUrl(response.data.mediaSource.streamUrl) } }
 }
 
+export async function getItemDownloadInfo(id: string): Promise<PlaybackInfo & { canDownload?: boolean }> {
+  const response = await api.post<PlaybackInfo & { canDownload?: boolean }>(`/playback/items/${encodeURIComponent(id)}/download-info`)
+  return { ...response.data, mediaSource: { ...response.data.mediaSource, streamUrl: resolveServerResourceUrl(response.data.mediaSource.streamUrl) } }
+}
+
 export interface PlayerSubtitle {
   id: string
   language: string

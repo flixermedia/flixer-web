@@ -1,6 +1,10 @@
 <script setup lang="ts">
 import { openModal } from "@kolirt/vue-modal";
+import { Button } from "@ui-sdk/vue/button";
+import { Input } from "@ui-sdk/vue/input";
 import { computed, onMounted, ref, watch } from "vue";
+import UiButton from "../ui/UiButton.vue";
+import UiSelect from "../ui/UiSelect.vue";
 import { useI18n } from "vue-i18n";
 import { useRoute, useRouter } from "vue-router";
 import Skeleton from "../ui/Skeleton.vue";
@@ -336,15 +340,15 @@ onMounted(async () => {
 <template>
 	<AdminSection :title="t('admin.media.title')" :description="t('admin.media.description')">
 		<template #actions>
-			<button type="button" :disabled="rebuildingSearchIndex" class="rounded bg-white/10 px-3 py-2 text-xs font-semibold transition hover:bg-white/15 disabled:opacity-50" @click="rebuildSearchIndex">
+			<UiButton type="button" variant="secondary" size="sm" :disabled="rebuildingSearchIndex" @click="rebuildSearchIndex">
 				{{ t(rebuildingSearchIndex ? "admin.media.searchRebuilding" : "admin.media.searchRebuild") }}
-			</button>
+			</UiButton>
 		</template>
 		<div class="flex flex-wrap items-end gap-3">
 			<label class="flex min-w-48 flex-1 flex-col gap-1 text-xs text-flixer-muted">
 				{{ t("admin.media.search") }}
 				<span class="relative">
-					<input v-model="search" type="search" :class="`${inputClass} w-full !pr-28`" />
+					<Input v-model="search" type="search" :class="`${inputClass} w-full !pr-28`" />
 					<span aria-live="polite" class="pointer-events-none absolute right-2 top-1/2 flex -translate-y-1/2 items-center gap-1.5 rounded bg-white/10 px-2 py-0.5 text-[11px] text-flixer-muted">
 						<Icon v-if="loading" icon="lucide:loader-circle" class="size-3 animate-spin motion-reduce:animate-none" aria-hidden="true" />
 						{{ t("admin.media.total", { count: result.total }) }}
@@ -353,34 +357,40 @@ onMounted(async () => {
 			</label>
 			<label class="flex flex-col gap-1 text-xs text-flixer-muted">
 				{{ t("admin.media.libraryFilter") }}
-				<select v-model="libraryId" :class="inputClass">
-					<option value="">{{ t("admin.media.allLibraries") }}</option>
-					<option v-for="library in libraries" :key="library.id" :value="library.id">{{ library.name }}</option>
-				</select>
+				<UiSelect
+					v-model="libraryId"
+					:options="[
+						{ value: '', label: t('admin.media.allLibraries') },
+						...libraries.map((library) => ({ value: library.id, label: library.name })),
+					]"
+				/>
 			</label>
-			<button type="button" class="h-8 rounded border px-3 text-xs font-semibold transition focus-visible:outline focus-visible:outline-2 focus-visible:outline-flixer-accent" :class="reviewOnly ? 'border-flixer-accent bg-flixer-accent/15 text-white' : 'border-flixer-border text-flixer-muted hover:text-white'" :aria-pressed="reviewOnly" @click="reviewOnly = !reviewOnly">{{ t("admin.media.reviewQueue") }}</button>
+			<Button type="button" class="h-8 rounded border px-3 text-xs font-semibold transition focus-visible:outline focus-visible:outline-2 focus-visible:outline-flixer-accent" :class="reviewOnly ? 'border-flixer-accent bg-flixer-accent/15 text-white' : 'border-flixer-border text-flixer-muted hover:text-white'" :aria-pressed="reviewOnly" @click="reviewOnly = !reviewOnly">{{ t("admin.media.reviewQueue") }}</Button>
 			<label class="flex flex-col gap-1 text-xs text-flixer-muted">
 				{{ t("admin.media.typeFilter") }}
-				<select v-model="type" :class="inputClass">
-					<option value="">{{ t("admin.media.allTypes") }}</option>
-					<option value="movies">{{ t("admin.media.groups.movies") }}</option>
-					<option value="tvShows">{{ t("admin.media.groups.tvShows") }}</option>
-					<option value="music">{{ t("admin.media.groups.music") }}</option>
-					<option v-for="option in MEDIA_ITEM_TYPES" :key="option" :value="option">{{ t(`admin.media.types.${option}`) }}</option>
-				</select>
+				<UiSelect
+					v-model="type"
+					:options="[
+						{ value: '', label: t('admin.media.allTypes') },
+						{ value: 'movies', label: t('admin.media.groups.movies') },
+						{ value: 'tvShows', label: t('admin.media.groups.tvShows') },
+						{ value: 'music', label: t('admin.media.groups.music') },
+						...MEDIA_ITEM_TYPES.map((option) => ({ value: option, label: t(`admin.media.types.${option}`) })),
+					]"
+				/>
 			</label>
 		</div>
 
 		<p v-if="parent" class="mt-4 flex items-center gap-3 text-sm">
 			<span class="text-flixer-muted">{{ t("admin.media.showingChildren", { title: parent.title }) }}</span>
-			<button type="button" class="text-xs text-flixer-accent hover:underline" @click="parent = null">{{ t("admin.media.clearParent") }}</button>
+			<Button type="button" class="text-xs text-flixer-accent hover:underline" @click="parent = null">{{ t("admin.media.clearParent") }}</Button>
 		</p>
 	</AdminSection>
 
 	<div class="mx-5 flex flex-col gap-10">
 		<p v-if="error" role="alert" class="flex flex-wrap items-center gap-3 text-sm text-red-300">
 			{{ error }}
-			<button type="button" class="rounded bg-white/10 px-3 py-1 text-xs font-semibold text-flixer-text transition hover:bg-white/15" @click="load(failedReset)">{{ t("admin.media.retry") }}</button>
+			<UiButton type="button" variant="secondary" size="xs" @click="load(failedReset)">{{ t("admin.media.retry") }}</UiButton>
 		</p>
 
 		<div v-if="loading && result.items.length === 0" class="grid grid-cols-2 gap-3 sm:grid-cols-3 md:grid-cols-4 xl:grid-cols-5 2xl:grid-cols-6">
@@ -401,10 +411,10 @@ onMounted(async () => {
 			<section v-for="group in groups" :key="group.id" class="space-y-3">
 				<div class="flex items-center gap-3 border-b border-flixer-border pb-2">
 					<h2 class="text-lg font-semibold tracking-tight">
-						<button type="button" class="flex items-center gap-3 rounded text-left transition hover:text-flixer-accent focus-visible:outline focus-visible:outline-2 focus-visible:outline-flixer-accent" :aria-pressed="type === group.id" @click="type = type === group.id ? '' : group.id">
+						<Button type="button" class="flex items-center gap-3 rounded text-left transition hover:text-flixer-accent focus-visible:outline focus-visible:outline-2 focus-visible:outline-flixer-accent" :aria-pressed="type === group.id" @click="type = type === group.id ? '' : group.id">
 							{{ group.title }}
 							<span class="text-xs text-flixer-muted">{{ result.categoryCounts[group.id] }}</span>
-						</button>
+						</Button>
 					</h2>
 				</div>
 				<TransitionGroup tag="div" name="media-result" appear class="relative grid grid-cols-2 gap-3 sm:grid-cols-3 md:grid-cols-4 xl:grid-cols-5 2xl:grid-cols-6">
@@ -433,21 +443,21 @@ onMounted(async () => {
 						</div>
 
 						<div class="flex items-center justify-center gap-1 p-1.5">
-							<button v-if="CONTAINER_TYPES.includes(item.type)" type="button" :aria-label="t('admin.media.browseChildren')" :title="t('admin.media.browseChildren')" class="flex h-8 min-w-0 flex-1 items-center justify-center rounded bg-white/10 text-flixer-text transition hover:bg-white/15 focus-visible:outline focus-visible:outline-2 focus-visible:outline-flixer-accent" @click="openChildren(item)">
+							<Button v-if="CONTAINER_TYPES.includes(item.type)" type="button" :aria-label="t('admin.media.browseChildren')" :title="t('admin.media.browseChildren')" class="flex h-8 min-w-0 flex-1 items-center justify-center rounded bg-white/10 text-flixer-text transition hover:bg-white/15 focus-visible:outline focus-visible:outline-2 focus-visible:outline-flixer-accent" @click="openChildren(item)">
 								<Icon icon="lucide:folder-open" class="size-4" aria-hidden="true" />
-							</button>
-							<button v-if="!isTvMode" type="button" :aria-label="t('admin.media.edit')" :title="t('admin.media.edit')" class="flex h-8 min-w-0 flex-1 items-center justify-center rounded bg-white/10 text-flixer-text transition hover:bg-white/15 focus-visible:outline focus-visible:outline-2 focus-visible:outline-flixer-accent" @click="edit(item)">
+							</Button>
+							<Button v-if="!isTvMode" type="button" :aria-label="t('admin.media.edit')" :title="t('admin.media.edit')" class="flex h-8 min-w-0 flex-1 items-center justify-center rounded bg-white/10 text-flixer-text transition hover:bg-white/15 focus-visible:outline focus-visible:outline-2 focus-visible:outline-flixer-accent" @click="edit(item)">
 								<Icon icon="lucide:pencil" class="size-4" aria-hidden="true" />
-							</button>
-							<button v-if="!isTvMode && CHAPTER_TYPES.includes(item.type)" type="button" :aria-label="t('mediaItem.manageChapters')" :title="t('mediaItem.manageChapters')" class="flex h-8 min-w-0 flex-1 items-center justify-center rounded bg-white/10 text-flixer-text transition hover:bg-white/15 focus-visible:outline focus-visible:outline-2 focus-visible:outline-flixer-accent" @click="editChapters(item)">
+							</Button>
+							<Button v-if="!isTvMode && CHAPTER_TYPES.includes(item.type)" type="button" :aria-label="t('mediaItem.manageChapters')" :title="t('mediaItem.manageChapters')" class="flex h-8 min-w-0 flex-1 items-center justify-center rounded bg-white/10 text-flixer-text transition hover:bg-white/15 focus-visible:outline focus-visible:outline-2 focus-visible:outline-flixer-accent" @click="editChapters(item)">
 								<Icon icon="lucide:clapperboard" class="size-4" aria-hidden="true" />
-							</button>
-							<button type="button" :aria-label="t('admin.media.rescan')" :title="t('admin.media.rescan')" class="flex h-8 min-w-0 flex-1 items-center justify-center rounded bg-white/10 text-flixer-text transition hover:bg-white/15 focus-visible:outline focus-visible:outline-2 focus-visible:outline-flixer-accent" @click="rescan(item)">
+							</Button>
+							<Button type="button" :aria-label="t('admin.media.rescan')" :title="t('admin.media.rescan')" class="flex h-8 min-w-0 flex-1 items-center justify-center rounded bg-white/10 text-flixer-text transition hover:bg-white/15 focus-visible:outline focus-visible:outline-2 focus-visible:outline-flixer-accent" @click="rescan(item)">
 								<Icon icon="lucide:refresh-cw" class="size-4" aria-hidden="true" />
-							</button>
-							<button type="button" :disabled="deletingId === item.id" :aria-label="t('admin.media.delete')" :title="t('admin.media.delete')" class="flex h-8 min-w-0 flex-1 items-center justify-center rounded bg-red-500/20 text-red-200 transition hover:bg-red-500/30 focus-visible:outline focus-visible:outline-2 focus-visible:outline-flixer-accent disabled:opacity-50" @click="remove(item)">
+							</Button>
+							<Button type="button" :disabled="deletingId === item.id" :aria-label="t('admin.media.delete')" :title="t('admin.media.delete')" class="flex h-8 min-w-0 flex-1 items-center justify-center rounded bg-red-500/20 text-red-200 transition hover:bg-red-500/30 focus-visible:outline focus-visible:outline-2 focus-visible:outline-flixer-accent disabled:opacity-50" @click="remove(item)">
 								<Icon icon="lucide:trash-2" class="size-4" aria-hidden="true" />
-							</button>
+							</Button>
 						</div>
 					</article>
 				</TransitionGroup>

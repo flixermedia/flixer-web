@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { Button } from '@ui-sdk/vue/button'
 import { computed, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useRoute, useRouter } from 'vue-router'
@@ -75,7 +76,7 @@ watch(
       </div>
       <div v-else>
         <p role="alert" class="max-w-md text-sm text-red-200">{{ error }}</p>
-        <button type="button" class="mt-4 rounded bg-white/10 px-4 py-2 text-sm font-semibold text-white hover:bg-white/15" @click="close">{{ t('player.back') }}</button>
+        <Button type="button" class="mt-4 h-auto rounded border-0 bg-white/10 px-4 py-2 text-sm font-semibold text-white hover:bg-white/15" @click="close">{{ t('player.back') }}</Button>
       </div>
     </div>
   </main>

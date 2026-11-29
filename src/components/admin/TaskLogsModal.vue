@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { ModalContent, ModalDescription, ModalRoot, ModalTitle, useModalContext } from '@kolirt/vue-modal'
+import { Button } from '@ui-sdk/vue/button'
 import { useI18n } from 'vue-i18n'
 import type { IndexerTaskQueueName } from '../../api'
 import LoggerTaskLogs from './LoggerTaskLogs.vue'
@@ -21,7 +22,7 @@ const { t } = useI18n()
       </header>
       <LoggerTaskLogs :queue="queue" :id="id" />
       <div class="flixer-modal-actions mt-5 flex shrink-0 justify-end">
-        <button type="button" class="rounded bg-white/10 px-4 py-1.5 text-xs font-semibold transition hover:bg-white/15" @click="close()">{{ t('common.close') }}</button>
+        <Button type="button" class="rounded bg-white/10 px-4 py-1.5 text-xs font-semibold transition hover:bg-white/15" @click="close()">{{ t('common.close') }}</Button>
       </div>
     </ModalContent>
   </ModalRoot>

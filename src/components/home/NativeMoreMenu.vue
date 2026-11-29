@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { Button } from "@ui-sdk/vue/button";
 import { onBeforeUnmount, watch } from "vue";
 import { useI18n } from "vue-i18n";
 import { RouterLink, useRoute } from "vue-router";
@@ -26,7 +27,7 @@ onBeforeUnmount(() => {
 	<Teleport to="body">
 		<Transition enter-active-class="transition-opacity duration-150 ease-out motion-reduce:transition-none" enter-from-class="opacity-0" leave-active-class="transition-opacity duration-100 ease-in motion-reduce:transition-none" leave-to-class="opacity-0">
 			<div v-if="nativeMoreMenuOpen" class="fixed inset-0 z-[70]">
-				<button type="button" class="absolute inset-0 bg-black/20" :aria-label="t('common.close')" @click="closeNativeMoreMenu" />
+				<Button type="button" class="absolute inset-0 h-auto rounded-none border-0 bg-black/20 p-0 hover:bg-black/20" :aria-label="t('common.close')" @click="closeNativeMoreMenu" />
 				<nav class="native-more-menu absolute flex max-h-[60dvh] w-[calc(100%-2rem)] max-w-md gap-1 overflow-x-auto rounded-[1.75rem] border border-white/25 bg-white/10 p-2 shadow-2xl shadow-black/50 backdrop-blur-2xl" :aria-label="t('home.nav.more')">
 					<RouterLink v-for="tab in nativeMoreTabs" :key="tab.to" :to="tab.to" class="flex min-w-16 shrink-0 flex-col items-center justify-center gap-2 rounded-[1.25rem] px-2 py-3 text-center text-xs font-medium text-flixer-muted transition hover:bg-white/10 hover:text-white focus-visible:outline-2 focus-visible:outline-flixer-accent" :class="isActivePath(route.path, tab.to) ? 'bg-flixer-primary/20 text-white' : ''" :aria-current="isActivePath(route.path, tab.to) ? 'page' : undefined" @click="closeNativeMoreMenu">
 						<Icon :icon="tab.icon" class="size-5 shrink-0" :class="isActivePath(route.path, tab.to) ? 'text-flixer-accent' : ''" aria-hidden="true" />

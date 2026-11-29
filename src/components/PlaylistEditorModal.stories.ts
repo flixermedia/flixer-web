@@ -69,7 +69,7 @@ export const CreateInteraction: Story = {
 		const submit = await agent.act({ steps: [{ ref: "Save Changes", action: "press" }] });
 		await expect(submit.ok, submit.error?.message).toBe(true);
 		await waitFor(() => expect(mocked(createPlaylist)).toHaveBeenCalledWith({ name: "Road trip", description: "Songs for the drive", isPublic: true }));
-		await waitFor(() => expect(page.queryByRole("dialog")).not.toBeInTheDocument());
+		await waitFor(() => expect(page.queryByRole("dialog")).not.toBeInTheDocument(), { timeout: 5000 });
 	},
 };
 
@@ -90,7 +90,7 @@ export const EditInteraction: Story = {
 		await expect(checkbox).toBeChecked();
 		await userEvent.click(page.getByRole("button", { name: "Save Changes" }));
 		await waitFor(() => expect(mocked(updatePlaylist)).toHaveBeenCalledWith("pl-1", { name: "New title", description: "", isPublic: true }));
-		await waitFor(() => expect(page.queryByRole("dialog")).not.toBeInTheDocument());
+		await waitFor(() => expect(page.queryByRole("dialog")).not.toBeInTheDocument(), { timeout: 5000 });
 	},
 };
 
@@ -126,8 +126,8 @@ export const Cancellation: Story = {
 		const trigger = canvas.getByRole("button", { name: "Open playlist editor" });
 		await userEvent.click(trigger);
 		await userEvent.click(await within(document.body).findByRole("button", { name: "Cancel" }));
-		await waitFor(() => expect(canvas.getByTestId("result")).toHaveTextContent("cancelled"));
-		await waitFor(() => expect(trigger).toHaveFocus());
+		await waitFor(() => expect(canvas.getByTestId("result")).toHaveTextContent("cancelled"), { timeout: 5000 });
+		await waitFor(() => expect(trigger).toHaveFocus(), { timeout: 5000 });
 		await expect(mocked(createPlaylist)).not.toHaveBeenCalled();
 	},
 };

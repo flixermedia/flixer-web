@@ -1,39 +1,46 @@
 <script setup lang="ts">
-import { computed, ref, watch } from "vue";
+import { computed, onBeforeUnmount, onMounted, ref, watch } from "vue";
 import { useI18n } from "vue-i18n";
 import { RouterLink, useRouter } from "vue-router";
-import { useAudioPlayer } from "../../composables/useAudioPlayer";
+import { AUDIO_BITRATES, ORIGINAL_AUDIO_QUALITY, useAudioPlayer } from "../../composables/useAudioPlayer";
 import { notify } from "../../composables/notify";
 import { useParty } from "../../composables/useParty";
 import AuthImage from "../ui/AuthImage.vue";
-import AudioBitrateSelect from "./AudioBitrateSelect.vue";
+import AudioEqualizerModal from "./AudioEqualizerModal.vue";
+import MusicQueueDrawer from "./MusicQueueDrawer.vue";
 import { openModal } from "@kolirt/vue-modal";
 import AddToPlaylistModal from "../AddToPlaylistModal.vue";
 import { formatTime } from "./formatTime";
 import { catchError } from "../../utils/catchError";
 import { copyToClipboard } from "../../utils/clipboard";
-import { isTvMode } from "../../platform/tvMode";
+import { Button } from "@ui-sdk/vue/button";
 import { Slider, SliderControl, SliderIndicator, SliderThumb, SliderTrack } from "@ui-sdk/vue/slider";
+import { isTvMode } from "../../platform/tvMode";
+import UiButton from "../ui/UiButton.vue";
 
 const { t } = useI18n();
 const router = useRouter();
 const player = useAudioPlayer();
 const party = useParty();
 const partyBusy = ref(false);
+const queueOpen = ref(false);
+const moreOpen = ref(false);
+const moreRoot = ref<HTMLElement | null>(null);
+const lastNonZeroVolume = ref(1);
+
 const hostingListen = computed(() => party.isHost.value && party.party.value?.kind === "music");
-// Guests follow the host, and a video party can't run alongside the music player.
 const canParty = computed(() => !party.party.value || hostingListen.value);
 const { current, isPlaying, isLoading, currentTime, duration, volume, shuffle, repeat, lyricsOpen } = player;
 
 const visible = computed(() => current.value !== null && !lyricsOpen.value);
 const progress = computed(() => (duration.value > 0 ? (currentTime.value / duration.value) * 100 : 0));
 
-// Lets pages reserve room so the bar never covers their last content.
 watch(visible, (value) => document.documentElement.classList.toggle("has-mini-player", value), { immediate: true });
 
 async function onParty() {
 	if (partyBusy.value || !current.value) return;
 	partyBusy.value = true;
+	moreOpen.value = false;
 	try {
 		if (hostingListen.value) {
 			const ok = await copyToClipboard(party.inviteLink());
@@ -54,133 +61,346 @@ async function onParty() {
 		partyBusy.value = false;
 	}
 }
-function onSeek(event: Event) {
-	player.seek((Number((event.target as HTMLInputElement).value) / 100) * duration.value);
-}
+
 function addCurrentToPlaylist() {
+	moreOpen.value = false;
 	if (current.value) void openModal(AddToPlaylistModal, { props: { itemId: current.value.id, title: current.value.title } }).catch(() => undefined);
 }
-function onVolume(event: Event) {
-	player.setVolume(Number((event.target as HTMLInputElement).value));
+
+function openEqualizer() {
+	moreOpen.value = false;
+	void openModal(AudioEqualizerModal, { group: "default" }).catch(() => undefined);
 }
+
+function selectSleepTimer(target: number | "end_of_track" | null) {
+	player.setSleepTimer(target);
+	moreOpen.value = false;
+}
+
+function toggleMute() {
+	if (volume.value > 0) {
+		lastNonZeroVolume.value = volume.value;
+		player.setVolume(0);
+	} else {
+		player.setVolume(lastNonZeroVolume.value || 1);
+	}
+}
+
+function onDocClick(event: MouseEvent) {
+	if (moreOpen.value && moreRoot.value && !moreRoot.value.contains(event.target as Node)) {
+		moreOpen.value = false;
+	}
+}
+
+function onKeydown(event: KeyboardEvent) {
+	if (event.key === "Escape") moreOpen.value = false;
+}
+
+onMounted(() => {
+	document.addEventListener("click", onDocClick);
+	window.addEventListener("keydown", onKeydown);
+});
+onBeforeUnmount(() => {
+	document.removeEventListener("click", onDocClick);
+	window.removeEventListener("keydown", onKeydown);
+});
 </script>
 
 <template>
-	<div v-if="visible && current" data-haptic
-		class="tv-mini-player fixed inset-x-0 bottom-[calc(var(--tabbar-height,0px)+0.5rem)] z-40 px-4 lg:bottom-0 lg:px-0"
-		role="region" :aria-label="t('music.player')">
+	<div
+		v-if="visible && current"
+		data-haptic
+		class="tv-mini-player fixed inset-x-0 bottom-[calc(var(--tabbar-height,0px)+0.5rem)] z-40 px-3 lg:bottom-3 lg:px-6"
+		role="region"
+		:aria-label="t('music.player')"
+	>
 		<div
-			class="rounded border border-white/10 bg-flixer-surface/95 shadow-2xl shadow-black/60 backdrop-blur-xl md:rounded-none md:border-x-0 md:border-b-0">
-			<div class="mx-auto flex max-w-[110rem] items-center gap-1 p-2 sm:gap-3 md:gap-6 md:px-6">
-				<div class="flex min-w-0 flex-1 items-center gap-2 md:w-1/4 md:flex-none md:gap-3">
-					<div class="size-9 shrink-0 overflow-hidden rounded bg-flixer-background md:size-12">
-						<AuthImage v-if="current.art" scope="library" :item-id="current.art.itemId"
-							:index="current.art.index" :version="current.art.version" :width="96" alt="" />
-					</div>
+			class="mx-auto max-w-6xl overflow-visible rounded-xl border border-white/12 bg-flixer-surface/85 shadow-[0_16px_48px_rgba(0,0,0,0.65)] backdrop-blur-2xl"
+		>
+			<div class="h-0.5 overflow-hidden rounded-t-xl bg-white/10 sm:hidden" aria-hidden="true">
+				<div class="h-full bg-flixer-accent transition-[width] duration-150" :style="{ width: `${progress}%` }"></div>
+			</div>
+
+			<div class="flex items-center justify-between gap-2 px-3 py-2 sm:gap-4 sm:px-4 sm:py-2.5 md:grid md:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] md:gap-6">
+				<!-- Left: Track Info -->
+				<div class="flex min-w-0 flex-1 items-center gap-3">
+					<Button
+						type="button"
+						class="size-10 shrink-0 overflow-hidden rounded-lg border-0 bg-flixer-background p-0 ring-1 ring-white/10 transition hover:bg-flixer-background hover:ring-white/25 md:size-11"
+						:aria-label="t('music.lyrics')"
+						@click="router.push({ name: 'lyrics' })"
+					>
+						<AuthImage
+							v-if="current.art"
+							scope="library"
+							:item-id="current.art.itemId"
+							:index="current.art.index"
+							:version="current.art.version"
+							:width="96"
+							alt=""
+						/>
+					</Button>
 					<div class="min-w-0">
-						<RouterLink v-if="current.albumId" :to="{ name: 'media-item', params: { id: current.albumId } }"
-							class="block truncate text-sm font-semibold text-white hover:underline">{{ current.title }}
+						<RouterLink
+							v-if="current.albumId"
+							:to="{ name: 'media-item', params: { id: current.albumId } }"
+							class="block truncate text-sm font-semibold text-white hover:underline"
+						>
+							{{ current.title }}
 						</RouterLink>
 						<p v-else class="truncate text-sm font-semibold text-white">{{ current.title }}</p>
-						<RouterLink v-if="current.artist && current.artistId && !player.error.value"
+						<RouterLink
+							v-if="current.artist && current.artistId && !player.error.value"
 							:to="{ name: 'person', params: { id: current.artistId } }"
-							class="block truncate text-xs text-flixer-muted hover:text-white hover:underline">{{
-								current.artist }}</RouterLink>
-						<p v-else class="truncate text-xs text-flixer-muted">{{ player.error.value ? t("music.error") :
-							(current.artist ?? current.album ?? "") }}</p>
+							class="block truncate text-xs text-flixer-muted hover:text-white hover:underline"
+						>
+							{{ current.artist }}
+						</RouterLink>
+						<p v-else class="truncate text-xs text-flixer-muted">
+							{{ player.error.value ? t("music.error") : (current.artist ?? current.album ?? "") }}
+						</p>
 					</div>
 				</div>
 
-				<div class="flex flex-col items-center gap-1 md:flex-1">
-					<div class="flex items-center gap-1 sm:gap-3">
-						<button type="button"
-							class="hidden size-9 place-items-center rounded transition hover:bg-white/10 sm:grid"
-							:class="shuffle ? 'text-flixer-accent' : 'text-white'" :aria-pressed="shuffle"
-							:aria-label="t('music.shuffle')" @click="player.toggleShuffle()">
-							<Icon icon="lucide:shuffle" class="size-5" aria-hidden="true" />
-						</button>
-						<button type="button"
-							class="grid size-7 place-items-center rounded text-white transition hover:bg-white/10 sm:size-8 md:size-9"
-							:aria-label="t('music.previous')" @click="player.previous()">
-							<Icon icon="lucide:skip-back" class="size-5" aria-hidden="true" />
-						</button>
-						<button type="button"
-							class="grid size-8 place-items-center rounded bg-white text-flixer-background transition hover:bg-white/85 sm:size-9 md:size-10"
-							:aria-label="isPlaying ? t('music.pause') : t('music.play')" @click="player.toggle()">
-							<span v-if="isLoading"
+				<!-- Center: Transport & Seek -->
+				<div class="flex flex-col items-center gap-1.5">
+					<div class="flex items-center gap-1 sm:gap-2">
+						<UiButton
+							variant="ghost"
+							size="icon-sm"
+							pill
+							icon="lucide:shuffle"
+							class="hidden sm:grid"
+							:class="shuffle ? 'text-flixer-accent' : 'text-white/60 hover:text-white'"
+							:aria-pressed="shuffle"
+							:aria-label="t('music.shuffle')"
+							@click="player.toggleShuffle()"
+						/>
+						<UiButton
+							variant="ghost"
+							size="icon-sm"
+							pill
+							icon="lucide:skip-back"
+							class="text-white/85"
+							:aria-label="t('music.previous')"
+							@click="player.previous()"
+						/>
+						<Button
+							type="button"
+							class="grid size-9 place-items-center rounded-full border-0 bg-white p-0 text-flixer-background shadow-md transition hover:scale-105 hover:bg-white/90 active:scale-95"
+							:aria-label="isPlaying ? t('music.pause') : t('music.play')"
+							@click="player.toggle()"
+						>
+							<span
+								v-if="isLoading"
 								class="size-4 animate-spin rounded-full border-2 border-flixer-background/30 border-t-flixer-background"
-								aria-hidden="true"></span>
-							<Icon v-else-if="isPlaying" icon="lucide:pause" class="size-5" aria-hidden="true" />
-							<Icon v-else icon="lucide:play" class="size-5" aria-hidden="true" />
-						</button>
-						<button type="button"
-							class="grid size-7 place-items-center rounded text-white transition hover:bg-white/10 disabled:opacity-40 sm:size-8 md:size-9"
-							:disabled="!player.hasNext.value" :aria-label="t('music.next')" @click="player.next()">
-							<Icon icon="lucide:skip-forward" class="size-5" aria-hidden="true" />
-						</button>
-						<button type="button"
-							class="hidden size-9 place-items-center rounded transition hover:bg-white/10 sm:grid"
-							:class="repeat === 'off' ? 'text-white' : 'text-flixer-accent'"
+								aria-hidden="true"
+							></span>
+							<Icon v-else-if="isPlaying" icon="lucide:pause" class="size-4" aria-hidden="true" />
+							<Icon v-else icon="lucide:play" class="size-4 translate-x-px" aria-hidden="true" />
+						</Button>
+						<UiButton
+							variant="ghost"
+							size="icon-sm"
+							pill
+							icon="lucide:skip-forward"
+							class="text-white/85 disabled:opacity-35"
+							:disabled="!player.hasNext.value"
+							:aria-label="t('music.next')"
+							@click="player.next()"
+						/>
+						<UiButton
+							variant="ghost"
+							size="icon-sm"
+							pill
+							:icon="repeat === 'one' ? 'lucide:repeat-1' : 'lucide:repeat'"
+							class="hidden sm:grid"
+							:class="repeat === 'off' ? 'text-white/60 hover:text-white' : 'text-flixer-accent'"
 							:aria-label="repeat === 'one' ? t('music.repeatOne') : repeat === 'all' ? t('music.repeatAll') : t('music.repeat')"
-							@click="player.cycleRepeat()">
-							<Icon :icon="repeat === 'one' ? 'lucide:repeat-1' : 'lucide:repeat'" class="size-5"
-								aria-hidden="true" />
-						</button>
+							@click="player.cycleRepeat()"
+						/>
 					</div>
-					<div class="hidden w-full max-w-xl items-center gap-2 text-xs text-flixer-muted sm:flex">
-						<span class="w-10 text-right tabular-nums">{{ formatTime(currentTime) }}</span>
-						<input type="range" min="0" max="100" step="0.1"
-							class="h-1 flex-1 cursor-pointer accent-flixer-accent" :aria-label="t('music.seek')"
-							:value="progress" @input="onSeek" />
-						<span class="w-10 tabular-nums">{{ formatTime(duration) }}</span>
+
+					<div class="hidden w-[22rem] max-w-[36vw] items-center gap-2 text-[11px] text-flixer-muted sm:flex">
+						<span class="w-9 text-right tabular-nums">{{ formatTime(currentTime) }}</span>
+						<Slider
+							:min="0"
+							:max="100"
+							:step="0.1"
+							:value="progress"
+							class="group flex-1"
+							@value-change="value => typeof value === 'number' && player.seek((value / 100) * duration)"
+						>
+							<SliderControl class="h-3 cursor-pointer">
+								<SliderTrack class="h-1 rounded-full bg-white/15 transition-all group-hover:h-1.5">
+									<SliderIndicator class="rounded-full bg-flixer-accent" />
+									<SliderThumb :aria-label="t('music.seek')" class="size-3 rounded-full border-0 bg-white opacity-0 shadow transition-opacity group-hover:opacity-100" />
+								</SliderTrack>
+							</SliderControl>
+						</Slider>
+						<span class="w-9 tabular-nums">{{ formatTime(duration) }}</span>
 					</div>
 				</div>
 
-				<div class="flex items-center justify-end gap-0.5 sm:gap-1 md:w-1/4">
-					<AudioBitrateSelect compact />
-					<button type="button"
-						class="hidden size-8 place-items-center rounded text-white transition hover:bg-white/10 sm:grid md:size-9"
-						:aria-label="t('social.addToPlaylistFor', { title: current.title })"
-						:title="t('social.addToPlaylist')" @click="addCurrentToPlaylist">
-						<Icon icon="lucide:plus" class="size-5" aria-hidden="true" />
-					</button>
-					<button v-if="canParty" type="button"
-						class="hidden size-8 place-items-center rounded transition hover:bg-white/10 disabled:opacity-60 sm:grid md:size-9"
-						:class="hostingListen ? 'text-flixer-accent' : 'text-white'" :disabled="partyBusy"
-						:aria-label="hostingListen ? t('party.copyLink') : t('party.startListen')"
-						:title="hostingListen ? t('party.copyLink') : t('party.startListen')" @click="onParty">
-						<Icon icon="lucide:users-round" class="size-5" aria-hidden="true" />
-					</button>
-					<button type="button"
-						class="grid size-7 place-items-center rounded text-sm font-semibold text-white transition hover:bg-white/10 sm:size-8 md:h-9 md:w-auto md:px-3"
-						:aria-label="t('music.lyrics')" @click="router.push({ name: 'lyrics' })">
-						<Icon icon="lucide:list-music" class="size-5 md:hidden" aria-hidden="true" />
-						<span class="hidden md:inline">{{ t("music.lyrics") }}</span>
-					</button>
-					<input v-if="isTvMode" type="range" min="0" max="1" step="0.01"
-						class="hidden h-1 w-24 cursor-pointer accent-flixer-accent lg:block"
-						:aria-label="t('music.volume')" :value="volume" @input="onVolume" />
-					<Slider v-else :min="0" :max="1" :step="0.01" :value="volume"
-						class="hidden w-24 min-w-0 lg:flex"
-						@value-change="value => typeof value === 'number' && player.setVolume(value)">
-						<SliderControl class="h-1 cursor-pointer">
-							<SliderTrack class="h-1 rounded-full bg-[#efefef]">
-								<SliderIndicator class="bg-flixer-accent" />
-								<SliderThumb :aria-label="t('music.volume')" class="size-4 rounded-full border-0 bg-flixer-accent" />
-							</SliderTrack>
-						</SliderControl>
-					</Slider>
-					<button type="button"
-						class="grid size-7 place-items-center rounded text-flixer-muted transition hover:bg-white/10 hover:text-white sm:size-8 md:size-9"
-						:aria-label="t('music.close')" @click="player.stop()">
-						<Icon icon="lucide:x" class="size-4" aria-hidden="true" />
-					</button>
+				<!-- Right: Essential Controls + Overflow Menu -->
+				<div class="flex items-center justify-end gap-1">
+					<UiButton
+						variant="ghost"
+						size="icon-sm"
+						pill
+						icon="lucide:mic-2"
+						class="text-white/75"
+						:aria-label="t('music.lyrics')"
+						:title="t('music.lyrics')"
+						@click="router.push({ name: 'lyrics' })"
+					/>
+
+					<UiButton
+						variant="ghost"
+						size="icon-sm"
+						pill
+						icon="lucide:list-ordered"
+						:class="queueOpen ? 'bg-white/10 text-flixer-accent' : 'text-white/75'"
+						:aria-label="t('music.queue')"
+						:title="t('music.queue')"
+						@click="queueOpen = !queueOpen"
+					/>
+
+					<div class="hidden items-center gap-1.5 pl-1 lg:flex">
+						<UiButton
+							variant="ghost"
+							size="icon-sm"
+							pill
+							:icon="volume === 0 ? 'lucide:volume-x' : volume < 0.5 ? 'lucide:volume-1' : 'lucide:volume-2'"
+							class="text-white/75"
+							:aria-label="t('music.volume')"
+							@click="toggleMute"
+						/>
+						<input
+							v-if="isTvMode"
+							type="range"
+							min="0"
+							max="1"
+							step="0.01"
+							class="h-1 w-20 cursor-pointer accent-flixer-accent"
+							:aria-label="t('music.volume')"
+							:value="volume"
+							@input="(e) => player.setVolume(Number((e.target as HTMLInputElement).value))"
+						/>
+						<Slider
+							v-else
+							:min="0"
+							:max="1"
+							:step="0.01"
+							:value="volume"
+							class="group w-20 min-w-0"
+							@value-change="value => typeof value === 'number' && player.setVolume(value)"
+						>
+							<SliderControl class="h-3 cursor-pointer">
+								<SliderTrack class="h-1 rounded-full bg-white/15">
+									<SliderIndicator class="rounded-full bg-white group-hover:bg-flixer-accent" />
+									<SliderThumb :aria-label="t('music.volume')" class="size-3 rounded-full border-0 bg-white opacity-0 transition-opacity group-hover:opacity-100" />
+								</SliderTrack>
+							</SliderControl>
+						</Slider>
+					</div>
+
+					<div ref="moreRoot" class="relative">
+						<UiButton
+							variant="ghost"
+							size="icon-sm"
+							pill
+							icon="lucide:ellipsis"
+							:class="moreOpen || player.musicSettings.value.eqEnabled || player.sleepTimerMode.value ? 'text-flixer-accent' : 'text-white/75'"
+							:aria-label="t('home.nav.more')"
+							:aria-expanded="moreOpen"
+							aria-haspopup="menu"
+							@click="moreOpen = !moreOpen"
+						/>
+
+						<div
+							v-if="moreOpen"
+							role="menu"
+							class="absolute bottom-full right-0 mb-3 w-64 rounded-xl border border-white/12 bg-flixer-surface/95 p-2 text-xs text-white shadow-2xl backdrop-blur-2xl"
+						>
+							<Button type="button" role="menuitem" class="flex h-auto w-full items-center justify-between rounded-lg border-0 bg-transparent px-3 py-2 text-left font-normal hover:bg-white/10" @click="openEqualizer">
+								<span class="flex items-center gap-2.5">
+									<Icon icon="lucide:sliders-horizontal" class="size-4 text-flixer-muted" aria-hidden="true" />
+									{{ t("music.audioEffects") }}
+								</span>
+								<span v-if="player.musicSettings.value.eqEnabled" class="size-2 rounded-full bg-flixer-accent"></span>
+							</Button>
+
+							<Button type="button" role="menuitem" class="flex h-auto w-full items-center justify-start gap-2.5 rounded-lg border-0 bg-transparent px-3 py-2 text-left font-normal hover:bg-white/10" @click="addCurrentToPlaylist">
+								<Icon icon="lucide:plus" class="size-4 text-flixer-muted" aria-hidden="true" />
+								{{ t("social.addToPlaylist") }}
+							</Button>
+
+							<Button
+								v-if="canParty"
+								type="button"
+								role="menuitem"
+								:disabled="partyBusy"
+								class="flex h-auto w-full items-center justify-start gap-2.5 rounded-lg border-0 bg-transparent px-3 py-2 text-left font-normal hover:bg-white/10 disabled:opacity-50"
+								@click="onParty"
+							>
+								<Icon icon="lucide:users-round" class="size-4" :class="hostingListen ? 'text-flixer-accent' : 'text-flixer-muted'" aria-hidden="true" />
+								{{ hostingListen ? t("party.copyLink") : t("party.startListen") }}
+							</Button>
+
+							<div class="my-1.5 border-t border-white/10 pt-1.5">
+								<p class="px-3 py-1 text-[11px] font-semibold uppercase tracking-wider text-flixer-muted">{{ t("music.audioQuality") }}</p>
+								<div class="flex flex-wrap gap-1 px-2 py-1">
+									<UiButton
+										:variant="player.audioBitrate.value === ORIGINAL_AUDIO_QUALITY ? 'accent' : 'secondary'"
+										size="xs"
+										class="h-6 px-2 text-[11px]"
+										@click="player.setAudioBitrate(ORIGINAL_AUDIO_QUALITY)"
+									>
+										{{ t("music.audioOriginal") }}
+									</UiButton>
+									<UiButton
+										v-for="bitrate in AUDIO_BITRATES"
+										:key="bitrate"
+										:variant="player.audioBitrate.value === bitrate ? 'accent' : 'secondary'"
+										size="xs"
+										class="h-6 px-2 text-[11px]"
+										@click="player.setAudioBitrate(bitrate)"
+									>
+										{{ bitrate }}k
+									</UiButton>
+								</div>
+							</div>
+
+							<div class="my-1.5 border-t border-white/10 pt-1.5">
+								<p class="px-3 py-1 text-[11px] font-semibold uppercase tracking-wider text-flixer-muted">{{ t("music.sleepTimer") }}</p>
+								<div class="flex flex-wrap gap-1 px-2 py-1">
+									<UiButton v-for="mins in [15, 30, 60]" :key="mins" variant="secondary" size="xs" class="h-6 px-2 text-[11px]" @click="selectSleepTimer(mins)">
+										{{ mins }}m
+									</UiButton>
+									<UiButton variant="secondary" size="xs" class="h-6 px-2 text-[11px]" @click="selectSleepTimer('end_of_track')">
+										{{ t("music.endOfTrack") }}
+									</UiButton>
+									<UiButton v-if="player.sleepTimerMode.value" variant="ghost" size="xs" class="h-6 bg-flixer-accent/20 px-2 text-[11px] text-flixer-accent hover:bg-flixer-accent/30" @click="selectSleepTimer(null)">
+										{{ t("music.cancelSleepTimer") }}
+									</UiButton>
+								</div>
+							</div>
+						</div>
+					</div>
+
+					<UiButton
+						variant="ghost"
+						size="icon-sm"
+						pill
+						icon="lucide:x"
+						:aria-label="t('music.close')"
+						@click="player.stop()"
+					/>
 				</div>
-			</div>
-			<div class="h-0.5 bg-white/10 sm:hidden" aria-hidden="true">
-				<div class="h-full bg-flixer-accent" :style="{ width: `${progress}%` }"></div>
 			</div>
 		</div>
+		<MusicQueueDrawer v-if="queueOpen" @close="queueOpen = false" />
 	</div>
 </template>
 

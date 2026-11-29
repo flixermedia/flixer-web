@@ -1,11 +1,13 @@
 <script setup lang="ts">
 import { Button } from '@ui-sdk/vue/button'
+import { Input } from '@ui-sdk/vue/input'
 import { ModalContent, ModalDescription, ModalRoot, ModalTitle, useModalContext } from '@kolirt/vue-modal'
 import { onMounted, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { browseMediaFolders, listMediaLibraries, listMediaRoots, type MediaLibrary, type MediaRoot } from '../../api'
 import { describeRequestError } from '../../composables/useProfile'
 import { catchError } from '../../utils/catchError'
+import UiCheckbox from '../ui/UiCheckbox.vue'
 
 export interface PickedFolder {
   rootId: string
@@ -189,7 +191,7 @@ onMounted(async () => {
 
       <template v-else>
         <form class="mt-5 flex shrink-0 gap-2" @submit.prevent="browseToInput">
-          <input v-model="pathInput" type="text" :aria-label="t('admin.libraries.folderPath')" class="min-w-0 flex-1 rounded border border-flixer-border bg-flixer-background px-3 py-2 text-sm text-flixer-text outline-none transition focus:border-flixer-accent" @keydown.enter.prevent="browseToInput" />
+          <Input v-model="pathInput" :aria-label="t('admin.libraries.folderPath')" class="h-auto min-w-0 flex-1 rounded border border-flixer-border bg-flixer-background px-3 py-2 text-sm text-flixer-text outline-none transition focus:border-flixer-accent" @keydown.enter.prevent="browseToInput" />
           <Button type="submit" class="h-auto shrink-0 rounded border border-flixer-border bg-transparent px-4 py-2 text-sm font-medium text-flixer-text transition hover:bg-white/10 disabled:opacity-50" :disabled="loading">{{ t('admin.libraries.browse') }}</Button>
         </form>
 
@@ -216,7 +218,7 @@ onMounted(async () => {
           <ul class="min-h-0 flex-1 overflow-y-auto p-2" :aria-label="t('admin.libraries.currentFolder')">
             <li v-if="loading && directories.length === 0" class="px-3 py-4 text-sm text-flixer-muted" role="status">{{ t('admin.libraries.browseLoading') }}</li>
             <li v-for="name in directories" :key="name" class="flex items-center gap-2 rounded px-2 py-1 transition hover:bg-white/5">
-              <input type="checkbox" class="size-4 shrink-0 accent-flixer-accent" :checked="selectedPaths.includes(path ? `${path}/${name}` : name)" :disabled="!allowed(path ? `${path}/${name}` : name) || loading" :aria-label="t('admin.libraries.selectFolderName', { folder: name })" @click.stop @change="toggleFolder(name)" />
+              <UiCheckbox :model-value="selectedPaths.includes(path ? `${path}/${name}` : name)" :disabled="!allowed(path ? `${path}/${name}` : name) || loading" :aria-label="t('admin.libraries.selectFolderName', { folder: name })" @click.stop @update:model-value="toggleFolder(name)" />
               <Icon icon="lucide:folder" class="size-5 shrink-0 text-flixer-muted" aria-hidden="true" />
               <Button type="button" class="block h-auto min-w-0 flex-1 truncate rounded-none border-0 bg-transparent px-0 py-1 text-left text-sm text-flixer-text transition hover:bg-transparent hover:text-flixer-accent disabled:opacity-50" :disabled="loading" @click="open(name)">{{ name }}</Button>
               <span v-if="membership(fullPath(path ? `${path}/${name}` : name)).inside" class="text-xs text-flixer-accent">{{ t('admin.libraries.inLibraries', { libraries: membership(fullPath(path ? `${path}/${name}` : name)).inside }) }}</span>

@@ -97,8 +97,9 @@ export const Controls: Story = {
 		expect(document.querySelector('img[src^="data:image/png"]')).toBeNull();
 		socket.receive({ type: "preview-response", requestId: request.requestId, dataUrl: "data:image/png;base64,iVBORw0KGgo=" });
 		await waitFor(() => expect(document.querySelector('img[src^="data:image/png"]')).not.toBeNull());
-		await fireEvent.change(seek, { target: { value: "65" } });
-		expect(commands()).toEqual([{ action: "seek", position: 65 }]);
+		seek.focus();
+		await userEvent.keyboard("{ArrowRight}");
+		expect(commands()).toEqual([{ action: "seek", position: 65.25 }]);
 		await userEvent.click(page.getByRole("button", { name: "Seek to Arrival" }));
 		const play = page.getByRole("button", { name: "Play on Living room" });
 		const result = await createAgent().act({ steps: [{ ref: "Play on Living room", action: "press" }] });
@@ -110,7 +111,7 @@ export const Controls: Story = {
 		await userEvent.click(page.getByRole("button", { name: "Forward 10 seconds" }));
 		await userEvent.click(page.getByRole("button", { name: "Skip Skip Intro" }));
 		expect(commands()).toEqual([
-			{ action: "seek", position: 65 }, { action: "seek", position: 60 }, { action: "play" },
+			{ action: "seek", position: 65.25 }, { action: "seek", position: 60 }, { action: "play" },
 			{ action: "seek", position: 20 }, { action: "seek", position: 40 }, { action: "seek", position: 40 },
 		]);
 		await userEvent.click(page.getByRole("button", { name: "Volume" }));
@@ -118,10 +119,12 @@ export const Controls: Story = {
 		expect(commands().at(-1)).toEqual({ action: "volume", volume: 0, muted: true });
 		await userEvent.click(page.getByRole("button", { name: "Playback Settings" }));
 		expect(page.queryByRole("slider", { name: "Volume" })).not.toBeInTheDocument();
-		await userEvent.selectOptions(page.getByRole("combobox", { name: "Audio stream" }), "1");
+		await userEvent.click(page.getByRole("combobox", { name: "Audio stream" }));
+		await userEvent.click(await page.findByRole("option", { name: "French" }));
 		expect(commands().at(-1)).toEqual({ action: "audio-track", index: 1 });
 		await userEvent.click(page.getByRole("button", { name: "Playback Settings" }));
-		await userEvent.selectOptions(page.getByRole("combobox", { name: "Subtitles" }), "en");
+		await userEvent.click(page.getByRole("combobox", { name: "Subtitles" }));
+		await userEvent.click(await page.findByRole("option", { name: "English" }));
 		expect(commands().at(-1)).toEqual({ action: "subtitle", id: "en" });
 		expect(socket.messages.filter((message) => message.type === "command").every((message) => message.targetClientId === "living-room")).toBe(true);
 		const updated = device();

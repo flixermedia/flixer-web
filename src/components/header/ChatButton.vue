@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { Icon } from '@iconify/vue'
+import { Button } from '@ui-sdk/vue/button'
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { RouterLink, useRoute, useRouter } from 'vue-router'
@@ -76,7 +77,7 @@ function toggle() {
 
 function selectConversation(conv: ChatConversation) {
   open.value = false
-  if (route.name === 'chat') {
+  if (route.name === 'chat' || (typeof window !== 'undefined' && window.innerWidth < 1024)) {
     void router.push({ name: 'chat', params: { id: conv.id } })
     return
   }
@@ -127,9 +128,10 @@ onBeforeUnmount(() => {
 
 <template>
   <div class="relative">
-    <button
+    <Button
       type="button"
       :class="buttonClass"
+      class="border-0 bg-transparent p-0"
       :aria-label="total ? t('chat.unreadLabel', { count: total }) : t('chat.title')"
       :aria-expanded="open"
       :title="t('chat.title')"
@@ -138,24 +140,30 @@ onBeforeUnmount(() => {
       <Icon icon="lucide:message-circle" class="size-5" aria-hidden="true" />
       <span
         v-if="total"
-        class="absolute right-1 top-1 grid min-w-4 place-items-center rounded bg-flixer-accent px-1 text-[10px] font-bold leading-4 text-flixer-background"
+        class="absolute right-0.5 top-0.5 grid min-w-4 place-items-center rounded-full bg-flixer-accent px-1 text-[10px] font-bold leading-4 text-flixer-background"
       >
         {{ total > 99 ? '99+' : total }}
       </span>
-    </button>
+    </Button>
 
     <div v-if="open" class="fixed inset-0 z-40" @click="open = false" />
 
-    <div
-      v-if="open"
-      class="absolute right-0 top-full z-50 mt-2 w-80 overflow-hidden rounded border border-flixer-border bg-flixer-surface shadow-2xl shadow-black/50"
-      role="menu"
+    <Transition
+      enter-active-class="transition duration-150 ease-out"
+      enter-from-class="translate-y-1 opacity-0"
+      leave-active-class="transition duration-100 ease-in"
+      leave-to-class="translate-y-1 opacity-0"
     >
-      <div class="flex items-center justify-between border-b border-flixer-border bg-flixer-background/80 px-3.5 py-2.5">
-        <span class="text-xs font-semibold text-white">{{ t('chat.title') }}</span>
+      <div
+        v-if="open"
+        class="absolute right-0 top-full z-50 mt-3 w-80 origin-top-right overflow-hidden rounded-xl border border-white/12 bg-flixer-surface/95 shadow-2xl shadow-black/70 backdrop-blur-2xl"
+        role="menu"
+      >
+      <div class="flex items-center justify-between border-b border-white/10 px-4 py-3">
+        <span class="text-sm font-semibold text-white">{{ t('chat.title') }}</span>
         <RouterLink
           to="/chat"
-          class="text-[11px] font-medium text-flixer-accent hover:underline"
+          class="text-xs font-medium text-flixer-accent hover:underline"
           @click="open = false"
         >
           Open all
@@ -169,15 +177,15 @@ onBeforeUnmount(() => {
         <p v-else-if="!conversations.length" class="p-4 text-center text-xs text-flixer-muted">
           No conversations yet.
         </p>
-        <button
+        <Button
           v-for="conv in conversations"
           :key="conv.id"
           type="button"
           role="menuitem"
-          class="flex w-full items-center gap-2.5 rounded p-2 text-left transition hover:bg-white/[0.06]"
+          class="flex h-auto w-full items-center gap-2.5 rounded-lg border-0 bg-transparent px-2.5 py-2 text-left font-normal transition hover:bg-white/[0.08]"
           @click="selectConversation(conv)"
         >
-          <span class="relative grid size-8 shrink-0 place-items-center rounded bg-flixer-primary/25 text-xs font-bold text-white">
+          <span class="relative grid size-9 shrink-0 place-items-center rounded-full bg-flixer-primary/25 text-xs font-bold text-white">
             {{ (conversationTitle(conv, profile?.username) || '?').slice(0, 1).toUpperCase() }}
             <span
               v-if="directPeerStatus(conv)"
@@ -207,8 +215,9 @@ onBeforeUnmount(() => {
               </span>
             </span>
           </span>
-        </button>
+        </Button>
       </div>
     </div>
+    </Transition>
   </div>
 </template>

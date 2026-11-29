@@ -1,6 +1,8 @@
 <script setup lang="ts">
 import { Button } from '@ui-sdk/vue/button'
 import { Input } from '@ui-sdk/vue/input'
+import { Textarea } from '@ui-sdk/vue/textarea'
+import UiButton from '../components/ui/UiButton.vue'
 import { openModal } from '@kolirt/vue-modal'
 import { Capacitor, type PluginListenerHandle } from '@capacitor/core'
 import { Keyboard } from '@capacitor/keyboard'
@@ -12,14 +14,14 @@ import MailList from '../components/chat/MailList.vue'
 import MailReader from '../components/chat/MailReader.vue'
 import PartyChat from '../components/party/PartyChat.vue'
 import NewChatModal from '../components/chat/NewChatModal.vue'
-import MobileTabBar from '../components/home/MobileTabBar.vue'
 import Skeleton from '../components/ui/Skeleton.vue'
+import InfiniteScrollSentinel from '../components/ui/InfiniteScrollSentinel.vue'
 import UserAvatar from '../components/ui/UserAvatar.vue'
-import { getMobileTabs } from '../composables/homeNav'
 import { confirmAction } from '../composables/confirm'
+import { useWindowedList } from '../composables/useWindowedList'
 import { refreshChatCallAvailability, useChatCall } from '../composables/useChatCall'
 import { decryptChatMessages, initializeChatMlsDevice, sendEncryptedChatMessage } from '../composables/chatMlsClient'
-import { conversationTitle, getUserPresence, maybeChimeForMessage, onChatEvent, presenceDotClass, useChatUnread, viewingChat, type ChatEvent } from '../composables/useChat'
+import { conversationTitle, getUserPresence, maybeChimeForMessage, onChatEvent, presenceDotClass, useChatFeature, useChatUnread, viewingChat, type ChatEvent } from '../composables/useChat'
 import { describeRequestError, useProfile } from '../composables/useProfile'
 import { useParty } from '../composables/useParty'
 import { useMailbox } from '../composables/useMailbox'
@@ -84,14 +86,14 @@ function onPriorityKey(event: KeyboardEvent) {
 onBeforeUnmount(() => {
   if (partyMode.value) party.setChatOpen(false)
 })
-const mobileTabs = computed(getMobileTabs)
 const { profile, load: loadProfile } = useProfile()
 const unread = useChatUnread()
+const { chatEnabled } = useChatFeature()
 
 const conversations = ref<SupportChatConversation[]>([])
 const searchQuery = ref('')
 const chatFilter = ref<'all' | 'unread' | 'groups' | 'support'>('all')
-const detailsOpen = ref(true)
+const detailsOpen = ref(typeof window === 'undefined' ? true : window.innerWidth >= 1280)
 const detailsSection = ref<'info' | 'privacy' | null>('info')
 const filteredConversations = computed(() => {
   const q = searchQuery.value.trim().toLowerCase()
@@ -105,6 +107,11 @@ const filteredConversations = computed(() => {
     return name.includes(q) || last.includes(q)
   })
 })
+const {
+  visibleItems: visibleConversations,
+  hasMore: hasMoreConversations,
+  setSentinel: setConversationsSentinel,
+} = useWindowedList(filteredConversations, 25)
 const listLoading = ref(true)
 const listFailed = ref(false)
 const chatCall = useChatCall()
@@ -129,7 +136,7 @@ const sendError = ref('')
 const infoOpen = ref(false)
 const renameDraft = ref('')
 const scroller = ref<HTMLElement | null>(null)
-const composer = ref<HTMLTextAreaElement | null>(null)
+const composer = ref<{ $el?: HTMLElement } | HTMLTextAreaElement | null>(null)
 const composerInsets = ref<{ paddingLeft?: string; paddingRight?: string }>({})
 
 // Keep the fixed chat frame above the keyboard on platforms where the viewport does not resize.
@@ -358,8 +365,11 @@ const fullTime = (iso: string) => new Date(iso).toLocaleString()
 function applyList(next: { conversations: ChatConversation[]; unread: number }) {
   conversations.value = next.conversations.map((conversation) => (conversation.id === props.id ? { ...conversation, unread: 0 } : conversation))
   unread.set(conversations.value.reduce((total, conversation) => total + conversation.unread, 0))
-  void decryptConversationPreviews(conversations.value)
 }
+
+watch(visibleConversations, (visible) => {
+  if (visible.length) void decryptConversationPreviews(visible)
+})
 
 async function refreshList(silent = true) {
   if (!silent) listLoading.value = true
@@ -666,7 +676,10 @@ async function send() {
     sendError.value = describeRequestError(error, t('chat.sendError'))
   } finally {
     sending.value = false
-    void nextTick(() => composer.value?.focus())
+    void nextTick(() => {
+      const el = composer.value instanceof HTMLElement ? composer.value : composer.value?.$el
+      el?.focus()
+    })
   }
 }
 
@@ -808,11 +821,6 @@ onMounted(() => {
   void loadProfile()
   void refreshList(false)
   stopEvents = onChatEvent(onEvent)
-  activePollTimer = setInterval(() => {
-    if (props.id && !document.hidden && !threadLoading.value) {
-      void pollThread(props.id, threadToken)
-    }
-  }, 4_000)
   compactScreen.addEventListener('change', onCompactScreenChange)
   window.addEventListener('resize', syncViewport)
   if (Capacitor.isNativePlatform()) {
@@ -883,10 +891,18 @@ onBeforeUnmount(() => {
 <template>
   <div class="min-h-screen overflow-x-hidden bg-flixer-background font-sans text-flixer-text">
     <main class="chat-main w-full pt-16">
+      <div v-if="!chatEnabled && !mailMode" class="mx-auto flex max-w-md flex-col items-center justify-center px-6 py-24 text-center">
+        <div class="mb-4 grid size-14 place-items-center rounded-full bg-white/5 text-flixer-muted">
+          <Icon icon="lucide:message-circle-off" class="size-6" aria-hidden="true" />
+        </div>
+        <h1 class="text-lg font-semibold text-white">{{ t('chat.title') }}</h1>
+        <p class="mt-2 text-sm text-flixer-muted">{{ t('admin.communications.chat.disabled') }}</p>
+      </div>
       <div
+        v-else
         class="chat-grid grid grid-rows-[minmax(0,1fr)] overflow-hidden bg-flixer-background lg:h-[calc(100dvh-4rem)]"
         :class="[
-          locked ? 'fixed inset-x-0 z-30 bg-flixer-background' : '',
+          locked ? 'fixed inset-x-0 z-30 bg-flixer-background' : 'relative',
           detailsOpen && (active || priorityMode) && !partyMode && !mailMode
             ? 'lg:grid-cols-[20rem_minmax(0,1fr)] xl:grid-cols-[20rem_minmax(0,1fr)_19.5rem]'
             : 'lg:grid-cols-[20rem_minmax(0,1fr)]',
@@ -895,32 +911,30 @@ onBeforeUnmount(() => {
       >
         <aside
           class="chat-pane flex min-h-0 flex-col border-flixer-border bg-flixer-surface/35 max-lg:absolute max-lg:inset-0 lg:border-r"
-          :class="hasSelection ? 'max-lg:-translate-x-1/4 max-lg:pointer-events-none max-lg:opacity-0' : ''"
+          :class="hasSelection ? 'max-lg:pointer-events-none max-lg:-translate-x-full' : ''"
           :inert="isCompact && hasSelection"
           :aria-label="t('chat.conversations')"
         >
           <div class="flex h-16 shrink-0 items-center justify-between gap-3 border-b border-flixer-border px-4">
             <h1 class="truncate text-xl font-bold tracking-tight text-white">{{ t('chat.title') }}</h1>
-            <button
+            <UiButton
               v-if="mailMode && mail.mailbox.value?.address"
-              type="button"
-              class="grid size-9 shrink-0 place-items-center rounded bg-white/[0.08] text-white transition hover:bg-white/15 focus-visible:outline focus-visible:outline-2 focus-visible:outline-flixer-accent"
+              variant="secondary"
+              size="icon-md"
+              icon="lucide:copy"
               :title="`${t('inbox.copyAddress')}: ${mail.mailbox.value.address}`"
               :aria-label="t('inbox.copyAddress')"
               @click="mail.copyAddress"
-            >
-              <Icon icon="lucide:copy" class="size-4" aria-hidden="true" />
-            </button>
-            <button
+            />
+            <UiButton
               v-else-if="!mailMode"
-              type="button"
-              class="grid size-9 shrink-0 place-items-center rounded bg-white/[0.08] text-white transition hover:bg-white/15 focus-visible:outline focus-visible:outline-2 focus-visible:outline-flixer-accent"
+              variant="secondary"
+              size="icon-md"
+              icon="lucide:square-pen"
               :title="t('chat.new')"
               :aria-label="t('chat.new')"
               @click="newChat"
-            >
-              <Icon icon="lucide:square-pen" class="size-4" aria-hidden="true" />
-            </button>
+            />
             <span v-else class="size-9 shrink-0" aria-hidden="true" />
           </div>
 
@@ -942,7 +956,7 @@ onBeforeUnmount(() => {
           <div v-if="!mailMode" class="flex items-center gap-2 border-b border-white/10 px-3 py-2.5">
             <label class="flex min-w-0 flex-1 items-center gap-2 rounded bg-white/5 px-3 py-2 text-sm text-flixer-text focus-within:ring-1 focus-within:ring-flixer-accent">
               <Icon icon="lucide:search" class="size-4 shrink-0 text-flixer-muted" aria-hidden="true" />
-              <input
+              <Input
                 v-model="searchQuery"
                 type="search"
                 :placeholder="t('common.search', 'Search conversations…')"
@@ -950,17 +964,16 @@ onBeforeUnmount(() => {
                 class="h-auto min-w-0 flex-1 border-0 bg-transparent p-0 text-sm text-flixer-text outline-none placeholder:text-flixer-muted"
               />
             </label>
-            <button
-              type="button"
-              class="grid size-9 shrink-0 place-items-center rounded border-0 bg-transparent p-0 transition hover:bg-white/10"
+            <UiButton
+              variant="ghost"
+              size="icon-md"
+              icon="lucide:list-filter"
               :class="chatFilter === 'unread' ? 'bg-white/10 text-flixer-accent' : 'text-flixer-muted'"
               :aria-pressed="chatFilter === 'unread'"
               :aria-label="t('inbox.unreadOnly')"
               :title="t('inbox.unreadOnly')"
               @click="chatFilter = chatFilter === 'unread' ? 'all' : 'unread'"
-            >
-              <Icon icon="lucide:list-filter" class="size-4" aria-hidden="true" />
-            </button>
+            />
           </div>
 
           <MailList v-if="mailMode" />
@@ -979,7 +992,7 @@ onBeforeUnmount(() => {
               <Icon icon="lucide:message-circle" class="size-5" aria-hidden="true" />
             </div>
             <p class="text-sm text-flixer-muted">{{ t('chat.empty') }}</p>
-            <button type="button" class="rounded bg-flixer-accent px-4 py-2 text-xs font-bold text-flixer-background transition hover:brightness-110" @click="newChat">{{ t('chat.startChat') }}</button>
+            <UiButton variant="accent" size="sm" @click="newChat">{{ t('chat.startChat') }}</UiButton>
           </div>
           <div v-else-if="!filteredConversations.length && !prioritySupport.hasPrioritySupport.value && !party.party.value" class="p-8 text-center text-sm text-flixer-muted">
             No matching conversations.
@@ -1032,7 +1045,7 @@ onBeforeUnmount(() => {
               </RouterLink>
             </li>
 
-            <li v-for="conversation in filteredConversations" :key="conversation.id">
+            <li v-for="conversation in visibleConversations" :key="conversation.id">
               <RouterLink
                 :to="{ name: 'chat', params: { id: conversation.id } }"
                 class="flex items-center gap-3 rounded border px-2.5 py-3 transition motion-reduce:transition-none hover:bg-white/5 focus-visible:outline focus-visible:outline-2 focus-visible:outline-flixer-accent"
@@ -1059,6 +1072,9 @@ onBeforeUnmount(() => {
                 </span>
               </RouterLink>
             </li>
+            <li v-if="hasMoreConversations" class="list-none">
+              <InfiniteScrollSentinel :has-more="hasMoreConversations" :set-sentinel="setConversationsSentinel" />
+            </li>
           </ul>
         </aside>
 
@@ -1069,10 +1085,10 @@ onBeforeUnmount(() => {
           :aria-label="t('chat.thread')"
         >
           <div v-if="partyMode" class="flex min-h-0 flex-1 flex-col">
-            <button type="button" class="flex items-center gap-2 border-b border-flixer-border px-3 py-3 text-sm text-white/80 lg:hidden" @click="router.push({ name: 'chat' })">
+            <Button type="button" class="flex h-auto w-full justify-start gap-2 rounded-none border-0 border-b border-flixer-border bg-transparent px-3 py-3 text-sm font-normal text-white/80 hover:bg-white/5 lg:hidden" @click="router.push({ name: 'chat' })">
               <Icon icon="lucide:chevron-left" class="size-5" aria-hidden="true" />
               {{ t('chat.back') }}
-            </button>
+            </Button>
             <PartyChat class="min-h-0 flex-1" @close="router.push({ name: 'chat' })" />
           </div>
           <div v-else-if="priorityMode" class="chat-fade flex min-h-0 flex-1 flex-col">
@@ -1089,15 +1105,16 @@ onBeforeUnmount(() => {
                 <p class="truncate text-xs text-flixer-muted">{{ prioritySupport.roomOpen.value ? t('admin.prioritySupport.sessionActive') : t('admin.prioritySupport.readyToStart') }}</p>
               </div>
               <div class="flex shrink-0 items-center gap-1">
-                <button
-                  type="button"
-                  class="hidden size-9 place-items-center rounded text-flixer-accent transition hover:bg-white/10 xl:grid"
+                <UiButton
+                  variant="ghost"
+                  size="icon-md"
+                  icon="lucide:info"
+                  class="text-flixer-accent"
                   :class="detailsOpen ? 'bg-white/10' : ''"
                   aria-label="Conversation details"
+                  :aria-expanded="detailsOpen"
                   @click="detailsOpen = !detailsOpen"
-                >
-                  <Icon icon="lucide:info" class="size-4.5" aria-hidden="true" />
-                </button>
+                />
               </div>
             </header>
 
@@ -1111,7 +1128,7 @@ onBeforeUnmount(() => {
               <div v-else-if="prioritySupport.messages.value.length === 0 && !prioritySupport.sessionEnded.value" class="mx-auto max-w-md py-12 text-center">
                 <p class="text-sm text-flixer-muted">{{ t('admin.prioritySupport.emptyConversation') }}</p>
               </div>
-              <template v-else>
+              <TransitionGroup v-else name="chat-msg" tag="div" class="space-y-1.5">
                 <div
                   v-for="(msg, idx) in prioritySupport.messages.value"
                   :key="msg.id"
@@ -1153,23 +1170,23 @@ onBeforeUnmount(() => {
                     </div>
                   </div>
                 </div>
-              </template>
+              </TransitionGroup>
             </div>
 
             <div v-if="prioritySupport.sessionEnded.value" class="border-t border-flixer-border bg-flixer-background px-4 py-3 text-center">
               <p class="text-xs font-medium text-flixer-muted">{{ t('admin.prioritySupport.sessionEnded') }}</p>
               <div class="mt-2 flex items-center justify-center gap-2">
-                <button type="button" class="rounded bg-flixer-accent px-4 py-1.5 text-xs font-bold text-flixer-background transition hover:brightness-110" @click="prioritySupport.startNewSession">
+                <UiButton variant="accent" size="xs" @click="prioritySupport.startNewSession">
                   {{ t('admin.prioritySupport.startNewSession') }}
-                </button>
-                <button
+                </UiButton>
+                <UiButton
                   v-if="prioritySupport.messages.value.length > 0"
-                  type="button"
-                  class="rounded border border-flixer-border bg-white/[0.06] px-4 py-1.5 text-xs font-semibold text-flixer-text transition hover:bg-white/10"
+                  variant="outline"
+                  size="xs"
                   @click="prioritySupport.downloadTranscript"
                 >
                   {{ t('admin.prioritySupport.downloadTranscript') }}
-                </button>
+                </UiButton>
               </div>
             </div>
 
@@ -1179,45 +1196,46 @@ onBeforeUnmount(() => {
                   <img :src="prioritySupport.pendingScreenshot.value.dataUrl" :alt="prioritySupport.pendingScreenshot.value.name" class="h-10 w-16 rounded object-cover" />
                   <span class="truncate text-xs text-flixer-text">{{ prioritySupport.pendingScreenshot.value.name }}</span>
                 </div>
-                <button type="button" class="rounded px-2.5 py-1 text-xs text-flixer-muted hover:bg-white/10 hover:text-white" @click="prioritySupport.clearScreenshot">{{ t('common.cancel') }}</button>
+                <UiButton variant="ghost" size="xs" @click="prioritySupport.clearScreenshot">{{ t('common.cancel') }}</UiButton>
               </div>
               <div class="flex items-center gap-1.5">
-                <button
-                  type="button"
-                  class="grid size-9 shrink-0 place-items-center rounded text-flixer-accent transition hover:bg-white/10 disabled:opacity-50"
+                <UiButton
+                  variant="ghost"
+                  size="icon-md"
+                  icon="lucide:file-text"
+                  class="text-flixer-accent"
                   :title="t('admin.prioritySupport.diagnosticsButton')"
                   :disabled="prioritySupport.isAttaching.value || prioritySupport.isSending.value"
                   @click="prioritySupport.attachDiagnostics(false)"
-                >
-                  <Icon icon="lucide:file-text" class="size-4.5" aria-hidden="true" />
-                </button>
-                <button
-                  type="button"
-                  class="grid size-9 shrink-0 place-items-center rounded text-flixer-accent transition hover:bg-white/10 disabled:opacity-50"
+                />
+                <UiButton
+                  variant="ghost"
+                  size="icon-md"
+                  icon="lucide:camera"
+                  class="text-flixer-accent"
                   :title="t('admin.prioritySupport.screenshotButton')"
                   :disabled="prioritySupport.isCapturingScreenshot.value || prioritySupport.isSending.value"
                   @click="prioritySupport.captureScreenshot"
-                >
-                  <Icon icon="lucide:camera" class="size-4.5" aria-hidden="true" />
-                </button>
+                />
                 <div class="flex min-w-0 flex-1 items-center rounded bg-white/[0.08] px-4 py-1.5 focus-within:ring-2 focus-within:ring-flixer-accent/40">
-                  <textarea
+                  <Textarea
                     v-model="prioritySupport.draft.value"
                     rows="1"
                     maxlength="2000"
-                    class="max-h-28 min-h-6 w-full resize-none bg-transparent text-sm text-white placeholder:text-flixer-muted focus:outline-none"
+                    class="max-h-28 min-h-6 w-full resize-none border-0 bg-transparent p-0 text-sm text-white placeholder:text-flixer-muted focus:outline-none"
                     :placeholder="t('admin.prioritySupport.placeholder')"
                     @keydown="onPriorityKey"
-                  ></textarea>
+                  />
                 </div>
-                <button
+                <UiButton
                   type="submit"
-                  class="grid size-9 shrink-0 place-items-center rounded text-flixer-accent transition hover:bg-white/10 disabled:opacity-35"
+                  variant="ghost"
+                  size="icon-md"
+                  icon="lucide:send-horizontal"
+                  class="text-flixer-accent disabled:opacity-35"
                   :aria-label="t('admin.prioritySupport.send')"
                   :disabled="prioritySupport.isSending.value || (!prioritySupport.draft.value.trim() && !prioritySupport.pendingScreenshot.value)"
-                >
-                  <Icon icon="lucide:send-horizontal" class="size-4.5" aria-hidden="true" />
-                </button>
+                />
               </div>
             </form>
           </div>
@@ -1229,10 +1247,9 @@ onBeforeUnmount(() => {
               </div>
               <p class="text-sm font-medium text-white">{{ t('chat.title') }}</p>
               <p class="text-xs leading-relaxed text-flixer-muted">{{ t('chat.selectPrompt') }}</p>
-              <button type="button" class="mt-1 flex items-center gap-1.5 rounded bg-flixer-accent px-4 py-2 text-xs font-bold text-flixer-background transition hover:brightness-110" @click="newChat">
-                <Icon icon="lucide:plus" class="size-3.5" aria-hidden="true" />
+              <UiButton variant="accent" size="sm" icon="lucide:plus" class="mt-1" @click="newChat">
                 {{ t('chat.startChat') }}
-              </button>
+              </UiButton>
             </div>
             <div v-else-if="threadMissing" class="m-auto p-6 text-center">
               <p class="text-sm text-flixer-muted">{{ t('chat.notFound') }}</p>
@@ -1269,28 +1286,20 @@ onBeforeUnmount(() => {
                   </div>
                   <span class="flex shrink-0 items-center gap-0.5">
                     <template v-if="active.kind === 'direct' && chatCall.available.value && canUseEncryptedChat">
-                      <button type="button" class="grid size-9 shrink-0 place-items-center rounded text-flixer-accent transition hover:bg-white/10 disabled:opacity-40" :disabled="chatCall.phase.value !== 'idle'" :aria-label="t('chat.call.audio')" :title="t('chat.call.audio')" @click="chatCall.startCall(active.id, false, title(active))">
-                        <Icon icon="lucide:phone" class="size-4.5" aria-hidden="true" />
-                      </button>
-                      <button type="button" class="grid size-9 shrink-0 place-items-center rounded text-flixer-accent transition hover:bg-white/10 disabled:opacity-40" :disabled="chatCall.phase.value !== 'idle'" :aria-label="t('chat.call.video')" :title="t('chat.call.video')" @click="chatCall.startCall(active.id, true, title(active))">
-                        <Icon icon="lucide:video" class="size-4.5" aria-hidden="true" />
-                      </button>
+                      <UiButton variant="ghost" size="icon-md" icon="lucide:phone" class="text-flixer-accent disabled:opacity-40" :disabled="chatCall.phase.value !== 'idle'" :aria-label="t('chat.call.audio')" :title="t('chat.call.audio')" @click="chatCall.startCall(active.id, false, title(active))" />
+                      <UiButton variant="ghost" size="icon-md" icon="lucide:video" class="text-flixer-accent disabled:opacity-40" :disabled="chatCall.phase.value !== 'idle'" :aria-label="t('chat.call.video')" :title="t('chat.call.video')" @click="chatCall.startCall(active.id, true, title(active))" />
                     </template>
-                    <button
-                      type="button"
-                      class="hidden size-9 shrink-0 place-items-center rounded text-flixer-accent transition hover:bg-white/10 xl:grid"
+                    <UiButton
+                      variant="ghost"
+                      size="icon-md"
+                      icon="lucide:info"
+                      class="text-flixer-accent"
                       :class="detailsOpen ? 'bg-white/10' : ''"
                       aria-label="Conversation details"
+                      :aria-expanded="detailsOpen"
                       @click="detailsOpen = !detailsOpen"
-                    >
-                      <Icon icon="lucide:info" class="size-4.5" aria-hidden="true" />
-                    </button>
-                    <button v-if="active.kind === 'direct' || isOwner || typeof active.supportChatOpen === 'boolean'" type="button" class="grid size-9 shrink-0 place-items-center rounded text-white/75 transition hover:bg-white/10 hover:text-red-400 xl:hidden" :aria-label="active.kind === 'group' ? t('chat.deleteGroup') : t('chat.deleteChat')" :title="active.kind === 'group' ? t('chat.deleteGroup') : t('chat.deleteChat')" @click="deleteActive">
-                      <Icon icon="lucide:trash" class="size-4.5" aria-hidden="true" />
-                    </button>
-                    <button v-if="active.kind === 'group' && !isSupportThread" type="button" class="grid size-9 shrink-0 place-items-center rounded text-flixer-accent transition hover:bg-white/10 xl:hidden" :class="infoOpen ? 'bg-white/10' : ''" :aria-label="t('chat.groupInfo')" :aria-expanded="infoOpen" @click="infoOpen = !infoOpen">
-                      <Icon icon="lucide:info" class="size-4.5" aria-hidden="true" />
-                    </button>
+                    />
+                    <UiButton v-if="active.kind === 'direct' || isOwner || typeof active.supportChatOpen === 'boolean'" variant="ghost" size="icon-md" icon="lucide:trash" class="text-white/75 hover:text-red-400 xl:hidden" :aria-label="active.kind === 'group' ? t('chat.deleteGroup') : t('chat.deleteChat')" :title="active.kind === 'group' ? t('chat.deleteGroup') : t('chat.deleteChat')" @click="deleteActive" />
                   </span>
                 </template>
                 <Skeleton v-else class="h-5 w-40" />
@@ -1303,17 +1312,17 @@ onBeforeUnmount(() => {
                 </form>
                 <div class="flex items-center justify-between">
                   <h3 class="text-xs font-semibold uppercase tracking-wide text-flixer-muted">{{ t('chat.members') }}</h3>
-                  <button type="button" class="text-xs font-semibold text-flixer-accent hover:underline" @click="addPeople">{{ t('chat.addPeople') }}</button>
+                  <Button type="button" class="h-auto border-0 bg-transparent p-0 text-xs font-semibold text-flixer-accent hover:bg-transparent hover:underline" @click="addPeople">{{ t('chat.addPeople') }}</Button>
                 </div>
                 <ul class="space-y-1">
                   <li v-for="member in active.members" :key="member.username" class="flex items-center gap-3">
                     <span class="block size-7 shrink-0 overflow-hidden rounded"><UserAvatar :avatar-url="member.avatarUrl" :name="member.displayName" class="text-xs" /></span>
                     <RouterLink :to="{ name: 'profile', params: { username: member.username } }" class="min-w-0 flex-1 truncate text-sm text-white hover:underline">{{ member.displayName }}</RouterLink>
                     <span v-if="member.role === 'owner'" class="rounded bg-white/10 px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-flixer-muted">{{ t('chat.owner') }}</span>
-                    <button v-if="isOwner && member.username !== self" type="button" class="text-xs font-semibold text-red-400 hover:underline" @click="leaveOrRemove(member.username)">{{ t('chat.remove') }}</button>
+                    <Button v-if="isOwner && member.username !== self" type="button" class="h-auto border-0 bg-transparent p-0 text-xs font-semibold text-red-400 hover:bg-transparent hover:underline" @click="leaveOrRemove(member.username)">{{ t('chat.remove') }}</Button>
                   </li>
                 </ul>
-                <button v-if="self" type="button" class="text-xs font-semibold text-red-400 hover:underline" @click="leaveOrRemove(self)">{{ t('chat.leaveGroup') }}</button>
+                <Button v-if="self" type="button" class="h-auto border-0 bg-transparent p-0 text-xs font-semibold text-red-400 hover:bg-transparent hover:underline" @click="leaveOrRemove(self)">{{ t('chat.leaveGroup') }}</Button>
               </div>
 
               <div class="relative flex min-h-0 flex-1 flex-col">
@@ -1322,7 +1331,7 @@ onBeforeUnmount(() => {
                 <p v-if="historyWarning" class="mx-auto mb-3 max-w-lg rounded border border-amber-300/30 bg-amber-400/10 p-3 text-center text-xs text-amber-100" role="status">{{ historyWarning }}</p>
                 <p v-if="threadLoading" class="py-8 text-center text-sm text-flixer-muted">{{ t('common.loading') }}</p>
                 <template v-else>
-                  <button v-if="hasMore" type="button" class="mx-auto mb-3 block rounded bg-white/10 px-3.5 py-1.5 text-xs font-semibold text-white transition hover:bg-white/20 disabled:opacity-50" :disabled="loadingEarlier" @click="loadEarlier">{{ loadingEarlier ? t('common.loading') : t('chat.loadEarlier') }}</button>
+                  <UiButton v-if="hasMore" variant="secondary" size="xs" class="mx-auto mb-3 block" :disabled="loadingEarlier" @click="loadEarlier">{{ loadingEarlier ? t('common.loading') : t('chat.loadEarlier') }}</UiButton>
                   <p v-if="!messages.length" class="py-8 text-center text-sm text-flixer-muted">{{ t('chat.sayHello') }}</p>
                   <TransitionGroup name="chat-msg" tag="div" class="space-y-1">
                     <template v-for="(message, index) in messages" :key="message.id">
@@ -1366,16 +1375,16 @@ onBeforeUnmount(() => {
                 </template>
               </div>
               <Transition name="chat-jump">
-                <button
+                <UiButton
                   v-if="scrolledUp"
-                  type="button"
-                  class="absolute bottom-4 right-4 z-10 grid size-9 place-items-center rounded border border-flixer-border bg-flixer-surface/95 text-white shadow-xl transition hover:border-flixer-accent hover:bg-flixer-surface"
+                  variant="outline"
+                  size="icon-md"
+                  icon="lucide:arrow-down"
+                  class="absolute bottom-4 right-4 z-10 bg-flixer-surface/95 text-flixer-accent shadow-xl hover:border-flixer-accent hover:bg-flixer-surface"
                   aria-label="Jump to most recent messages"
                   title="Jump to most recent"
                   @click="scrollToEnd('smooth')"
-                >
-                  <Icon icon="lucide:arrow-down" class="size-4 text-flixer-accent" aria-hidden="true" />
-                </button>
+                />
               </Transition>
               </div>
 
@@ -1393,27 +1402,28 @@ onBeforeUnmount(() => {
                   <p v-if="sendError" class="mb-2 text-xs text-red-400" role="alert">{{ sendError }}</p>
                   <div class="flex items-center gap-2">
                     <div class="flex min-w-0 flex-1 items-center rounded bg-white/[0.08] px-4 py-1.5 focus-within:ring-2 focus-within:ring-flixer-accent/40">
-                      <textarea
+                      <Textarea
                         ref="composer"
                         v-model="draft"
                         rows="1"
                         maxlength="2000"
-                        class="max-h-28 min-h-6 w-full resize-none bg-transparent text-sm text-white placeholder:text-flixer-muted focus:outline-none"
+                        class="max-h-28 min-h-6 w-full resize-none border-0 bg-transparent p-0 text-sm text-white placeholder:text-flixer-muted focus:outline-none"
                         :placeholder="t('chat.writeMessage')"
                         :aria-label="t('chat.writeMessage')"
                         @keydown="onComposerKey"
                         @focus="onComposerFocus"
                         @blur="onComposerBlur"
-                      ></textarea>
+                      />
                     </div>
-                    <button
+                    <UiButton
                       type="submit"
-                      class="grid size-9 shrink-0 place-items-center rounded text-flixer-accent transition hover:bg-white/10 disabled:opacity-35"
+                      variant="ghost"
+                      size="icon-md"
+                      icon="lucide:send-horizontal"
+                      class="text-flixer-accent disabled:opacity-35"
                       :aria-label="t('chat.send')"
                       :disabled="!draft.trim() || sending || encryptionMode === 'unknown' || encryptionMode === 'error' || (encryptionMode === 'encrypted' && !!encryptionError)"
-                    >
-                      <Icon icon="lucide:send-horizontal" class="size-4.5" aria-hidden="true" />
-                    </button>
+                    />
                   </div>
                 </template>
               </form>
@@ -1421,11 +1431,31 @@ onBeforeUnmount(() => {
           </div>
         </section>
 
-        <aside
-          v-if="detailsOpen && (active || priorityMode) && !partyMode && !mailMode"
-          class="hidden min-h-0 flex-col overflow-y-auto border-l border-flixer-border bg-flixer-surface/35 p-4 xl:flex"
-          aria-label="Conversation details"
-        >
+        <Transition name="chat-backdrop">
+          <div
+            v-if="detailsOpen && (active || priorityMode) && !partyMode && !mailMode"
+            class="absolute inset-0 z-30 bg-black/60 backdrop-blur-xs xl:hidden"
+            aria-hidden="true"
+            @click="detailsOpen = false"
+          />
+        </Transition>
+
+        <Transition name="chat-drawer">
+          <aside
+            v-if="detailsOpen && (active || priorityMode) && !partyMode && !mailMode"
+            class="flex min-h-0 flex-col overflow-y-auto border-l border-flixer-border bg-flixer-surface/35 p-4 max-xl:absolute max-xl:inset-y-0 max-xl:right-0 max-xl:z-40 max-xl:w-80 max-xl:max-w-[85vw] max-xl:bg-flixer-background/95 max-xl:backdrop-blur-xl max-xl:shadow-2xl"
+            aria-label="Conversation details"
+          >
+          <div class="mb-2 flex items-center justify-between xl:hidden">
+            <span class="text-xs font-semibold uppercase tracking-wider text-flixer-muted">Details</span>
+            <UiButton
+              variant="ghost"
+              size="icon-sm"
+              icon="lucide:x"
+              aria-label="Close conversation details"
+              @click="detailsOpen = false"
+            />
+          </div>
           <template v-if="priorityMode">
             <div class="flex flex-col items-center pb-4 pt-3 text-center">
               <span class="grid size-20 place-items-center rounded bg-gradient-to-br from-flixer-accent to-flixer-primary text-white shadow-lg">
@@ -1439,40 +1469,40 @@ onBeforeUnmount(() => {
             </div>
 
             <div class="mt-2 space-y-1">
-              <button
+              <Button
                 type="button"
-                class="flex w-full items-center justify-between rounded px-3 py-2.5 text-sm font-semibold text-white transition hover:bg-white/[0.06]"
+                class="flex h-auto w-full items-center justify-between rounded border-0 bg-transparent px-3 py-2.5 text-sm font-semibold text-white transition hover:bg-white/[0.06]"
                 @click="prioritySupport.attachDiagnostics(false)"
               >
                 <span>{{ t('admin.prioritySupport.diagnosticsButton') }}</span>
                 <Icon icon="lucide:file-text" class="size-4 text-flixer-muted" aria-hidden="true" />
-              </button>
-              <button
+              </Button>
+              <Button
                 type="button"
-                class="flex w-full items-center justify-between rounded px-3 py-2.5 text-sm font-semibold text-white transition hover:bg-white/[0.06]"
+                class="flex h-auto w-full items-center justify-between rounded border-0 bg-transparent px-3 py-2.5 text-sm font-semibold text-white transition hover:bg-white/[0.06]"
                 @click="prioritySupport.captureScreenshot"
               >
                 <span>{{ t('admin.prioritySupport.screenshotButton') }}</span>
                 <Icon icon="lucide:camera" class="size-4 text-flixer-muted" aria-hidden="true" />
-              </button>
-              <button
+              </Button>
+              <Button
                 v-if="prioritySupport.messages.value.length > 0"
                 type="button"
-                class="flex w-full items-center justify-between rounded px-3 py-2.5 text-sm font-semibold text-white transition hover:bg-white/[0.06]"
+                class="flex h-auto w-full items-center justify-between rounded border-0 bg-transparent px-3 py-2.5 text-sm font-semibold text-white transition hover:bg-white/[0.06]"
                 @click="prioritySupport.downloadTranscript"
               >
                 <span>{{ t('admin.prioritySupport.downloadTranscript') }}</span>
                 <Icon icon="lucide:download" class="size-4 text-flixer-muted" aria-hidden="true" />
-              </button>
-              <button
+              </Button>
+              <Button
                 v-if="prioritySupport.roomOpen.value"
                 type="button"
-                class="flex w-full items-center justify-between rounded px-3 py-2.5 text-sm font-semibold text-red-300 transition hover:bg-red-500/10"
+                class="flex h-auto w-full items-center justify-between rounded border-0 bg-transparent px-3 py-2.5 text-sm font-semibold text-red-300 transition hover:bg-red-500/10"
                 @click="prioritySupport.endChat"
               >
                 <span>{{ t('admin.prioritySupport.endChat') }}</span>
                 <Icon icon="lucide:x-circle" class="size-4" aria-hidden="true" />
-              </button>
+              </Button>
             </div>
           </template>
 
@@ -1508,70 +1538,73 @@ onBeforeUnmount(() => {
 
             <div class="mt-2 space-y-1">
               <template v-if="active.kind === 'group' && !isSupportThread">
-                <button
+                <Button
                   type="button"
-                  class="flex w-full items-center justify-between rounded px-3 py-2.5 text-sm font-semibold text-white transition hover:bg-white/[0.06]"
+                  class="flex h-auto w-full items-center justify-between rounded border-0 bg-transparent px-3 py-2.5 text-sm font-semibold text-white transition hover:bg-white/[0.06]"
                   @click="detailsSection = detailsSection === 'info' ? null : 'info'"
                 >
                   <span>{{ t('chat.groupInfo') }}</span>
                   <Icon icon="lucide:chevron-down" class="size-4 text-flixer-muted transition-transform" :class="detailsSection === 'info' ? 'rotate-180' : ''" aria-hidden="true" />
-                </button>
-                <div v-if="detailsSection === 'info'" class="space-y-3 px-2 py-2">
+                </Button>
+                <Transition name="chat-accordion">
+                  <div v-if="detailsSection === 'info'" class="space-y-3 px-2 py-2">
                   <form class="flex gap-1.5" @submit.prevent="rename">
                     <Input v-model="renameDraft" maxlength="60" class="h-auto min-w-0 flex-1 rounded border border-flixer-border bg-flixer-background px-3 py-1.5 text-xs text-white focus:outline-none" :aria-label="t('chat.groupName')" />
                     <Button type="submit" class="h-auto rounded border-0 bg-white/10 px-3 py-1.5 text-xs font-semibold text-white hover:bg-white/20 disabled:opacity-50" :disabled="!renameDraft.trim() || renameDraft.trim() === active.name">{{ t('chat.rename') }}</Button>
                   </form>
                   <div class="flex items-center justify-between">
                     <span class="text-xs font-semibold uppercase tracking-wide text-flixer-muted">{{ t('chat.members') }}</span>
-                    <button type="button" class="text-xs font-semibold text-flixer-accent hover:underline" @click="addPeople">{{ t('chat.addPeople') }}</button>
+                    <Button type="button" class="h-auto border-0 bg-transparent p-0 text-xs font-semibold text-flixer-accent hover:bg-transparent hover:underline" @click="addPeople">{{ t('chat.addPeople') }}</Button>
                   </div>
                   <ul class="space-y-1.5">
                     <li v-for="member in active.members" :key="member.username" class="flex items-center gap-2.5">
                       <span class="block size-7 shrink-0 overflow-hidden rounded"><UserAvatar :avatar-url="member.avatarUrl" :name="member.displayName" class="text-[10px]" /></span>
                       <RouterLink :to="{ name: 'profile', params: { username: member.username } }" class="min-w-0 flex-1 truncate text-xs text-white hover:underline">{{ member.displayName }}</RouterLink>
-                      <button v-if="isOwner && member.username !== self" type="button" class="text-[11px] font-semibold text-red-400 hover:underline" @click="leaveOrRemove(member.username)">{{ t('chat.remove') }}</button>
+                      <Button v-if="isOwner && member.username !== self" type="button" class="h-auto border-0 bg-transparent p-0 text-[11px] font-semibold text-red-400 hover:bg-transparent hover:underline" @click="leaveOrRemove(member.username)">{{ t('chat.remove') }}</Button>
                     </li>
                   </ul>
-                  <button v-if="self" type="button" class="text-xs font-semibold text-red-400 hover:underline" @click="leaveOrRemove(self)">{{ t('chat.leaveGroup') }}</button>
-                </div>
+                  <Button v-if="self" type="button" class="h-auto border-0 bg-transparent p-0 text-xs font-semibold text-red-400 hover:bg-transparent hover:underline" @click="leaveOrRemove(self)">{{ t('chat.leaveGroup') }}</Button>
+                  </div>
+                </Transition>
               </template>
 
-              <button
+              <Button
                 type="button"
-                class="flex w-full items-center justify-between rounded px-3 py-2.5 text-sm font-semibold text-white transition hover:bg-white/[0.06]"
+                class="flex h-auto w-full items-center justify-between rounded border-0 bg-transparent px-3 py-2.5 text-sm font-semibold text-white transition hover:bg-white/[0.06]"
                 @click="detailsSection = detailsSection === 'privacy' ? null : 'privacy'"
               >
                 <span>Privacy & support</span>
                 <Icon icon="lucide:chevron-down" class="size-4 text-flixer-muted transition-transform" :class="detailsSection === 'privacy' ? 'rotate-180' : ''" aria-hidden="true" />
-              </button>
-              <div v-if="detailsSection === 'privacy'" class="space-y-1.5 px-2 py-1">
-                <button v-if="!isSupportThread && active.encryptionMode === 'encrypted' && allowUserDowngrade" type="button" class="flex w-full items-center gap-2 rounded px-2.5 py-2 text-left text-xs font-medium text-amber-200 transition hover:bg-white/[0.06]" :disabled="downgrading" @click="downgradeActiveToPlaintext">
+              </Button>
+              <Transition name="chat-accordion">
+                <div v-if="detailsSection === 'privacy'" class="space-y-1.5 px-2 py-1">
+                <Button v-if="!isSupportThread && active.encryptionMode === 'encrypted' && allowUserDowngrade" type="button" class="flex h-auto w-full items-center justify-start gap-2 rounded border-0 bg-transparent px-2.5 py-2 text-left text-xs font-medium text-amber-200 transition hover:bg-white/[0.06]" :disabled="downgrading" @click="downgradeActiveToPlaintext">
                   <Icon icon="lucide:lock-open" class="size-3.5" aria-hidden="true" />
                   {{ t('chat.downgradeToPlaintext') }}
-                </button>
-                <button v-if="!isSupportThread && active.encryptionMode === 'plaintext' && canUseEncryptedChat" type="button" class="flex w-full items-center gap-2 rounded px-2.5 py-2 text-left text-xs font-medium text-emerald-200 transition hover:bg-white/[0.06]" :disabled="downgrading" @click="upgradeActiveToEncrypted">
+                </Button>
+                <Button v-if="!isSupportThread && active.encryptionMode === 'plaintext' && canUseEncryptedChat" type="button" class="flex h-auto w-full items-center justify-start gap-2 rounded border-0 bg-transparent px-2.5 py-2 text-left text-xs font-medium text-emerald-200 transition hover:bg-white/[0.06]" :disabled="downgrading" @click="upgradeActiveToEncrypted">
                   <Icon icon="lucide:lock-keyhole" class="size-3.5" aria-hidden="true" />
                   {{ t('chat.upgradeToEncrypted') }}
-                </button>
-                <button v-if="active.kind === 'direct' || isOwner || typeof active.supportChatOpen === 'boolean'" type="button" class="flex w-full items-center gap-2 rounded px-2.5 py-2 text-left text-xs font-semibold text-red-400 transition hover:bg-red-500/10" @click="deleteActive">
+                </Button>
+                <Button v-if="active.kind === 'direct' || isOwner || typeof active.supportChatOpen === 'boolean'" type="button" class="flex h-auto w-full items-center justify-start gap-2 rounded border-0 bg-transparent px-2.5 py-2 text-left text-xs font-semibold text-red-400 transition hover:bg-red-500/10" @click="deleteActive">
                   <Icon icon="lucide:trash" class="size-3.5" aria-hidden="true" />
                   {{ active.kind === 'group' ? t('chat.deleteGroup') : t('chat.deleteChat') }}
-                </button>
-              </div>
+                </Button>
+                </div>
+              </Transition>
             </div>
           </template>
         </aside>
+        </Transition>
       </div>
     </main>
-    <MobileTabBar :tabs="mobileTabs" docked />
   </div>
 </template>
 
 <style scoped>
 .chat-pane {
-  transition:
-    transform 300ms cubic-bezier(0.32, 0.72, 0, 1),
-    opacity 300ms ease;
+  will-change: transform;
+  transition: transform 320ms cubic-bezier(0.25, 1, 0.5, 1);
 }
 
 .chat-fade {
@@ -1607,6 +1640,57 @@ onBeforeUnmount(() => {
   transform: translateY(8px) scale(0.9);
 }
 
+.chat-backdrop-enter-active,
+.chat-backdrop-leave-active {
+  transition: opacity 240ms ease;
+}
+
+.chat-backdrop-enter-from,
+.chat-backdrop-leave-to {
+  opacity: 0;
+}
+
+.chat-drawer-enter-active,
+.chat-drawer-leave-active {
+  transition:
+    transform 280ms cubic-bezier(0.32, 0.72, 0, 1),
+    opacity 220ms ease;
+}
+
+.chat-drawer-enter-from,
+.chat-drawer-leave-to {
+  opacity: 0;
+  transform: translateX(100%);
+}
+
+@media (min-width: 1280px) {
+  .chat-drawer-enter-active,
+  .chat-drawer-leave-active {
+    transition:
+      transform 200ms cubic-bezier(0.22, 1, 0.36, 1),
+      opacity 180ms ease;
+  }
+
+  .chat-drawer-enter-from,
+  .chat-drawer-leave-to {
+    opacity: 0;
+    transform: translateX(14px);
+  }
+}
+
+.chat-accordion-enter-active,
+.chat-accordion-leave-active {
+  transition:
+    opacity 180ms ease,
+    transform 180ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.chat-accordion-enter-from,
+.chat-accordion-leave-to {
+  opacity: 0;
+  transform: translateY(-4px);
+}
+
 @keyframes chat-fade-in {
   from {
     opacity: 0;
@@ -1620,6 +1704,7 @@ onBeforeUnmount(() => {
   }
 
   .chat-pane {
+    will-change: auto;
     transition: none;
   }
 }
@@ -1636,7 +1721,13 @@ onBeforeUnmount(() => {
   .chat-fade,
   .chat-msg-enter-active,
   .chat-jump-enter-active,
-  .chat-jump-leave-active {
+  .chat-jump-leave-active,
+  .chat-backdrop-enter-active,
+  .chat-backdrop-leave-active,
+  .chat-drawer-enter-active,
+  .chat-drawer-leave-active,
+  .chat-accordion-enter-active,
+  .chat-accordion-leave-active {
     transition: none;
     animation: none;
   }

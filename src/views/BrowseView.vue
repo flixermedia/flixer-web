@@ -269,17 +269,17 @@ onBeforeUnmount(() => {
               :class="{ 'music-tab-indicator-visible': musicTabIndicator }"
               :style="musicTabIndicator ? { transform: `translate(${musicTabIndicator.left}px, ${musicTabIndicator.top}px)`, width: `${musicTabIndicator.width}px`, height: `${musicTabIndicator.height}px` } : undefined"
               aria-hidden="true"></span>
-            <button
+            <Button
               v-for="view in (['artists', 'albums'] as const)"
               :key="view"
               type="button"
-              class="relative z-10 inline-flex h-8 items-center gap-1.5 rounded px-3 text-xs font-medium transition-colors duration-200"
+              class="relative z-10 inline-flex h-8 items-center gap-1.5 rounded border-0 bg-transparent px-3 text-xs font-medium transition-colors duration-200 hover:bg-transparent"
               :class="musicView === view ? 'text-flixer-text' : 'text-flixer-muted hover:text-flixer-text'"
               :aria-pressed="musicView === view"
               @click="musicView = view">
               <Icon :icon="view === 'artists' ? 'lucide:mic-2' : 'lucide:disc-3'" class="size-3.5 shrink-0" aria-hidden="true" />
               <span>{{ t(`browse.${view}`) }}</span>
-            </button>
+            </Button>
           </div>
 
           <Button
@@ -375,14 +375,14 @@ onBeforeUnmount(() => {
                 @update:checked="unwatched = $event === true"><CheckboxIndicator /></Checkbox>
               <span>{{ t('search.unwatched') }}</span>
             </label>
-            <button
+            <Button
               v-if="filterCount > 0"
               type="button"
-              class="inline-flex h-7 items-center gap-1.5 rounded border border-flixer-border bg-flixer-background/70 px-2.5 text-[11px] font-medium text-flixer-muted transition-colors hover:border-flixer-accent/40 hover:text-flixer-text"
+              class="inline-flex h-7 items-center gap-1.5 rounded border border-flixer-border bg-flixer-background/70 px-2.5 text-[11px] font-medium text-flixer-muted transition-colors hover:border-flixer-accent/40 hover:bg-flixer-background/70 hover:text-flixer-text"
               @click="clearFilters">
               <Icon icon="lucide:rotate-ccw" class="size-3" aria-hidden="true" />
               <span>{{ t('search.clear') }}</span>
-            </button>
+            </Button>
           </div>
         </div>
 
@@ -414,12 +414,12 @@ onBeforeUnmount(() => {
           <div class="grid min-w-0 grid-cols-2 gap-2">
             <label class="block min-w-0 text-[11px] font-medium text-flixer-muted">
               <span class="block truncate">{{ t('search.yearFrom') }}</span>
-              <input v-model="yearFrom" type="number" min="1800" max="2200" placeholder="1900"
+              <Input v-model="yearFrom" type="number" min="1800" max="2200" placeholder="1900"
                 class="mt-1.5 h-9 w-full rounded border border-flixer-border bg-flixer-background/70 px-2.5 text-xs tabular-nums text-flixer-text placeholder:text-flixer-muted/50 outline-none transition-colors focus:border-flixer-accent focus:ring-2 focus:ring-flixer-accent/15" />
             </label>
             <label class="block min-w-0 text-[11px] font-medium text-flixer-muted">
               <span class="block truncate">{{ t('search.yearTo') }}</span>
-              <input v-model="yearTo" type="number" min="1800" max="2200" placeholder="2026"
+              <Input v-model="yearTo" type="number" min="1800" max="2200" placeholder="2026"
                 class="mt-1.5 h-9 w-full rounded border border-flixer-border bg-flixer-background/70 px-2.5 text-xs tabular-nums text-flixer-text placeholder:text-flixer-muted/50 outline-none transition-colors focus:border-flixer-accent focus:ring-2 focus:ring-flixer-accent/15" />
             </label>
           </div>
@@ -439,12 +439,12 @@ onBeforeUnmount(() => {
           <div class="grid min-w-0 grid-cols-2 gap-2">
             <label class="block min-w-0 text-[11px] font-medium text-flixer-muted">
               <span class="block truncate" :title="t('browseFilters.runtimeFrom')">{{ t('browseFilters.runtimeFrom') }}</span>
-              <input v-model="runtimeFrom" type="number" min="0" placeholder="0 min"
+              <Input v-model="runtimeFrom" type="number" min="0" placeholder="0 min"
                 class="mt-1.5 h-9 w-full rounded border border-flixer-border bg-flixer-background/70 px-2.5 text-xs tabular-nums text-flixer-text placeholder:text-flixer-muted/50 outline-none transition-colors focus:border-flixer-accent focus:ring-2 focus:ring-flixer-accent/15" />
             </label>
             <label class="block min-w-0 text-[11px] font-medium text-flixer-muted">
               <span class="block truncate" :title="t('browseFilters.runtimeTo')">{{ t('browseFilters.runtimeTo') }}</span>
-              <input v-model="runtimeTo" type="number" min="0" placeholder="180 min"
+              <Input v-model="runtimeTo" type="number" min="0" placeholder="180 min"
                 class="mt-1.5 h-9 w-full rounded border border-flixer-border bg-flixer-background/70 px-2.5 text-xs tabular-nums text-flixer-text placeholder:text-flixer-muted/50 outline-none transition-colors focus:border-flixer-accent focus:ring-2 focus:ring-flixer-accent/15" />
             </label>
           </div>

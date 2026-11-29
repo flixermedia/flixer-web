@@ -31,7 +31,7 @@ export const FilterAndOpenReport: Story = {
 		const filter = page.getByRole("combobox", { name: /status/i });
 		await userEvent.click(filter);
 		await userEvent.click(await page.findByRole("option", { name: /closed/i }));
-		await expect(page.queryByText("Stuttering playback")).not.toBeInTheDocument();
+		await expect(within(canvasElement.querySelector("aside")!).queryByText("Stuttering playback")).not.toBeInTheDocument();
 		await userEvent.click(await page.findByRole("button", { name: /duplicate episode/i }));
 		await expect(mocked(getAdminIssueReport)).toHaveBeenCalledWith("issue-4");
 	},

@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { ModalContent, ModalDescription, ModalRoot, ModalTitle, useModalContext } from "@kolirt/vue-modal";
+import { Input } from "@ui-sdk/vue/input";
 import { computed, ref, useId } from "vue";
 import { useI18n } from "vue-i18n";
 import { saveProduct, type Product, type ProductInput } from "../../../api";
@@ -7,7 +8,9 @@ import { notify } from "../../../composables/notify";
 import { describeRequestError } from "../../../composables/useProfile";
 import { catchError } from "../../../utils/catchError";
 import AdminToggle from "../AdminToggle.vue";
-import { adminInput, adminSelect, secondaryButton } from "./adminPaymentStyles";
+import UiButton from "../../ui/UiButton.vue";
+import UiSelect from "../../ui/UiSelect.vue";
+import { adminInput } from "./adminPaymentStyles";
 import PriceListEditor from "./PriceListEditor.vue";
 import ScopePicker from "./ScopePicker.vue";
 
@@ -60,31 +63,39 @@ async function save() {
 				<div class="grid gap-4 sm:grid-cols-2">
 					<label class="block text-sm font-medium">
 						{{ t("payments.admin.name") }}
-						<input v-model="editing.data.name" required maxlength="120" :class="[adminInput, 'mt-2 w-full']" />
+						<Input v-model="editing.data.name" required maxlength="120" :class="[adminInput, 'mt-2 w-full']" />
 					</label>
 					<label class="block text-sm font-medium">
 						{{ t("payments.admin.kind") }}
-						<select v-model="editing.data.kind" :class="[adminSelect, 'mt-2 w-full']">
-							<option value="buy">{{ t("payments.offers.kinds.buy") }}</option>
-							<option value="rent">{{ t("payments.offers.kinds.rent") }}</option>
-						</select>
+						<UiSelect
+							v-model="editing.data.kind"
+							class="mt-2 w-full"
+							:options="[
+								{ value: 'buy', label: t('payments.offers.kinds.buy') },
+								{ value: 'rent', label: t('payments.offers.kinds.rent') },
+							]"
+						/>
 					</label>
 				</div>
 				<label class="block text-sm font-medium">
 					{{ t("payments.admin.description") }}
-					<input :value="editing.data.description ?? ''" maxlength="500" :class="[adminInput, 'mt-2 w-full']" @input="editing.data.description = ($event.target as HTMLInputElement).value" />
+					<Input :value="editing.data.description ?? ''" maxlength="500" :class="[adminInput, 'mt-2 w-full']" @input="editing.data.description = ($event.target as HTMLInputElement).value" />
 				</label>
 				<div v-if="editing.data.kind === 'rent'" class="grid gap-4 sm:grid-cols-2">
 					<label class="block text-sm font-medium">
 						{{ t("payments.admin.rentalHours") }}
-						<input v-model.number="editing.data.rentalHours" type="number" min="1" max="8760" :class="[adminInput, 'mt-2 w-full']" />
+						<Input :model-value="editing.data.rentalHours === null ? '' : String(editing.data.rentalHours)" type="number" min="1" max="8760" :class="[adminInput, 'mt-2 w-full']" @update:model-value="editing.data.rentalHours = $event === '' ? null : Number($event)" />
 					</label>
 					<label class="block text-sm font-medium">
 						{{ t("payments.admin.rentalStart") }}
-						<select v-model="editing.data.rentalStart" :class="[adminSelect, 'mt-2 w-full']">
-							<option value="purchase">{{ t("payments.admin.startPurchase") }}</option>
-							<option value="first_play">{{ t("payments.admin.startFirstPlay") }}</option>
-						</select>
+						<UiSelect
+							v-model="editing.data.rentalStart"
+							class="mt-2 w-full"
+							:options="[
+								{ value: 'purchase', label: t('payments.admin.startPurchase') },
+								{ value: 'first_play', label: t('payments.admin.startFirstPlay') },
+							]"
+						/>
 					</label>
 				</div>
 				<div class="border-t border-flixer-border pt-5">
@@ -99,8 +110,8 @@ async function save() {
 			</form>
 			</div>
 			<footer class="flex shrink-0 flex-col-reverse gap-3 border-t border-flixer-border px-6 py-4 sm:flex-row sm:justify-end">
-				<button type="button" :class="secondaryButton" :disabled="saving" @click="close()">{{ t("common.cancel") }}</button>
-				<button type="submit" :form="formId" class="flex h-11 items-center justify-center rounded bg-flixer-primary px-6 text-sm font-semibold text-white transition hover:brightness-110 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-flixer-accent disabled:opacity-60" :disabled="saving">{{ t("common.save") }}</button>
+				<UiButton type="button" variant="secondary" size="sm" :disabled="saving" @click="close()">{{ t("common.cancel") }}</UiButton>
+				<UiButton type="submit" :form="formId" variant="primary" size="lg" class="px-6" :disabled="saving">{{ t("common.save") }}</UiButton>
 			</footer>
 		</ModalContent>
 	</ModalRoot>

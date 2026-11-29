@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { Button } from '@ui-sdk/vue/button'
+import { Input } from '@ui-sdk/vue/input'
 import { computed, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { usePayments } from '../../composables/usePayments'
@@ -77,7 +79,7 @@ function handleSubmit() {
           <template #icon>
             <Icon icon="lucide:text" class="ml-3.5 size-4 shrink-0 text-flixer-muted" aria-hidden="true" />
           </template>
-          <input
+          <Input
             id="registration-display-name"
             v-model="displayName"
             type="text"
@@ -94,7 +96,7 @@ function handleSubmit() {
           <template #icon>
             <Icon icon="lucide:user-round" class="ml-3.5 size-4 shrink-0 text-flixer-muted" aria-hidden="true" />
           </template>
-          <input
+          <Input
             id="registration-username"
             v-model.trim="username"
             type="text"
@@ -118,7 +120,7 @@ function handleSubmit() {
         <template #icon>
           <Icon icon="lucide:mail" class="ml-3.5 size-4 shrink-0 text-flixer-muted" aria-hidden="true" />
         </template>
-        <input
+        <Input
           id="registration-email"
           v-model.trim="email"
           type="email"
@@ -139,7 +141,7 @@ function handleSubmit() {
         <template #icon>
           <Icon icon="lucide:lock-keyhole" class="ml-3.5 size-4 shrink-0 text-flixer-muted" aria-hidden="true" />
         </template>
-        <input
+        <Input
           id="registration-password"
           v-model="password"
           :type="isPasswordVisible ? 'text' : 'password'"
@@ -153,7 +155,7 @@ function handleSubmit() {
           required
         />
         <template #trailing>
-          <button
+          <Button
             class="grid size-10 shrink-0 place-items-center rounded-r text-flixer-muted transition-colors hover:text-flixer-accent focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-flixer-accent disabled:cursor-not-allowed"
             type="button"
             :disabled="registrationEnabled !== true"
@@ -161,7 +163,7 @@ function handleSubmit() {
             @click="isPasswordVisible = !isPasswordVisible"
           >
             <Icon :icon="isPasswordVisible ? 'lucide:eye-off' : 'lucide:eye'" class="size-4" aria-hidden="true" />
-          </button>
+          </Button>
         </template>
       </AuthField>
 
@@ -205,7 +207,7 @@ function handleSubmit() {
         {{ t('auth.checkingRegistration') }}
       </p>
 
-      <button
+      <Button
         class="mt-1 flex h-11 items-center justify-center gap-2 rounded bg-gradient-to-r from-flixer-primary to-flixer-secondary text-sm font-semibold text-white shadow-sm transition hover:brightness-110 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-flixer-accent disabled:cursor-wait disabled:opacity-60"
         type="submit"
         :disabled="isSubmitting || registrationEnabled !== true"
@@ -214,18 +216,18 @@ function handleSubmit() {
         <span>{{ isSubmitting ? t('auth.creatingAccount') : paymentFollows ? t('payments.signup.continue') : t('auth.createAccount') }}</span>
         <Icon v-if="!isSubmitting" icon="lucide:arrow-right" class="size-4" aria-hidden="true" />
         <span v-else class="size-4 animate-spin rounded-full border-2 border-white/40 border-t-white" aria-hidden="true"></span>
-      </button>
+      </Button>
     </form>
 
     <div v-if="!hideModeSwitch" class="mt-5 border-t border-flixer-border/70 pt-4 text-center text-xs text-flixer-muted">
       <span>{{ t('auth.alreadyHaveAccount') }}</span>
-      <button
+      <Button
         class="ml-1.5 font-semibold text-flixer-accent underline-offset-4 hover:underline"
         type="button"
         @click="emit('switchMode')"
       >
         {{ t('auth.signInInstead') }}
-      </button>
+      </Button>
     </div>
   </div>
 </template>

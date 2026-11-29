@@ -10,6 +10,8 @@ import { copyToClipboard } from '../../utils/clipboard'
 import { useLiveTopic } from '../../composables/useLive'
 import AdminSection from './AdminSection.vue'
 import StatusPill from './StatusPill.vue'
+import { Input } from '@ui-sdk/vue/input'
+import UiButton from '../ui/UiButton.vue'
 
 const { t, locale } = useI18n()
 
@@ -160,9 +162,9 @@ watch(liveDevices.data, (value) => {
               <td class="text-flixer-muted">{{ relativeTime(d.lastSeenAt) }}</td>
               <td class="text-right">
                 <StatusPill v-if="d.current" tone="accent">{{ t('admin.devices.thisDevice') }}</StatusPill>
-                <button v-else type="button" :disabled="signingOutId === d.id" class="rounded bg-red-500/20 px-3 py-1.5 text-xs font-semibold text-red-200 transition hover:bg-red-500/30 disabled:opacity-50" @click="signOut(d)">
+                <UiButton v-else variant="danger" size="xs" :disabled="signingOutId === d.id" @click="signOut(d)">
                   {{ t('admin.devices.signOut') }}
-                </button>
+                </UiButton>
               </td>
             </tr>
             <tr v-if="devices.length === 0 && !devicesError">
@@ -175,19 +177,19 @@ watch(liveDevices.data, (value) => {
 
     <AdminSection v-if="part !== 'devices'" :title="t('admin.devices.apiKeysTitle')" :description="t('admin.devices.apiKeysDescription')">
       <template #actions>
-        <button type="button" class="rounded bg-flixer-primary px-4 py-1.5 text-xs font-semibold text-white transition hover:bg-flixer-primary/80" @click="showForm = !showForm">
+        <UiButton variant="primary" size="xs" @click="showForm = !showForm">
           {{ t('admin.devices.newApiKey') }}
-        </button>
+        </UiButton>
       </template>
 
       <form v-if="showForm" class="mb-4 flex flex-wrap items-end gap-3" @submit.prevent="create">
         <label class="flex min-w-60 flex-1 flex-col gap-1 text-xs text-flixer-muted">
           {{ t('admin.devices.keyName') }}
-          <input v-model="newKeyName" type="text" maxlength="100" required :placeholder="t('admin.devices.keyNamePlaceholder')" class="rounded border border-flixer-border bg-flixer-background px-3 py-1.5 text-sm text-flixer-text" />
+          <Input v-model="newKeyName" type="text" maxlength="100" required :placeholder="t('admin.devices.keyNamePlaceholder')" class="rounded border border-flixer-border bg-flixer-background px-3 py-1.5 text-sm text-flixer-text" />
         </label>
-        <button type="submit" :disabled="creating || !newKeyName.trim()" class="rounded bg-flixer-primary px-4 py-1.5 text-xs font-semibold text-white transition hover:bg-flixer-primary/80 disabled:opacity-50">
+        <UiButton type="submit" variant="primary" size="xs" :disabled="creating || !newKeyName.trim()">
           {{ t('admin.devices.createKey') }}
-        </button>
+        </UiButton>
       </form>
 
       <div v-if="createdKey" role="status" class="mb-4 rounded border border-flixer-primary/50 bg-flixer-primary/10 p-4">
@@ -195,12 +197,12 @@ watch(liveDevices.data, (value) => {
         <p class="mt-1 text-xs text-flixer-muted">{{ t('admin.devices.keyCreatedWarning') }}</p>
         <div class="mt-3 flex flex-wrap items-center gap-2">
           <code class="min-w-0 flex-1 break-all rounded bg-flixer-background px-3 py-2 font-mono text-xs">{{ createdKey.secret }}</code>
-          <button type="button" class="rounded bg-white/10 px-4 py-1.5 text-xs font-semibold transition hover:bg-white/15" @click="copySecret">
+          <UiButton variant="secondary" size="xs" @click="copySecret">
             {{ t('admin.devices.copy') }}
-          </button>
-          <button type="button" class="rounded bg-white/10 px-4 py-1.5 text-xs font-semibold transition hover:bg-white/15" @click="createdKey = null">
+          </UiButton>
+          <UiButton variant="secondary" size="xs" @click="createdKey = null">
             {{ t('admin.devices.done') }}
-          </button>
+          </UiButton>
         </div>
       </div>
 
@@ -213,9 +215,9 @@ watch(liveDevices.data, (value) => {
               <span class="font-mono">{{ k.prefix }}…</span> · {{ t('admin.devices.createdBy', { name: k.owner.displayName }) }} · {{ t('admin.devices.created') }} {{ formatDate(k.createdAt) }} · {{ t('admin.devices.used') }} {{ relativeTime(k.lastUsedAt) }}
             </p>
           </div>
-          <button type="button" :disabled="revokingId === k.id" class="rounded bg-red-500/20 px-3 py-1.5 text-xs font-semibold text-red-200 transition hover:bg-red-500/30 disabled:opacity-50" @click="revoke(k)">
+          <UiButton variant="danger" size="xs" :disabled="revokingId === k.id" @click="revoke(k)">
             {{ t('admin.devices.revoke') }}
-          </button>
+          </UiButton>
         </li>
         <li v-if="apiKeys.length === 0 && !keysError" class="py-4 text-center text-sm text-flixer-muted">{{ t('admin.devices.emptyKeys') }}</li>
       </ul>

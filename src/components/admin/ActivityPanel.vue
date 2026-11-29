@@ -3,16 +3,18 @@ import { CalendarIcon, ChevronLeftIcon, ChevronRightIcon } from "@lucide/vue";
 import { Button } from "@ui-sdk/vue/button";
 import { CalendarDay, CalendarGrid, CalendarHeading, CalendarNext, CalendarPrevious, CalendarWeekday, CalendarWeekdays, CalendarWeeks, DatePicker, DatePickerContent, DatePickerInput, DatePickerTrigger, type DatePickerValue } from "@ui-sdk/vue/date-picker";
 import { Input } from "@ui-sdk/vue/input";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@ui-sdk/vue/select";
+import UiSelect from "../ui/UiSelect.vue";
 import { computed, onBeforeUnmount, ref, watch } from "vue";
 import { useI18n } from "vue-i18n";
 import { useRoute, useRouter, type LocationQueryValue } from "vue-router";
 import { getAdminActivity, type AdminActivityPage } from "../../api";
 import AdminSection from "./AdminSection.vue";
 import AdminSkeleton from "./AdminSkeleton.vue";
+import InfiniteScrollSentinel from "../ui/InfiniteScrollSentinel.vue";
 import StatusPill from "./StatusPill.vue";
 import { useActivityFormat } from "../../composables/useActivityFormat";
 import { describeRequestError } from "../../composables/useProfile";
+import { useWindowedList } from "../../composables/useWindowedList";
 import { catchError } from "../../utils/catchError";
 
 const props = withDefaults(defineProps<{ embedded?: boolean }>(), { embedded: false });
@@ -41,6 +43,8 @@ const filters = computed(() => ({
 const hasFilters = computed(() => Boolean(filters.value.search || filters.value.user || filters.value.type || filters.value.status || filters.value.from || filters.value.to));
 
 const data = ref<AdminActivityPage | null>(null);
+const activityItems = computed(() => data.value?.items ?? []);
+const { visibleItems: visibleActivity, hasMore: hasMoreActivity, setSentinel: setActivitySentinel } = useWindowedList(activityItems, 30);
 const loading = ref(true);
 const error = ref("");
 let requestId = 0;
@@ -142,34 +146,34 @@ function setDateFilter(filter: "from" | "to", value: DatePickerValue) {
 		<AdminSection :title="t('admin.activity.title')" :description="t(props.embedded ? 'analytics.historyNote' : 'admin.activity.subtitle')">
 			<form class="grid gap-3 sm:grid-cols-2 lg:grid-cols-6" role="search" @submit.prevent>
 				<Input v-model="searchText" type="search" autocomplete="off" :placeholder="t('admin.activity.search')" :aria-label="t('admin.activity.search')" :class="fieldClass" class="sm:col-span-2" />
-				<Select :value="filters.user || ALL_FILTER" @value-change="setSelectFilter('user', $event)">
-					<SelectTrigger :aria-label="t('admin.activity.user')" :class="fieldClass"><SelectValue /></SelectTrigger>
-					<SelectContent class="max-h-64 rounded border border-flixer-border bg-flixer-surface p-1 text-sm text-flixer-text shadow-xl">
-						<SelectItem :value="ALL_FILTER" class="cursor-pointer rounded px-3 py-2 outline-none data-highlighted:bg-white/10 data-selected:bg-white/10">{{ t("admin.activity.allUsers") }}</SelectItem>
-						<SelectItem v-for="user in data?.users ?? []" :key="user.id" :value="user.id" class="cursor-pointer rounded px-3 py-2 outline-none data-highlighted:bg-white/10 data-selected:bg-white/10">{{ user.name }}</SelectItem>
-					</SelectContent>
-				</Select>
-				<Select :value="filters.type || ALL_FILTER" @value-change="setSelectFilter('type', $event)">
-					<SelectTrigger :aria-label="t('admin.activity.type.label')" :class="fieldClass"><SelectValue /></SelectTrigger>
-					<SelectContent class="max-h-64 rounded border border-flixer-border bg-flixer-surface p-1 text-sm text-flixer-text shadow-xl">
-						<SelectItem :value="ALL_FILTER" class="cursor-pointer rounded px-3 py-2 outline-none data-highlighted:bg-white/10 data-selected:bg-white/10">{{ t("admin.activity.type.all") }}</SelectItem>
-						<SelectItem v-for="type in TYPES" :key="type" :value="type" class="cursor-pointer rounded px-3 py-2 outline-none data-highlighted:bg-white/10 data-selected:bg-white/10">{{ t(`admin.activity.type.${type}`) }}</SelectItem>
-					</SelectContent>
-				</Select>
-				<Select :value="filters.status || ALL_FILTER" @value-change="setSelectFilter('status', $event)">
-					<SelectTrigger :aria-label="t('admin.activity.status.label')" :class="fieldClass"><SelectValue /></SelectTrigger>
-					<SelectContent class="max-h-64 rounded border border-flixer-border bg-flixer-surface p-1 text-sm text-flixer-text shadow-xl">
-						<SelectItem :value="ALL_FILTER" class="cursor-pointer rounded px-3 py-2 outline-none data-highlighted:bg-white/10 data-selected:bg-white/10">{{ t("admin.activity.status.all") }}</SelectItem>
-						<SelectItem value="finished" class="cursor-pointer rounded px-3 py-2 outline-none data-highlighted:bg-white/10 data-selected:bg-white/10">{{ t("admin.activity.status.finished") }}</SelectItem>
-						<SelectItem value="in_progress" class="cursor-pointer rounded px-3 py-2 outline-none data-highlighted:bg-white/10 data-selected:bg-white/10">{{ t("admin.activity.status.inProgress") }}</SelectItem>
-					</SelectContent>
-				</Select>
-				<Select :value="filters.sort" @value-change="setSelectFilter('sort', $event)">
-					<SelectTrigger :aria-label="t('admin.activity.sort.label')" :class="fieldClass"><SelectValue /></SelectTrigger>
-					<SelectContent class="max-h-64 rounded border border-flixer-border bg-flixer-surface p-1 text-sm text-flixer-text shadow-xl">
-						<SelectItem v-for="sort in SORTS" :key="sort" :value="sort" class="cursor-pointer rounded px-3 py-2 outline-none data-highlighted:bg-white/10 data-selected:bg-white/10">{{ t(`admin.activity.sort.${sort}`) }}</SelectItem>
-					</SelectContent>
-				</Select>
+				<UiSelect
+					:model-value="filters.user || ALL_FILTER"
+					:aria-label="t('admin.activity.user')"
+					:options="[{ value: ALL_FILTER, label: t('admin.activity.allUsers') }, ...(data?.users ?? []).map((user) => ({ value: user.id, label: user.name }))]"
+					@update:model-value="setSelectFilter('user', $event)"
+				/>
+				<UiSelect
+					:model-value="filters.type || ALL_FILTER"
+					:aria-label="t('admin.activity.type.label')"
+					:options="[{ value: ALL_FILTER, label: t('admin.activity.type.all') }, ...TYPES.map((type) => ({ value: type, label: t(`admin.activity.type.${type}`) }))]"
+					@update:model-value="setSelectFilter('type', $event)"
+				/>
+				<UiSelect
+					:model-value="filters.status || ALL_FILTER"
+					:aria-label="t('admin.activity.status.label')"
+					:options="[
+						{ value: ALL_FILTER, label: t('admin.activity.status.all') },
+						{ value: 'finished', label: t('admin.activity.status.finished') },
+						{ value: 'in_progress', label: t('admin.activity.status.inProgress') },
+					]"
+					@update:model-value="setSelectFilter('status', $event)"
+				/>
+				<UiSelect
+					:model-value="filters.sort"
+					:aria-label="t('admin.activity.sort.label')"
+					:options="SORTS.map((sort) => ({ value: sort, label: t(`admin.activity.sort.${sort}`) }))"
+					@update:model-value="setSelectFilter('sort', $event)"
+				/>
 				<div class="flex items-center gap-2 text-xs text-flixer-muted sm:col-span-1 lg:col-span-2">
 					<span class="shrink-0">{{ t("admin.activity.from") }}</span>
 					<DatePicker :value="filters.from || null" :max="filters.to || undefined" :locale="locale" class="min-w-0 flex-1" @value-change="setDateFilter('from', $event)">
@@ -249,7 +253,7 @@ function setDateFilter(filter: "from" | "to", value: DatePickerValue) {
 				</div>
 
 				<ul class="divide-y divide-flixer-border transition-opacity" :class="loading && data ? 'opacity-50' : ''">
-					<li v-for="(entry, i) in data?.items ?? []" :key="`${entry.at}-${i}`" class="grid gap-x-4 gap-y-2 px-5 py-4 text-sm md:grid-cols-[12rem_1fr_6rem_12rem_9rem] md:items-center">
+					<li v-for="(entry, i) in visibleActivity" :key="`${entry.at}-${i}`" class="grid gap-x-4 gap-y-2 px-5 py-4 text-sm md:grid-cols-[12rem_1fr_6rem_12rem_9rem] md:items-center">
 						<span class="truncate font-semibold">{{ entry.user }}</span>
 						<span class="min-w-0 truncate text-flixer-text/90" :title="activityTitle(entry)">{{ activityTitle(entry) }}</span>
 						<span class="text-xs text-flixer-muted">{{ t(`admin.activity.type.${entry.type}`) }}</span>
@@ -266,6 +270,7 @@ function setDateFilter(filter: "from" | "to", value: DatePickerValue) {
 					</li>
 					<li v-if="!loading && (data?.items.length ?? 0) === 0 && !error" class="px-5 py-12 text-center text-sm text-flixer-muted">{{ hasFilters ? t("admin.activity.noMatches") : t("admin.overview.noActivity") }}</li>
 				</ul>
+				<InfiniteScrollSentinel :has-more="hasMoreActivity" :set-sentinel="setActivitySentinel" />
 			</div>
 
 			<nav v-if="data && data.total > 0" class="mt-4 flex flex-wrap items-center justify-between gap-3 text-sm" :aria-label="t('admin.activity.pagination')">

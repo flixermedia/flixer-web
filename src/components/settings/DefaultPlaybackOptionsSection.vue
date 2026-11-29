@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { Checkbox, CheckboxIndicator } from '@ui-sdk/vue/checkbox'
 import { computed, onMounted, ref } from 'vue'
+import UiSelect from '../ui/UiSelect.vue'
 import { useI18n } from 'vue-i18n'
 import { getPreferences, updatePreferences } from '../../api'
 import { notify } from '../../composables/notify'
@@ -88,14 +89,17 @@ onMounted(() => {
     <h2 id="default-playback-heading" class="text-lg font-semibold">{{ t('settings.playback.title') }}</h2>
     <p class="mt-1 text-sm text-flixer-muted">{{ t('settings.playback.description') }}</p>
 
-    <label class="mt-6 block rounded border border-flixer-border bg-flixer-surface p-4">
+    <div class="mt-6 block rounded border border-flixer-border bg-flixer-surface p-4">
       <span class="block text-sm font-medium">{{ t('settings.playback.audioLanguage') }}</span>
-      <span class="mt-1 block text-sm text-flixer-muted">{{ t('settings.playback.audioLanguageDescription') }}</span>
-      <select v-model="audioLanguage" class="mt-3 w-full rounded border border-flixer-border bg-flixer-background px-3 py-2 text-sm text-flixer-text focus-visible:outline focus-visible:outline-2 focus-visible:outline-flixer-accent" :disabled="isLoading || isSaving" @change="saveAudioLanguage">
-        <option value="">{{ t('settings.playback.audioLanguageDefault') }}</option>
-        <option v-for="language in audioLanguages" :key="language.code" :value="language.code">{{ language.name }}</option>
-      </select>
-    </label>
+      <span class="mb-3 mt-1 block text-sm text-flixer-muted">{{ t('settings.playback.audioLanguageDescription') }}</span>
+      <UiSelect
+        v-model="audioLanguage"
+        :aria-label="t('settings.playback.audioLanguage')"
+        :disabled="isLoading || isSaving"
+        :options="[{ value: '', label: t('settings.playback.audioLanguageDefault') }, ...audioLanguages.map((language) => ({ value: language.code, label: language.name }))]"
+        @update:model-value="saveAudioLanguage"
+      />
+    </div>
 
     <label class="mt-6 flex items-start gap-3 rounded border border-flixer-border bg-flixer-surface p-4">
       <Checkbox :checked="autoSkipIntroCredits" class="mt-1 size-4 shrink-0 rounded-sm data-checked:border-flixer-primary data-checked:bg-flixer-primary" :disabled="isLoading || isSaving" @update:checked="autoSkipIntroCredits = $event === true; save()"><CheckboxIndicator /></Checkbox>

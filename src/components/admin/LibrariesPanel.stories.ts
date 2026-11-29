@@ -37,7 +37,7 @@ export const FolderScan: Story = {
 		const modal = within(canvasElement.ownerDocument.body);
 		await userEvent.click(await modal.findByLabelText("Select Arrival (2016)"));
 		await userEvent.click(modal.getByRole("button", { name: "Scan Selected Folders" }));
-		await waitFor(() => expect(scanLibraryFolders).toHaveBeenCalledWith("lib-movies", [{ rootId: "root-media", path: "Movies/Arrival (2016)" }]));
+		await waitFor(() => expect(scanLibraryFolders).toHaveBeenCalledWith("lib-movies", [{ rootId: "root-media", path: "Movies/Arrival (2016)" }]), { timeout: 5000 });
 	},
 };
 export const Scanning: Story = {

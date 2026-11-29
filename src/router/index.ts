@@ -3,7 +3,6 @@ import { Capacitor } from "@capacitor/core";
 import { createRouter, createWebHistory } from "vue-router";
 import { AUTH_INVALID_EVENT, AUTH_TOKEN_CHANGED_EVENT, clearAccessToken, getAccessToken, validateAccessToken } from "../api";
 import { useProfile } from "../composables/useProfile";
-import { initializeChatMlsDevice } from "../composables/chatMlsClient";
 import { i18n } from "../i18n";
 import { setSetupRequiredHandler, setupGuard } from "../setup/setupGate";
 import { getNativeServerUrl } from "../platform/serverConnection";
@@ -196,6 +195,13 @@ const router = createRouter({
 			meta: { requiresAuth: true },
 		},
 		{
+			path: "/downloads/:groupKind?/:groupId?",
+			name: "downloads",
+			component: () => import("../views/DownloadsView.vue"),
+			props: true,
+			meta: { requiresAuth: true },
+		},
+		{
 			path: "/collections/automatic/:id",
 			name: "automatic-collection",
 			component: () => import("../views/VideoCollectionsView.vue"),
@@ -385,10 +391,15 @@ router.beforeEach(async (to) => {
 	if (Capacitor.isNativePlatform() && !getNativeServerUrl()) return { name: "connect" };
 	if (to.name === "passkey-callback" || to.name === "passkey-handoff") return true;
 
+	const accessToken = getAccessToken();
+	if (!navigator.onLine && accessToken) {
+		if (to.name === "home") return { name: "downloads" };
+		return true;
+	}
+
 	const setupRedirect = await setupGuard(to);
 	if (setupRedirect !== true) return setupRedirect;
 
-	const accessToken = getAccessToken();
 	const isAuthRoute = to.name === "login" || to.name === "register" || to.name === "oauth-sign-in";
 
 	if (isAuthRoute && to.query.sessionCheck === "unavailable") {
@@ -447,9 +458,12 @@ router.beforeEach(async (to) => {
 			return { name: "issues" };
 		}
 		if (profile.value?.id) {
-			void initializeChatMlsDevice(profile.value.id).catch((error: unknown) => {
-				console.error("[chat encryption] device provisioning failed", error);
-			});
+			const userId = profile.value.id;
+			void import("../composables/chatMlsClient")
+				.then(({ initializeChatMlsDevice }) => initializeChatMlsDevice(userId))
+				.catch((error: unknown) => {
+					console.error("[chat encryption] device provisioning failed", error);
+				});
 		}
 	}
 

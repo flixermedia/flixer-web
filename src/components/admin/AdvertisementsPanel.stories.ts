@@ -45,11 +45,12 @@ export const Upload: Story = {
 		const modal = within(canvasElement.ownerDocument.body);
 		await userEvent.type(await modal.findByLabelText("Name"), "Example");
 		await userEvent.type(modal.getByLabelText("Advertiser URL"), "https://example.com");
-		await userEvent.upload(modal.getByLabelText("Video file"), new File(["video"], "example.mp4", { type: "video/mp4" }));
-		expect((modal.getByLabelText("Video file") as HTMLInputElement).files).toHaveLength(1);
-		const form = (modal.getByLabelText("Video file") as HTMLInputElement).form!;
+		const fileInput = canvasElement.ownerDocument.body.querySelector('input[type="file"]') as HTMLInputElement;
+		await userEvent.setup({ pointerEventsCheck: 0 }).upload(fileInput, new File(["video"], "example.mp4", { type: "video/mp4" }));
+		await modal.findByRole("button", { name: "example.mp4" });
+		const form = fileInput.form!;
 		await fireEvent.submit(form);
 		await waitFor(() => expect(uploadAdvertisement).toHaveBeenCalled());
-		await waitFor(() => expect(within(canvasElement.ownerDocument.body).getByText("Edit advertisement")).toBeVisible());
+		await waitFor(() => expect(within(canvasElement.ownerDocument.body).getByText("Edit advertisement")).toBeVisible(), { timeout: 5000 });
 	},
 };

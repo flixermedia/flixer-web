@@ -1,6 +1,9 @@
 <script setup lang="ts">
 import { Icon } from '@iconify/vue'
+import { Button } from '@ui-sdk/vue/button'
+import { Textarea } from '@ui-sdk/vue/textarea'
 import { nextTick, ref, watch } from 'vue'
+import UiButton from '../ui/UiButton.vue'
 import { presenceDotClass, type PresenceStatus } from '../../composables/useChat'
 
 export interface FloatingChatAttachment {
@@ -138,10 +141,6 @@ function handleKeydown(event: KeyboardEvent) {
     emit('send')
   }
 }
-
-function onInput(event: Event) {
-  emit('update:draft', (event.target as HTMLTextAreaElement).value)
-}
 </script>
 
 <template>
@@ -149,7 +148,7 @@ function onInput(event: Event) {
     <aside
       v-if="open"
       v-bind="$attrs"
-      class="fixed bottom-0 z-50 flex w-72 flex-col overflow-hidden rounded-t rounded-b-none border border-b-0 border-flixer-border bg-flixer-surface shadow-2xl shadow-black/50 sm:w-80"
+      class="fixed bottom-0 z-50 hidden w-72 flex-col overflow-hidden rounded-t rounded-b-none border border-b-0 border-flixer-border bg-flixer-surface shadow-2xl shadow-black/50 sm:w-80 lg:flex"
       :class="positionClass"
       :aria-label="ariaLabel"
     >
@@ -173,24 +172,24 @@ function onInput(event: Event) {
         </div>
         <div class="flex items-center gap-1" @click.stop>
           <slot name="header-actions" />
-          <button
-            type="button"
-            class="rounded p-1 text-flixer-muted transition hover:bg-white/10 hover:text-white"
+          <UiButton
+            variant="ghost"
+            size="icon-xs"
+            class="size-6"
+            :icon="minimized ? 'lucide:chevron-up' : 'lucide:minus'"
             :aria-label="minimized ? expandLabel : minimizeLabel"
             :title="minimized ? expandLabel : minimizeLabel"
             @click="emit('toggleMinimize')"
-          >
-            <Icon :icon="minimized ? 'lucide:chevron-up' : 'lucide:minus'" class="size-3.5" aria-hidden="true" />
-          </button>
-          <button
-            type="button"
-            class="rounded p-1 text-flixer-muted transition hover:bg-white/10 hover:text-white"
+          />
+          <UiButton
+            variant="ghost"
+            size="icon-xs"
+            class="size-6"
+            icon="lucide:x"
             :aria-label="closeLabel"
             :title="closeLabel"
             @click="emit('close')"
-          >
-            <Icon icon="lucide:x" class="size-3.5" aria-hidden="true" />
-          </button>
+          />
         </div>
       </header>
 
@@ -259,16 +258,16 @@ function onInput(event: Event) {
             </div>
 
             <Transition name="jump-btn">
-              <button
+              <UiButton
                 v-if="isScrolledUp"
-                type="button"
-                class="absolute bottom-3 right-3 z-10 grid size-8 place-items-center rounded border border-flixer-border bg-flixer-surface/95 text-white shadow-lg transition hover:border-flixer-accent hover:bg-flixer-surface"
+                variant="outline"
+                size="icon-sm"
+                icon="lucide:arrow-down"
+                class="absolute bottom-3 right-3 z-10 bg-flixer-surface/95 text-flixer-accent shadow-lg hover:border-flixer-accent hover:bg-flixer-surface"
                 aria-label="Jump to most recent messages"
                 title="Jump to most recent"
                 @click="scrollToBottom('smooth')"
-              >
-                <Icon icon="lucide:arrow-down" class="size-4 text-flixer-accent" aria-hidden="true" />
-              </button>
+              />
             </Transition>
           </div>
 
@@ -280,24 +279,24 @@ function onInput(event: Event) {
             >
               <slot name="composer-top" />
               <div class="flex items-center gap-1.5 rounded border border-flixer-border bg-flixer-background px-2.5 py-1 focus-within:border-flixer-primary">
-                <textarea
-                  :value="draft"
+                <Textarea
+                  :model-value="draft"
                   rows="1"
                   maxlength="4000"
                   :placeholder="placeholder"
-                  class="max-h-24 min-h-6 w-full flex-1 resize-none bg-transparent py-1 text-xs text-flixer-text placeholder:text-flixer-muted focus:outline-none"
-                  @input="onInput"
+                  class="max-h-24 min-h-6 w-full flex-1 resize-none border-0 bg-transparent px-0 py-1 text-xs text-flixer-text placeholder:text-flixer-muted focus:outline-none"
+                  @update:model-value="emit('update:draft', $event)"
                   @keydown="handleKeydown"
-                ></textarea>
-                <button
+                />
+                <Button
                   type="submit"
-                  class="grid size-7 shrink-0 place-items-center rounded text-flixer-accent transition hover:bg-white/10 disabled:opacity-35"
+                  class="grid size-7 shrink-0 place-items-center rounded border-0 bg-transparent p-0 text-flixer-accent transition hover:bg-white/10 disabled:opacity-35"
                   :aria-label="sending ? sendingLabel : sendLabel"
                   :title="sending ? sendingLabel : sendLabel"
                   :disabled="sendDisabled || sending"
                 >
                   <Icon icon="lucide:send-horizontal" class="size-4" aria-hidden="true" />
-                </button>
+                </Button>
               </div>
               <div v-if="$slots['composer-actions']" class="flex items-center gap-1.5">
                 <slot name="composer-actions" />

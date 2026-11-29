@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { Button } from '@ui-sdk/vue/button'
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useLiveTopic } from '../../composables/useLive'
 import { useI18n } from 'vue-i18n'
@@ -131,9 +132,9 @@ onBeforeUnmount(() => clearInterval(timer))
           </div>
           <div class="flex items-center gap-2">
             <span class="rounded px-2.5 py-1 text-xs font-semibold" :class="session.running ? 'bg-emerald-500/20 text-emerald-300' : 'bg-white/10 text-flixer-muted'">{{ session.running ? t('admin.streams.encoding') : t('admin.streams.idle') }}</span>
-            <button type="button" class="rounded bg-red-500/20 px-4 py-1.5 text-xs font-semibold text-red-200 transition hover:bg-red-500/30 disabled:cursor-wait disabled:opacity-60 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-flixer-accent" :disabled="cancellingId === session.id" @click="cancel(session)">
+            <Button type="button" class="rounded bg-red-500/20 px-4 py-1.5 text-xs font-semibold text-red-200 transition hover:bg-red-500/30 disabled:cursor-wait disabled:opacity-60 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-flixer-accent" :disabled="cancellingId === session.id" @click="cancel(session)">
               {{ cancellingId === session.id ? t('admin.streams.cancelling') : t('admin.streams.cancelStream') }}
-            </button>
+            </Button>
           </div>
         </div>
 
@@ -164,9 +165,9 @@ onBeforeUnmount(() => clearInterval(timer))
           </div>
         </dl>
 
-        <button type="button" class="mt-3 text-xs text-flixer-muted underline-offset-2 hover:text-flixer-text hover:underline" :aria-expanded="expandedId === session.id" @click="expandedId = expandedId === session.id ? null : session.id">
+        <Button type="button" class="mt-3 text-xs text-flixer-muted underline-offset-2 hover:text-flixer-text hover:underline" :aria-expanded="expandedId === session.id" @click="expandedId = expandedId === session.id ? null : session.id">
           {{ expandedId === session.id ? t('admin.streams.hideDetails') : t('admin.streams.showDetails') }}
-        </button>
+        </Button>
         <dl v-if="expandedId === session.id" class="mt-2 grid gap-2 text-xs">
           <div>
             <dt class="text-flixer-muted">{{ t('admin.streams.sessionId') }}</dt>

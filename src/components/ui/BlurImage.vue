@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, ref, watch } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import BlurhashCanvas from './BlurhashCanvas.vue'
 import { isValidBlurhash } from '../../composables/blurhash'
 
@@ -12,6 +12,7 @@ const props = withDefaults(
     alt?: string
     imgClass?: string
     loading?: 'lazy' | 'eager'
+    fetchpriority?: 'high' | 'low' | 'auto'
     referrerpolicy?: ReferrerPolicy
     hashWidth?: number
     hashHeight?: number
@@ -20,6 +21,7 @@ const props = withDefaults(
     alt: '',
     imgClass: 'size-full object-cover',
     loading: 'lazy',
+    fetchpriority: 'auto',
     hashWidth: 32,
     hashHeight: 32,
   },
@@ -30,9 +32,29 @@ const emit = defineEmits<{
   error: [event: Event]
 }>()
 
+const rootRef = ref<HTMLElement | null>(null)
 const imgRef = ref<HTMLImageElement | null>(null)
 const loaded = ref(false)
 const failed = ref(false)
+const visible = ref(props.loading === 'eager' || typeof IntersectionObserver === 'undefined')
+let observer: IntersectionObserver | undefined
+
+onMounted(() => {
+  if (visible.value || !rootRef.value) return
+  observer = new IntersectionObserver(
+    (entries) => {
+      if (entries.some((entry) => entry.isIntersecting)) {
+        visible.value = true
+        observer?.disconnect()
+        observer = undefined
+      }
+    },
+    { rootMargin: '400px' },
+  )
+  observer.observe(rootRef.value)
+})
+
+onBeforeUnmount(() => observer?.disconnect())
 
 const hasBlurhash = computed(() => isValidBlurhash(props.blurhash))
 
@@ -60,7 +82,7 @@ function onError(event: Event) {
 </script>
 
 <template>
-  <span class="relative block size-full overflow-hidden">
+  <span ref="rootRef" class="relative block size-full overflow-hidden">
     <BlurhashCanvas
       v-if="hasBlurhash"
       :hash="blurhash!"
@@ -75,12 +97,14 @@ function onError(event: Event) {
       aria-hidden="true"
     />
     <img
-      v-if="src && !failed"
+      v-if="src && visible && !failed"
       ref="imgRef"
       v-bind="$attrs"
       :src="src"
       :alt="alt"
       :loading="loading"
+      :fetchpriority="fetchpriority"
+      decoding="async"
       :referrerpolicy="referrerpolicy"
       :class="[imgClass, 'transition-opacity duration-500 motion-reduce:transition-none', loaded ? 'opacity-100' : 'opacity-0']"
       @load="onLoad"

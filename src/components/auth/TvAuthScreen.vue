@@ -1,5 +1,9 @@
 <script setup lang="ts">
+import { Button } from '@ui-sdk/vue/button'
+import { Input } from '@ui-sdk/vue/input'
 import { ref } from 'vue'
+import UiButton from '../ui/UiButton.vue'
+import UiPasswordInput from '../ui/UiPasswordInput.vue'
 import { useI18n } from 'vue-i18n'
 import type { AuthResult } from '../../api'
 import TvQuickConnect from './TvQuickConnect.vue'
@@ -55,23 +59,23 @@ function submit() {
 
           <template v-if="passkeyRequired">
             <p class="mt-7 text-base text-flixer-text">{{ t('auth.tvSecondFactorPhone') }}</p>
-            <button type="button" class="mt-5 rounded border border-flixer-border px-5 py-3 text-base font-semibold focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-flixer-accent" @click="emit('cancelSecondFactor')">{{ t('auth.backToSignIn') }}</button>
+            <UiButton type="button" variant="outline" size="lg" class="mt-5" @click="emit('cancelSecondFactor')">{{ t('auth.backToSignIn') }}</UiButton>
           </template>
           <template v-else-if="!registration">
             <form class="mt-7 max-w-md space-y-4" @submit.prevent="submit">
               <label class="block text-base font-semibold">{{ t('auth.username') }}
-                <input v-model.trim="username" type="text" autocomplete="username" autocapitalize="none" autocorrect="off" spellcheck="false" minlength="3" maxlength="64" pattern="[a-zA-Z0-9_.\-]+" required class="mt-2 h-12 w-full rounded border border-flixer-border bg-flixer-background/80 px-4 font-normal outline-none focus:border-flixer-accent focus-visible:outline-2 focus-visible:outline-flixer-accent" />
+                <Input v-model.trim="username" type="text" autocomplete="username" autocapitalize="none" autocorrect="off" spellcheck="false" minlength="3" maxlength="64" pattern="[a-zA-Z0-9_.\-]+" required class="mt-2 h-12 w-full rounded border border-flixer-border bg-flixer-background/80 px-4 font-normal outline-none focus:border-flixer-accent focus-visible:outline-2 focus-visible:outline-flixer-accent" />
               </label>
               <label class="block text-base font-semibold">{{ t('auth.password') }}
-                <input v-model="password" type="password" autocomplete="current-password" maxlength="128" required class="mt-2 h-12 w-full rounded border border-flixer-border bg-flixer-background/80 px-4 font-normal outline-none focus:border-flixer-accent focus-visible:outline-2 focus-visible:outline-flixer-accent" />
+                <UiPasswordInput v-model="password" autocomplete="current-password" required class="mt-2" />
               </label>
-              <button type="submit" :disabled="isSubmitting" class="w-full rounded bg-flixer-primary px-5 py-3 text-base font-bold text-white hover:bg-flixer-secondary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-flixer-accent disabled:opacity-60">{{ isSubmitting ? t('auth.signingIn') : t('auth.signInToFlixer') }}</button>
-              <button v-if="canResend" type="button" :disabled="isResending" class="text-base text-flixer-accent underline focus-visible:outline-2 focus-visible:outline-flixer-accent" @click="emit('resend')">{{ isResending ? t('auth.sending') : t('auth.resendVerification') }}</button>
+              <UiButton type="submit" variant="primary" size="lg" block :disabled="isSubmitting">{{ isSubmitting ? t('auth.signingIn') : t('auth.signInToFlixer') }}</UiButton>
+              <Button v-if="canResend" type="button" :disabled="isResending" class="text-base text-flixer-accent underline focus-visible:outline-2 focus-visible:outline-flixer-accent" @click="emit('resend')">{{ isResending ? t('auth.sending') : t('auth.resendVerification') }}</Button>
             </form>
-            <button v-if="registrationEnabled === true && quickConnectEnabled" type="button" class="mt-6 rounded px-2 py-2 text-base font-semibold text-flixer-accent focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-flixer-accent" @click="emit('switchMode')">{{ t('auth.tvCreateAccount') }}</button>
+            <Button v-if="registrationEnabled === true && quickConnectEnabled" type="button" class="mt-6 rounded px-2 py-2 text-base font-semibold text-flixer-accent focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-flixer-accent" @click="emit('switchMode')">{{ t('auth.tvCreateAccount') }}</Button>
             <p v-if="registrationStatusError" class="mt-3 text-sm text-flixer-muted" role="status">{{ registrationStatusError }}</p>
           </template>
-          <button v-else type="button" class="mt-7 rounded border border-flixer-border px-5 py-3 text-base font-semibold focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-flixer-accent" @click="emit('switchMode')">{{ t('auth.backToSignIn') }}</button>
+          <UiButton v-else type="button" variant="outline" size="lg" class="mt-7" @click="emit('switchMode')">{{ t('auth.backToSignIn') }}</UiButton>
         </section>
 
         <section class="flex min-w-0 flex-col items-center text-center" aria-labelledby="tv-phone-title">

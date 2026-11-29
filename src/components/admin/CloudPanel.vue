@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { Button } from '@ui-sdk/vue/button'
 import { computed, onMounted, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import {
@@ -142,16 +143,16 @@ onMounted(load)
           >
             {{ t('admin.cloud.manageOnCloud') }}
           </a>
-          <button type="button" :class="secondaryButton" :disabled="isLoading || isBusy" @click="syncNow">
+          <Button type="button" :class="secondaryButton" :disabled="isLoading || isBusy" @click="syncNow">
             {{ t('admin.cloud.syncNow') }}
-          </button>
-          <button type="button" :class="dangerButton" :disabled="isLoading || isBusy" @click="disconnect">
+          </Button>
+          <Button type="button" :class="dangerButton" :disabled="isLoading || isBusy" @click="disconnect">
             {{ t('admin.cloud.disconnect') }}
-          </button>
+          </Button>
         </template>
-        <button v-else type="button" :class="primaryButton" :disabled="isLoading || isBusy" @click="connect">
+        <Button v-else type="button" :class="primaryButton" :disabled="isLoading || isBusy" @click="connect">
           {{ t('admin.cloud.connectAccount') }}
-        </button>
+        </Button>
       </template>
 
       <AdminSkeleton v-if="isLoading" variant="fields" :rows="3" />
@@ -181,9 +182,9 @@ onMounted(load)
 
         <div v-if="status?.lastError" class="flex flex-wrap items-center justify-between gap-2 rounded border border-red-500/40 bg-red-500/10 px-3 py-2 text-red-200">
           <span>{{ t('admin.cloud.lastSyncError', { error: status.lastError }) }}</span>
-          <button v-if="status.connected" type="button" :class="secondaryButton" :disabled="isBusy" @click="syncNow">
+          <Button v-if="status.connected" type="button" :class="secondaryButton" :disabled="isBusy" @click="syncNow">
             {{ t('admin.cloud.retrySync') }}
-          </button>
+          </Button>
         </div>
 
         <div class="grid gap-3 sm:grid-cols-2">

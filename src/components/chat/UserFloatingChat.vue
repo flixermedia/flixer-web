@@ -3,17 +3,19 @@ import { Icon } from '@iconify/vue'
 import { computed, onMounted } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { RouterLink, useRoute } from 'vue-router'
-import { getUserPresence } from '../../composables/useChat'
+import { getUserPresence, useChatFeature } from '../../composables/useChat'
 import { refreshChatCallAvailability, useChatCall } from '../../composables/useChatCall'
 import { useFloatingUserChat } from '../../composables/useFloatingUserChat'
 import { usePrioritySupportChat } from '../../composables/usePrioritySupportChat'
 import { useProfile } from '../../composables/useProfile'
 import FloatingChatWidget, { type FloatingChatMessage } from './FloatingChatWidget.vue'
+import UiButton from '../ui/UiButton.vue'
 
 const route = useRoute()
 const { t } = useI18n()
 const isOnChatPage = computed(() => route.name === 'chat')
 const { profile } = useProfile()
+const { chatEnabled } = useChatFeature()
 const chatCall = useChatCall()
 const { isOpen: priorityOpen } = usePrioritySupportChat()
 const {
@@ -69,7 +71,7 @@ onMounted(() => {
   <FloatingChatWidget
     v-model:draft="draft"
     data-user-floating-chat="true"
-    :open="isOpen && !isOnChatPage"
+    :open="isOpen && !isOnChatPage && chatEnabled"
     :minimized="isMinimized"
     :title="title"
     :status="peerStatus"
@@ -94,26 +96,26 @@ onMounted(() => {
   >
     <template v-if="conversation" #header-actions>
       <template v-if="conversation.kind === 'direct' && chatCall.available.value">
-        <button
-          type="button"
-          class="rounded p-1 text-flixer-muted transition hover:bg-white/10 hover:text-white disabled:opacity-40"
+        <UiButton
+          variant="ghost"
+          size="icon-xs"
+          class="size-6 disabled:opacity-40"
+          icon="lucide:phone"
           :disabled="chatCall.phase.value !== 'idle'"
           :aria-label="t('chat.call.audio')"
           :title="t('chat.call.audio')"
           @click="void chatCall.startCall(conversation.id, false, title)"
-        >
-          <Icon icon="lucide:phone" class="size-3.5" aria-hidden="true" />
-        </button>
-        <button
-          type="button"
-          class="rounded p-1 text-flixer-muted transition hover:bg-white/10 hover:text-white disabled:opacity-40"
+        />
+        <UiButton
+          variant="ghost"
+          size="icon-xs"
+          class="size-6 disabled:opacity-40"
+          icon="lucide:video"
           :disabled="chatCall.phase.value !== 'idle'"
           :aria-label="t('chat.call.video')"
           :title="t('chat.call.video')"
           @click="void chatCall.startCall(conversation.id, true, title)"
-        >
-          <Icon icon="lucide:video" class="size-3.5" aria-hidden="true" />
-        </button>
+        />
       </template>
       <RouterLink
         :to="{ name: 'chat', params: { id: conversation.id } }"

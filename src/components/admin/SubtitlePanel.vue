@@ -1,6 +1,10 @@
 <script setup lang="ts">
+import { Button } from '@ui-sdk/vue/button'
+import { Input } from '@ui-sdk/vue/input'
 import { computed, onMounted, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
+import UiButton from '../ui/UiButton.vue'
+import UiSelect from '../ui/UiSelect.vue'
 import AdminSkeleton from './AdminSkeleton.vue'
 import { deleteItemSubtitle, downloadItemSubtitle, listItemSubtitles, searchItemSubtitles, type SubtitleFile, type SubtitleSearchResult } from '../../api'
 import { confirmAction } from '../../composables/confirm'
@@ -28,7 +32,7 @@ const results = ref<SubtitleSearchResult[]>([])
 const query = ref('')
 const language = ref(LANGUAGES.find((code) => code.toLowerCase() === locale.value.toLowerCase()) ?? LANGUAGES.find((code) => code === locale.value.split('-')[0]) ?? 'en')
 
-const languageOptions = computed(() => LANGUAGES.map((code) => ({ code, name: `${languageName(code, locale.value)} (${code})` })))
+const languageOptions = computed(() => LANGUAGES.map((code) => ({ value: code, label: `${languageName(code, locale.value)} (${code})` })))
 const inputClass = 'h-9 rounded border border-flixer-border bg-flixer-background px-3 text-sm text-flixer-text'
 
 function trackLabel(track: SubtitleFile) {
@@ -115,7 +119,7 @@ onMounted(load)
               <span class="font-medium text-flixer-text">{{ trackLabel(track) }}</span>
               <span class="ml-2 break-all font-mono text-flixer-muted">{{ track.file }}</span>
             </span>
-            <button type="button" class="shrink-0 text-red-300 hover:underline" @click="remove(track)">{{ t('subtitles.remove') }}</button>
+            <Button type="button" class="shrink-0 text-red-300 hover:underline" @click="remove(track)">{{ t('subtitles.remove') }}</Button>
           </li>
         </ul>
         <p v-else class="text-xs text-flixer-muted">{{ t('subtitles.none') }}</p>
@@ -126,15 +130,12 @@ onMounted(load)
         <div class="flex flex-wrap items-end gap-2">
           <label class="flex min-w-48 flex-1 flex-col gap-1 text-xs text-flixer-muted">
             {{ t('subtitles.searchLabel') }}
-            <input v-model="query" type="text" maxlength="200" :placeholder="t('subtitles.searchPlaceholder')" :class="inputClass" />
+            <Input v-model="query" type="text" maxlength="200" :placeholder="t('subtitles.searchPlaceholder')" :class="inputClass" />
           </label>
-          <label class="flex flex-col gap-1 text-xs text-flixer-muted">
-            {{ t('subtitles.language') }}
-            <select v-model="language" :class="inputClass">
-              <option v-for="option in languageOptions" :key="option.code" :value="option.code">{{ option.name }}</option>
-            </select>
-          </label>
-          <button type="submit" :disabled="searching" class="h-9 rounded bg-flixer-primary px-4 text-xs font-semibold text-white transition hover:bg-flixer-primary/80 disabled:opacity-50">{{ searching ? t('subtitles.searching') : t('subtitles.search') }}</button>
+          <div class="min-w-44">
+            <UiSelect v-model="language" :label="t('subtitles.language')" :options="languageOptions" :aria-label="t('subtitles.language')" />
+          </div>
+          <UiButton type="submit" variant="primary" size="md" :disabled="searching">{{ searching ? t('subtitles.searching') : t('subtitles.search') }}</UiButton>
         </div>
 
         <p v-if="searchError" role="alert" class="text-xs text-red-300">{{ searchError }}</p>
@@ -149,7 +150,7 @@ onMounted(load)
                 <span v-if="result.uploader">{{ result.uploader }}</span>
               </span>
             </span>
-            <button type="button" :disabled="downloading !== null" class="shrink-0 rounded bg-white/10 px-3 py-1 font-semibold transition hover:bg-white/15 disabled:opacity-50" @click="download(result)">{{ downloading === result.fileId ? t('subtitles.downloading') : t('subtitles.download') }}</button>
+            <UiButton type="button" variant="secondary" size="xs" :disabled="downloading !== null" @click="download(result)">{{ downloading === result.fileId ? t('subtitles.downloading') : t('subtitles.download') }}</UiButton>
           </li>
         </ul>
         <p v-else-if="searched && !searching" class="text-xs text-flixer-muted">{{ t('subtitles.noResults') }}</p>

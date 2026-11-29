@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { Button } from '@ui-sdk/vue/button'
 import { computed, onMounted, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useRoute, useRouter } from 'vue-router'
@@ -80,14 +81,14 @@ onMounted(async () => {
           {{ t('native.quickSetupReview', { server: serverUrl }) }}
         </p>
         <div v-if="pairingUrl" class="mt-7 flex flex-wrap gap-3">
-          <button
+          <Button
             type="button"
             :disabled="sending"
-            class="rounded bg-flixer-primary px-5 py-3 text-base font-bold text-white transition hover:bg-flixer-secondary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-flixer-accent disabled:opacity-60"
+            class="h-auto rounded border-0 bg-flixer-primary px-5 py-3 text-base font-bold text-white transition hover:bg-flixer-secondary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-flixer-accent disabled:opacity-60"
             @click="sendServerUrl"
           >
             {{ sending ? t('native.quickSetupSent') : t('native.quickSetupSend') }}
-          </button>
+          </Button>
         </div>
       </div>
     </section>

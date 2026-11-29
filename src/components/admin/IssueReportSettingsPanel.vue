@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { Button } from '@ui-sdk/vue/button'
 import { onMounted, ref } from 'vue'
 import { TagsInputInput, TagsInputItem, TagsInputItemDelete, TagsInputItemText, TagsInputRoot } from 'reka-ui'
 import { useI18n } from 'vue-i18n'
@@ -94,9 +95,9 @@ onMounted(async () => {
         </TagsInputRoot>
         <span class="text-xs text-flixer-muted">{{ t('issues.categoriesHelp') }}</span>
       </div>
-      <button type="button" :disabled="saving" class="rounded bg-flixer-primary px-4 py-2 text-sm font-semibold text-white hover:bg-flixer-primary/80 disabled:opacity-50" @click="saveCategories">
+      <Button type="button" :disabled="saving" class="rounded bg-flixer-primary px-4 py-2 text-sm font-semibold text-white hover:bg-flixer-primary/80 disabled:opacity-50" @click="saveCategories">
         {{ saving ? t('issues.saving') : t('issues.saveSettings') }}
-      </button>
+      </Button>
     </div>
   </AdminSection>
 </template>

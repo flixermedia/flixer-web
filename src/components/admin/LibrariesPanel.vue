@@ -16,6 +16,7 @@ import MediaFolderPicker, { type PickedFolder } from "./MediaFolderPicker.vue";
 import NetworkSharesSection from "./NetworkSharesSection.vue";
 import MediaOrganizationPanel from "./MediaOrganizationPanel.vue";
 import StatusPill from "./StatusPill.vue";
+import UiButton from "../ui/UiButton.vue";
 
 const { t } = useI18n();
 
@@ -177,7 +178,7 @@ watch(live.data, (status) => {
 		<NetworkSharesSection @changed="load" />
 		<AdminSection :title="t('admin.libraries.title')" :description="t('admin.libraries.description')">
 			<template #actions>
-				<button type="button" class="rounded bg-flixer-primary px-4 py-1.5 text-xs font-semibold text-white transition hover:bg-flixer-primary/80" @click="openForm(null)">{{ t("admin.libraries.addLibrary") }}</button>
+				<UiButton variant="primary" size="xs" @click="openForm(null)">{{ t("admin.libraries.addLibrary") }}</UiButton>
 			</template>
 
 			<p v-if="error" role="alert" class="mb-3 text-sm text-red-300">{{ error }}</p>
@@ -191,12 +192,12 @@ watch(live.data, (status) => {
 							{{ lib.name }} <StatusPill tone="accent" class="ml-2">{{ t(`admin.libraries.types.${lib.type}`) }}</StatusPill>
 						</p>
 						<div class="flex flex-wrap items-center gap-2">
-							<button type="button" :disabled="!indexerReachable || scanningId === lib.id || isRunning(scans[lib.id])" class="rounded bg-flixer-primary px-4 py-1.5 text-xs font-semibold text-white transition hover:bg-flixer-primary/80 disabled:opacity-50" @click="scan(lib, false)">{{ t("admin.libraries.scan") }}</button>
-							<button type="button" :disabled="!indexerReachable || scanningId === lib.id || isRunning(scans[lib.id])" class="rounded bg-white/10 px-4 py-1.5 text-xs font-semibold transition hover:bg-white/15 disabled:opacity-50" @click="openFolderScan(lib)">{{ t("admin.libraries.scanFolders") }}</button>
-							<button type="button" :disabled="!indexerReachable || scanningId === lib.id || isRunning(scans[lib.id])" class="rounded bg-white/10 px-4 py-1.5 text-xs font-semibold transition hover:bg-white/15 disabled:opacity-50" @click="openRescan(lib)">{{ t("admin.libraries.rescan") }}</button>
-							<button v-if="lib.type !== 'music'" type="button" :disabled="!indexerReachable || scanningId === lib.id" class="rounded bg-white/10 px-4 py-1.5 text-xs font-semibold transition hover:bg-white/15 disabled:opacity-50" @click="scan(lib, false, true)">{{ t("admin.libraries.trickplay") }}</button>
-							<button type="button" class="rounded bg-white/10 px-4 py-1.5 text-xs font-semibold transition hover:bg-white/15" @click="openForm(lib)">{{ t("admin.libraries.manage") }}</button>
-							<button type="button" :disabled="deletingId === lib.id" class="rounded bg-red-500/20 px-4 py-1.5 text-xs font-semibold text-red-200 transition hover:bg-red-500/30 disabled:opacity-50" @click="remove(lib)">{{ t("admin.libraries.deleteLibrary") }}</button>
+							<UiButton variant="primary" size="xs" :disabled="!indexerReachable || scanningId === lib.id || isRunning(scans[lib.id])" @click="scan(lib, false)">{{ t("admin.libraries.scan") }}</UiButton>
+							<UiButton variant="secondary" size="xs" :disabled="!indexerReachable || scanningId === lib.id || isRunning(scans[lib.id])" @click="openFolderScan(lib)">{{ t("admin.libraries.scanFolders") }}</UiButton>
+							<UiButton variant="secondary" size="xs" :disabled="!indexerReachable || scanningId === lib.id || isRunning(scans[lib.id])" @click="openRescan(lib)">{{ t("admin.libraries.rescan") }}</UiButton>
+							<UiButton v-if="lib.type !== 'music'" variant="secondary" size="xs" :disabled="!indexerReachable || scanningId === lib.id" @click="scan(lib, false, true)">{{ t("admin.libraries.trickplay") }}</UiButton>
+							<UiButton variant="secondary" size="xs" @click="openForm(lib)">{{ t("admin.libraries.manage") }}</UiButton>
+							<UiButton variant="danger" size="xs" :disabled="deletingId === lib.id" @click="remove(lib)">{{ t("admin.libraries.deleteLibrary") }}</UiButton>
 						</div>
 					</div>
 					<div v-if="scans[lib.id]" class="mt-3" role="status">

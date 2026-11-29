@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { Button } from '@ui-sdk/vue/button'
+import { Input } from '@ui-sdk/vue/input'
 import { ModalContent, ModalDescription, ModalRoot, ModalTitle, useModalContext } from '@kolirt/vue-modal'
 import { ref } from 'vue'
 import { useI18n } from 'vue-i18n'
@@ -50,7 +51,7 @@ async function submit() {
               <span v-if="pin[index - 1]">•</span>
               <span v-else-if="focused && pin.length === index - 1" class="h-6 w-px animate-pulse bg-white motion-reduce:animate-none"></span>
             </div>
-            <input id="access-pin" v-model="pin" type="password" inputmode="numeric" autocomplete="one-time-code" maxlength="6" autofocus :aria-label="t('access.pin')" class="absolute inset-0 size-full cursor-text opacity-0" @focus="focused = true" @blur="focused = false" @input="pin = pin.replace(/\D/g, '')" />
+            <Input id="access-pin" v-model="pin" type="password" inputmode="numeric" autocomplete="one-time-code" maxlength="6" autofocus :aria-label="t('access.pin')" class="absolute inset-0 size-full cursor-text opacity-0" @focus="focused = true" @blur="focused = false" @input="pin = pin.replace(/\D/g, '')" />
           </div>
           <p v-if="error" class="mt-2 text-sm text-red-400" role="alert">{{ error }}</p>
         </div>

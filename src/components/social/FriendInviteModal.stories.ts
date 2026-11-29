@@ -38,7 +38,8 @@ export const CreateExpiringInvite: Story = {
 		const duration = dialog.getByRole("spinbutton", { name: "Expiration duration" });
 		await userEvent.clear(duration);
 		await userEvent.type(duration, "2");
-		await userEvent.selectOptions(dialog.getByRole("combobox", { name: "Expiration unit" }), "days");
+		await userEvent.click(dialog.getByRole("combobox", { name: "Expiration unit" }));
+		await userEvent.click(await page.findByRole("option", { name: "days" }));
 		await userEvent.click(button);
 		await waitFor(() => expect(createFriendInvite).toHaveBeenCalledWith("alex", { mode: "expires", expiresInHours: 48 }));
 		await expect(await dialog.findByLabelText("Friend invite link")).toHaveValue(`${window.location.origin}/friend-invite/abc123def456`);

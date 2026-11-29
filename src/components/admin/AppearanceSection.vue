@@ -3,6 +3,9 @@ import { computed, onMounted, ref } from 'vue'
 import { openModal } from '@kolirt/vue-modal'
 import { useI18n } from 'vue-i18n'
 import { Icon } from '@iconify/vue'
+import { Button } from '@ui-sdk/vue/button'
+import { Radio, RadioGroup } from '@ui-sdk/vue/radio'
+import UiButton from '../ui/UiButton.vue'
 import { deleteTheme, duplicateTheme, exportTheme, getAppearanceState, saveAppearanceSettings, LOGIN_LAYOUTS, type AppearanceState, type AppTheme, type LoginLayout } from '../../api'
 import { confirmAction } from '../../composables/confirm'
 import { notify } from '../../composables/notify'
@@ -108,21 +111,19 @@ const iconButton = 'rounded p-2 text-flixer-muted transition hover:bg-white/10 h
     <AdminSection :title="t('admin.appearance.title')" :description="t('admin.appearance.description')">
       <template #actions>
         <div class="flex rounded bg-black/20 p-1">
-          <button v-for="mode in ['dark', 'light'] as const" :key="mode" type="button"
+          <Button v-for="mode in ['dark', 'light'] as const" :key="mode" type="button"
             class="rounded px-3 py-1.5 text-xs font-semibold"
             :class="previewMode === mode ? 'bg-white/10 text-white' : 'text-flixer-muted'"
-            @click="previewMode = mode">{{ t(`admin.appearance.modes.${mode}`) }}</button>
+            @click="previewMode = mode">{{ t(`admin.appearance.modes.${mode}`) }}</Button>
         </div>
-        <button type="button"
-          class="flex items-center gap-2 rounded border border-flixer-border px-3 py-2 text-sm font-semibold hover:bg-white/5"
+        <UiButton type="button" variant="outline" size="sm"
           @click="openImport">
           <Icon icon="lucide:file-up" class="size-4" />{{ t('admin.appearance.import.button') }}
-        </button>
-        <button type="button"
-          class="flex items-center gap-2 rounded bg-flixer-primary px-3 py-2 text-sm font-semibold text-white hover:bg-flixer-primary/80"
+        </UiButton>
+        <UiButton type="button" variant="primary" size="sm"
           @click="openEditor()">
           <Icon icon="lucide:plus" class="size-4" />{{ t('admin.appearance.create') }}
-        </button>
+        </UiButton>
       </template>
       <p v-if="loading" class="text-sm text-flixer-muted">{{ t('admin.appearance.loading') }}</p>
       <div v-else class="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
@@ -147,29 +148,28 @@ const iconButton = 'rounded p-2 text-flixer-muted transition hover:bg-white/10 h
           <AdminToggle v-if="state?.userSelectionEnabled" compact :model-value="selectable.has(theme.id)"
             :label="t('admin.appearance.allowUsers')" :disabled="busy" @update:model-value="toggleSelectable(theme)" />
           <div class="flex items-center justify-between gap-1">
-            <button type="button" :disabled="busy || theme.id === state?.activeThemeId"
-              class="rounded border border-flixer-border px-3 py-1.5 text-xs font-semibold hover:bg-white/5 disabled:opacity-40"
-              @click="apply(theme)">{{ t('admin.appearance.apply') }}</button>
+            <UiButton type="button" variant="outline" size="xs" :disabled="busy || theme.id === state?.activeThemeId"
+              @click="apply(theme)">{{ t('admin.appearance.apply') }}</UiButton>
             <div class="flex">
-              <button type="button" :class="iconButton"
+              <Button type="button" :class="iconButton"
                 :title="theme.builtIn ? t('admin.appearance.customize') : t('admin.appearance.edit')"
                 :aria-label="theme.builtIn ? t('admin.appearance.customize') : t('admin.appearance.edit')"
                 @click="openEditor(theme)">
                 <Icon :icon="theme.builtIn ? 'lucide:wand-sparkles' : 'lucide:pencil'" class="size-4" />
-              </button>
-              <button type="button" :class="iconButton" :disabled="busy" :title="t('admin.appearance.duplicate')"
+              </Button>
+              <Button type="button" :class="iconButton" :disabled="busy" :title="t('admin.appearance.duplicate')"
                 :aria-label="t('admin.appearance.duplicate')" @click="duplicate(theme)">
                 <Icon icon="lucide:copy" class="size-4" />
-              </button>
-              <button type="button" :class="iconButton" :title="t('admin.appearance.export')"
+              </Button>
+              <Button type="button" :class="iconButton" :title="t('admin.appearance.export')"
                 :aria-label="t('admin.appearance.export')" @click="download(theme)">
                 <Icon icon="lucide:download" class="size-4" />
-              </button>
-              <button v-if="!theme.builtIn" type="button" :class="iconButton"
+              </Button>
+              <Button v-if="!theme.builtIn" type="button" :class="iconButton"
                 :disabled="busy || theme.id === state?.activeThemeId" :title="t('admin.appearance.delete')"
                 :aria-label="t('admin.appearance.delete')" @click="remove(theme)">
                 <Icon icon="lucide:trash-2" class="size-4" />
-              </button>
+              </Button>
             </div>
           </div>
         </article>
@@ -179,13 +179,11 @@ const iconButton = 'rounded p-2 text-flixer-muted transition hover:bg-white/10 h
     <AdminSection v-if="state" :title="t('admin.appearance.loginLayout.title')"
       :description="t('admin.appearance.loginLayout.description')">
       <div class="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
-        <div class="contents" role="radiogroup" :aria-label="t('admin.appearance.loginLayout.title')">
+        <RadioGroup :model-value="state.loginLayout ?? 'classic'" class="contents" :aria-label="t('admin.appearance.loginLayout.title')" :disabled="busy" @update:model-value="setLoginLayout($event as LoginLayout)">
           <label v-for="layout in builtInLoginLayouts" :key="layout"
-            class="login-layout-option cursor-pointer rounded border p-3 text-left transition hover:border-flixer-accent focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-flixer-accent"
+            class="login-layout-option block cursor-pointer rounded border p-3 text-left transition hover:border-flixer-accent focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-flixer-accent"
             :class="[(state.loginLayout ?? 'classic') === layout ? 'border-flixer-accent bg-flixer-primary/10' : 'border-flixer-border bg-flixer-background/30', { 'cursor-wait opacity-50': busy }]">
-            <input type="radio" name="login-layout" class="sr-only" :value="layout"
-              :checked="(state.loginLayout ?? 'classic') === layout" :disabled="busy"
-              @change="setLoginLayout(layout)" />
+            <Radio :value="layout" class="sr-only" />
             <span class="layout-preview" :class="`layout-preview--${layout}`" aria-hidden="true"><span
                 class="layout-preview-brand"><i></i><i></i></span><span
                 class="layout-preview-form"><i></i><i></i><i></i></span></span>
@@ -195,7 +193,7 @@ const iconButton = 'rounded p-2 text-flixer-muted transition hover:bg-white/10 h
                 class="size-4 text-flixer-accent" />
             </span>
           </label>
-        </div>
+        </RadioGroup>
         <RouterLink :to="{ name: 'page-builder', params: { slug: 'login' } }"
           class="rounded border p-3 text-left transition hover:border-flixer-accent focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-flixer-accent"
           :class="state.loginLayout === 'custom' ? 'border-flixer-accent bg-flixer-primary/10' : 'border-flixer-border bg-flixer-background/30'">

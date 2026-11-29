@@ -1,6 +1,9 @@
 <script setup lang="ts">
+import { Button } from '@ui-sdk/vue/button'
 import { Input } from '@ui-sdk/vue/input'
 import { Toggle } from '@ui-sdk/vue/toggle'
+import UiButton from '../components/ui/UiButton.vue'
+import UiSelect from '../components/ui/UiSelect.vue'
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import MobileTabBar from '../components/home/MobileTabBar.vue'
@@ -457,11 +460,9 @@ onBeforeUnmount(() => {
           </div>
           <p v-else class="min-w-0 flex-1 truncate text-xs text-flixer-muted">{{ loading ? t('epg.loading') :
             t('epg.noLiveProgramme') }}</p>
-          <button type="button"
-            class="grid size-9 shrink-0 place-items-center rounded bg-white/5 text-flixer-muted transition hover:bg-white/10 hover:text-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-flixer-accent"
-            :aria-label="t('epg.now')" :title="t('epg.now')" @click="jumpToNow">
-            <Icon icon="lucide:radio" class="size-4 text-flixer-accent" aria-hidden="true" />
-          </button>
+          <UiButton variant="ghost" size="icon-md" icon="lucide:radio"
+            class="bg-white/5 text-flixer-accent"
+            :aria-label="t('epg.now')" :title="t('epg.now')" @click="jumpToNow" />
         </div>
       </section>
 
@@ -471,15 +472,15 @@ onBeforeUnmount(() => {
             <div>
               <p class="text-xs font-semibold tracking-[0.18em] text-flixer-muted">{{ t('epg.scheduleEyebrow') }}</p>
               <div class="mt-3 flex flex-wrap gap-2">
-                <button v-for="(day, index) in guideDays" :key="localDayKey(day)" type="button"
-                  class="min-w-[5.5rem] rounded border px-3 py-2 text-left transition focus-visible:outline focus-visible:outline-2 focus-visible:outline-flixer-accent"
+                <Button v-for="(day, index) in guideDays" :key="localDayKey(day)" type="button"
+                  class="h-auto min-w-[5.5rem] flex-col items-start rounded border px-3 py-2 text-left transition focus-visible:outline focus-visible:outline-2 focus-visible:outline-flixer-accent"
                   :class="localDayKey(day) === localDayKey(guideStart) ? 'border-flixer-accent/70 bg-flixer-accent/15 text-white' : 'border-white/10 bg-white/[0.03] text-flixer-muted hover:border-white/20 hover:text-white'"
                   :aria-pressed="localDayKey(day) === localDayKey(guideStart)" @click="selectDay(day)">
                   <span class="block text-xs font-semibold">{{ dayName(day, index) }}</span>
                   <span class="mt-1 block text-xs opacity-70">{{ new Intl.DateTimeFormat(locale, {
                     month: 'short', day:
                       'numeric' }).format(day) }}</span>
-                </button>
+                </Button>
               </div>
             </div>
 
@@ -492,12 +493,13 @@ onBeforeUnmount(() => {
                 <Input v-model="query" type="search" :placeholder="t('epg.search')"
                   class="h-11 w-full rounded border border-white/10 bg-flixer-surface pl-10 pr-3 text-sm text-white outline-none transition placeholder:text-flixer-muted focus:border-flixer-accent/70 focus:ring-2 focus:ring-flixer-accent/20" />
               </label>
-              <label class="sr-only" for="epg-category">{{ t('epg.categoryLabel') }}</label>
-              <select id="epg-category" v-model="category"
-                class="h-11 rounded border border-white/10 bg-flixer-surface px-3 text-sm text-white outline-none focus:border-flixer-accent/70 focus:ring-2 focus:ring-flixer-accent/20">
-                <option value="">{{ t('epg.allCategories') }}</option>
-                <option v-for="option in categories" :key="option" :value="option">{{ option }}</option>
-              </select>
+              <div class="min-w-40">
+                <UiSelect
+                  v-model="category"
+                  :aria-label="t('epg.categoryLabel')"
+                  :options="[{ value: '', label: t('epg.allCategories') }, ...categories.map((c) => ({ value: c, label: c }))]"
+                />
+              </div>
               <Toggle v-model:pressed="favoritesOnly"
                 class="inline-flex h-11 items-center justify-center gap-2 rounded border px-4 text-sm font-semibold transition focus-visible:outline focus-visible:outline-2 focus-visible:outline-flixer-accent"
                 :class="favoritesOnly ? 'border-flixer-accent/60 bg-flixer-accent/15 text-white hover:bg-flixer-accent/15' : 'border-white/10 bg-white/[0.03] text-flixer-muted hover:bg-white/[0.03] hover:text-white'">
@@ -511,22 +513,14 @@ onBeforeUnmount(() => {
           <div
             class="flex flex-wrap items-center justify-between gap-3 rounded border border-white/10 bg-flixer-surface/50 px-3 py-2.5">
             <div class="flex items-center gap-2">
-              <button type="button"
-                class="grid size-9 place-items-center rounded text-flixer-muted transition hover:bg-white/10 hover:text-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-flixer-accent"
-                :aria-label="t('epg.previous')" @click="shiftWindow(-30)">
-                <Icon icon="lucide:chevron-left" class="size-5" aria-hidden="true" />
-              </button>
+              <UiButton variant="ghost" size="icon-md" icon="lucide:chevron-left" :aria-label="t('epg.previous')" @click="shiftWindow(-30)" />
               <span class="min-w-36 text-center text-sm font-semibold text-white">{{ formatTime(guideStart.getTime(), {
                 month:
                   'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }) }} – {{ formatTime(windowEnd, {
                   month:
                     'short',
                   day: 'numeric', hour: 'numeric', minute: '2-digit' }) }}</span>
-              <button type="button"
-                class="grid size-9 place-items-center rounded text-flixer-muted transition hover:bg-white/10 hover:text-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-flixer-accent"
-                :aria-label="t('epg.next')" @click="shiftWindow(30)">
-                <Icon icon="lucide:chevron-right" class="size-5" aria-hidden="true" />
-              </button>
+              <UiButton variant="ghost" size="icon-md" icon="lucide:chevron-right" :aria-label="t('epg.next')" @click="shiftWindow(30)" />
               <span class="hidden text-xs text-flixer-muted sm:inline">{{ t('epg.timeZone') }}</span>
             </div>
             <p v-if="data" class="text-xs text-flixer-muted">{{ t('epg.showingChannels', {
@@ -549,9 +543,7 @@ onBeforeUnmount(() => {
         <div v-else-if="loadError" class="mt-4 rounded border border-red-400/20 bg-red-500/5 p-8 text-center">
           <Icon icon="lucide:cloud-off" class="mx-auto size-8 text-red-300" aria-hidden="true" />
           <p class="mt-3 text-sm text-red-200">{{ loadError }}</p>
-          <button type="button"
-            class="mt-4 rounded bg-white/10 px-4 py-2 text-sm font-semibold text-white hover:bg-white/15 focus-visible:outline focus-visible:outline-2 focus-visible:outline-flixer-accent"
-            @click="load">{{ t('epg.retry') }}</button>
+          <UiButton variant="secondary" class="mt-4" @click="load">{{ t('epg.retry') }}</UiButton>
         </div>
 
         <template v-else>
@@ -612,13 +604,12 @@ onBeforeUnmount(() => {
                         class="mt-0.5 block truncate text-[9px] text-flixer-muted"
                         :title="channel.alternateNames.join(' · ')">{{ channel.alternateNames.join(' · ') }}</span>
                     </span>
-                    <button type="button"
-                      class="grid size-8 shrink-0 place-items-center rounded text-flixer-muted transition hover:bg-white/10 hover:text-flixer-accent focus-visible:outline focus-visible:outline-2 focus-visible:outline-flixer-accent"
+                    <UiButton variant="ghost" size="icon-sm"
                       :aria-label="t(favorites.has(channel.id) ? 'epg.unfavorite' : 'epg.favorite', { channel: channel.name })"
                       :aria-pressed="favorites.has(channel.id)" @click="toggleFavorite(channel)">
                       <Icon icon="lucide:star" class="size-4"
                         :class="favorites.has(channel.id) ? 'fill-amber-300 text-amber-300' : ''" aria-hidden="true" />
-                    </button>
+                    </UiButton>
                   </div>
                   <div
                     class="guide-track relative border-b border-white/[0.07] bg-[linear-gradient(to_right,rgba(255,255,255,.025)_1px,transparent_1px)]"
@@ -626,8 +617,8 @@ onBeforeUnmount(() => {
                     <span v-if="nowPosition !== undefined"
                       class="pointer-events-none absolute inset-y-0 z-[1] w-px bg-flixer-accent/50"
                       :style="{ left: `${nowPosition}%` }"></span>
-                    <button v-for="programme in programmesFor(channel)" :key="programmeKey(programme)" type="button"
-                      class="group absolute inset-y-1 z-[2] overflow-hidden border px-3 py-2 text-left transition hover:z-[3] hover:brightness-110 focus-visible:z-[4] focus-visible:outline focus-visible:outline-2 focus-visible:outline-white"
+                    <Button v-for="programme in programmesFor(channel)" :key="programmeKey(programme)" type="button"
+                      class="group absolute inset-y-1 z-[2] h-auto flex-col items-start justify-start overflow-hidden rounded-none border px-3 py-2 text-left font-normal transition hover:z-[3] hover:brightness-110 focus-visible:z-[4] focus-visible:outline focus-visible:outline-2 focus-visible:outline-white"
                       :class="isOnNow(programme) ? 'border-flixer-accent/70 bg-flixer-primary/35 shadow-[inset_0_0_0_1px_rgba(129,140,248,.12)]' : 'border-white/10 bg-white/[0.055] hover:border-white/25'"
                       :style="programmeStyle(programme)"
                       :aria-label="`${programme.title}, ${formatTime(programme.start)} to ${formatTime(programme.stop)}${programme.subtitle ? `, ${programme.subtitle}` : ''}`"
@@ -635,14 +626,14 @@ onBeforeUnmount(() => {
                       <span v-if="isOnNow(programme)"
                         class="flex items-center gap-1 text-[9px] font-bold tracking-wider text-flixer-accent"><span
                           class="size-1.5 rounded-full bg-flixer-accent"></span>{{ t('epg.live') }}</span>
-                      <span class="mt-0.5 block truncate text-xs font-semibold leading-4 text-white">{{ programme.title
+                      <span class="mt-0.5 block w-full truncate text-xs font-semibold leading-4 text-white">{{ programme.title
                         }}</span>
-                      <span v-if="programme.subtitle" class="mt-1 block truncate text-[10px] text-flixer-muted">{{
+                      <span v-if="programme.subtitle" class="mt-1 block w-full truncate text-[10px] text-flixer-muted">{{
                         programme.subtitle }}</span>
                       <span
                         class="programme-hover-indicator absolute inset-x-0 bottom-0 h-0.5 origin-left bg-flixer-accent"
                         :style="programmeHoverStyle(programme)"></span>
-                    </button>
+                    </Button>
                   </div>
                   <Transition name="guide-details">
                     <div v-if="selectedProgramme?.channelId === channel.id" :key="channel.id"
@@ -667,20 +658,16 @@ onBeforeUnmount(() => {
                               selectedProgramme.description ||
                               t('epg.noDescription') }}</p>
                             <div class="flex shrink-0 items-center gap-3">
-                              <button type="button" :disabled="!channel.watchable || openingChannelId === channel.id"
+                              <UiButton variant="outline" size="sm" :disabled="!channel.watchable || openingChannelId === channel.id"
                                 :title="channel.watchable ? t('epg.watchLive') : t('epg.watchUnavailable')"
-                                class="inline-flex min-h-9 items-center gap-2 rounded border border-white/10 bg-white/5 px-3 text-xs font-semibold text-white transition hover:bg-white/10 focus-visible:outline focus-visible:outline-2 focus-visible:outline-flixer-accent disabled:cursor-not-allowed disabled:opacity-50"
                                 @click="watchChannel(channel)">
                                 <Icon :icon="openingChannelId === channel.id ? 'lucide:loader-circle' : 'lucide:play'"
                                   class="size-3.5 text-flixer-accent"
                                   :class="openingChannelId === channel.id && 'animate-spin'" aria-hidden="true" />{{
                                     t(openingChannelId === channel.id ? 'epg.openingPlayer' : 'epg.watchLive') }}
-                              </button>
-                              <button type="button"
-                                class="grid size-9 place-items-center rounded text-flixer-muted transition hover:bg-white/10 hover:text-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-flixer-accent"
-                                :aria-label="t('epg.closeDetails')" @click="selectedProgramme = null">
-                                <Icon icon="lucide:x" class="size-4" aria-hidden="true" />
-                              </button>
+                              </UiButton>
+                              <UiButton variant="ghost" size="icon-sm" icon="lucide:x"
+                                :aria-label="t('epg.closeDetails')" @click="selectedProgramme = null" />
                             </div>
                           </div>
                         </Transition>
@@ -699,17 +686,17 @@ onBeforeUnmount(() => {
             <span v-if="loadingTime">{{ t('epg.loading') }}</span>
             <template v-if="timeLoadError">
               <span role="alert">{{ timeLoadError }}</span>
-              <button type="button" class="font-semibold text-flixer-accent hover:text-white"
-                @click="retryVisibleTimeChunks">{{ t('epg.retry') }}</button>
+              <UiButton variant="ghost" size="xs" class="text-flixer-accent hover:bg-transparent hover:text-white"
+                @click="retryVisibleTimeChunks">{{ t('epg.retry') }}</UiButton>
             </template>
           </div>
 
           <div v-if="canLoadMoreChannels" :ref="setSentinel" class="grid min-h-12 place-items-center"
             aria-live="polite">
             <p v-if="loadingMore" class="text-xs text-flixer-muted">{{ t('epg.loading') }}</p>
-            <button v-else-if="loadMoreError" type="button"
-              class="text-xs font-semibold text-flixer-accent hover:text-white" @click="loadNextPage">{{ t('epg.retry')
-              }}</button>
+            <UiButton v-else-if="loadMoreError" variant="ghost" size="xs"
+              class="text-flixer-accent hover:bg-transparent hover:text-white" @click="loadNextPage">{{ t('epg.retry')
+              }}</UiButton>
             <span v-else class="h-px"></span>
           </div>
         </template>

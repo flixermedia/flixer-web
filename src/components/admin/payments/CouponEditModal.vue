@@ -1,13 +1,17 @@
 <script setup lang="ts">
 import { ModalContent, ModalDescription, ModalRoot, ModalTitle, useModalContext } from "@kolirt/vue-modal";
+import { Button } from "@ui-sdk/vue/button";
+import { Input } from "@ui-sdk/vue/input";
 import { computed, ref, useId } from "vue";
+import UiButton from "../../ui/UiButton.vue";
+import UiCheckbox from "../../ui/UiCheckbox.vue";
 import { useI18n } from "vue-i18n";
 import { saveCoupon, type Coupon, type CouponInput, type Plan, type Price, type Product } from "../../../api";
 import { notify } from "../../../composables/notify";
 import { describeRequestError } from "../../../composables/useProfile";
 import { catchError } from "../../../utils/catchError";
 import AdminToggle from "../AdminToggle.vue";
-import { adminInput, secondaryButton } from "./adminPaymentStyles";
+import { adminInput } from "./adminPaymentStyles";
 import PriceListEditor from "./PriceListEditor.vue";
 
 defineOptions({ modalGroup: "default" });
@@ -74,53 +78,61 @@ async function save() {
 				<div class="grid gap-4 sm:grid-cols-2">
 					<label class="block text-sm font-medium">
 						{{ t("payments.admin.code") }}
-						<input v-model="editing.data.code" required minlength="3" maxlength="64" pattern="[A-Za-z0-9_\-]+" autocapitalize="characters" :class="[adminInput, 'mt-2 w-full font-mono uppercase']" />
+						<Input v-model="editing.data.code" required minlength="3" maxlength="64" pattern="[A-Za-z0-9_\-]+" autocapitalize="characters" :class="[adminInput, 'mt-2 w-full font-mono uppercase']" />
 					</label>
 					<label class="block text-sm font-medium">
 						{{ t("payments.admin.description") }}
-						<input :value="editing.data.description ?? ''" maxlength="200" :class="[adminInput, 'mt-2 w-full']" @input="editing.data.description = ($event.target as HTMLInputElement).value" />
+						<Input :model-value="editing.data.description ?? ''" maxlength="200" :class="[adminInput, 'mt-2 w-full']" @update:model-value="editing.data.description = String($event)" />
 					</label>
 				</div>
 				<div class="space-y-3 border-t border-flixer-border pt-5">
 					<div class="inline-flex rounded border border-flixer-border p-0.5" role="radiogroup" :aria-label="t('payments.admin.discountType')">
-						<button v-for="type in ['percent', 'amount'] as const" :key="type" type="button" role="radio" :aria-checked="editing.type === type" class="rounded px-4 py-1.5 text-sm font-semibold transition focus-visible:outline-2 focus-visible:outline-flixer-accent" :class="editing.type === type ? 'bg-flixer-primary text-white' : 'text-flixer-muted hover:text-white'" @click="chooseType(type)">{{ type === "percent" ? t("payments.admin.percentOff") : t("payments.admin.amountOff") }}</button>
+						<Button v-for="type in ['percent', 'amount'] as const" :key="type" type="button" role="radio" :aria-checked="editing.type === type" class="rounded px-4 py-1.5 text-sm font-semibold transition focus-visible:outline-2 focus-visible:outline-flixer-accent" :class="editing.type === type ? 'bg-flixer-primary text-white' : 'text-flixer-muted hover:text-white'" @click="chooseType(type)">{{ type === "percent" ? t("payments.admin.percentOff") : t("payments.admin.amountOff") }}</Button>
 					</div>
 					<label v-if="editing.type === 'percent'" class="block text-sm font-medium sm:w-1/2">
 						{{ t("payments.admin.percentOff") }}
-						<input v-model.number="editing.data.percentOff" type="number" min="1" max="100" step="1" required :class="[adminInput, 'mt-2 w-full']" />
+						<Input :model-value="editing.data.percentOff === null ? '' : String(editing.data.percentOff)" type="number" min="1" max="100" step="1" required :class="[adminInput, 'mt-2 w-full']" @update:model-value="editing.data.percentOff = $event === '' ? null : Number($event)" />
 					</label>
 					<PriceListEditor v-else v-model="amountOff" :label="t('payments.admin.amountOff')" :default-currency="currency" :currencies="currencies" />
 				</div>
 				<div class="grid gap-4 sm:grid-cols-2">
 					<label class="block text-sm font-medium">
 						{{ t("payments.admin.maxRedemptions") }}
-						<input v-model.number="editing.data.maxRedemptions" type="number" min="1" :placeholder="t('payments.admin.unlimited')" :class="[adminInput, 'mt-2 w-full']" />
+						<Input :model-value="editing.data.maxRedemptions === null ? '' : String(editing.data.maxRedemptions)" type="number" min="1" :placeholder="t('payments.admin.unlimited')" :class="[adminInput, 'mt-2 w-full']" @update:model-value="editing.data.maxRedemptions = $event === '' ? null : Number($event)" />
 					</label>
 					<label class="block text-sm font-medium">
 						{{ t("payments.admin.expires") }}
-						<input v-model="editing.expires" type="date" :class="[adminInput, 'mt-2 w-full']" />
+						<Input v-model="editing.expires" type="date" :class="[adminInput, 'mt-2 w-full']" />
 					</label>
 				</div>
 				<fieldset v-if="products.length + plans.length > 0" class="border-t border-flixer-border pt-5">
 					<legend class="text-sm font-medium">{{ t("payments.admin.couponLimit") }}</legend>
 					<p class="mt-0.5 text-xs text-flixer-muted">{{ t("payments.admin.couponLimitHint") }}</p>
 					<div class="mt-2 flex flex-wrap gap-2">
-						<label v-for="product in products" :key="product.id" class="inline-flex cursor-pointer items-center gap-2 rounded-full border border-flixer-border px-3 py-1 text-xs">
-							<input type="checkbox" :checked="editing.data.productIds.includes(product.id)" @change="editing.data.productIds = toggleId(editing.data.productIds, product.id)" />
-							{{ product.name }}
-						</label>
-						<label v-for="plan in plans" :key="plan.id" class="inline-flex cursor-pointer items-center gap-2 rounded-full border border-flixer-border px-3 py-1 text-xs">
-							<input type="checkbox" :checked="editing.data.planIds.includes(plan.id)" @change="editing.data.planIds = toggleId(editing.data.planIds, plan.id)" />
-							{{ plan.name }}
-						</label>
+						<UiCheckbox
+							v-for="product in products"
+							:key="product.id"
+							:model-value="editing.data.productIds.includes(product.id)"
+							:label="product.name"
+							class="rounded-full border border-flixer-border px-3 py-1 text-xs"
+							@update:model-value="editing.data.productIds = toggleId(editing.data.productIds, product.id)"
+						/>
+						<UiCheckbox
+							v-for="plan in plans"
+							:key="plan.id"
+							:model-value="editing.data.planIds.includes(plan.id)"
+							:label="plan.name"
+							class="rounded-full border border-flixer-border px-3 py-1 text-xs"
+							@update:model-value="editing.data.planIds = toggleId(editing.data.planIds, plan.id)"
+						/>
 					</div>
 				</fieldset>
 				<div class="border-t border-flixer-border pt-5"><AdminToggle v-model="editing.data.active" :label="t('payments.admin.active')" /></div>
 			</form>
 			</div>
 			<footer class="flex shrink-0 flex-col-reverse gap-3 border-t border-flixer-border px-6 py-4 sm:flex-row sm:justify-end">
-				<button type="button" :class="secondaryButton" :disabled="saving" @click="close()">{{ t("common.cancel") }}</button>
-				<button type="submit" :form="formId" class="flex h-11 items-center justify-center rounded bg-flixer-primary px-6 text-sm font-semibold text-white transition hover:brightness-110 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-flixer-accent disabled:opacity-60" :disabled="saving">{{ t("common.save") }}</button>
+				<UiButton type="button" variant="secondary" :disabled="saving" @click="close()">{{ t("common.cancel") }}</UiButton>
+				<UiButton type="submit" :form="formId" variant="primary" :disabled="saving">{{ t("common.save") }}</UiButton>
 			</footer>
 		</ModalContent>
 	</ModalRoot>

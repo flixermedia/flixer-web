@@ -6,6 +6,9 @@ import { Icon } from '@iconify/vue'
 import { Button } from '@ui-sdk/vue/button'
 import { Input } from '@ui-sdk/vue/input'
 import { Textarea } from '@ui-sdk/vue/textarea'
+import UiCheckbox from '../ui/UiCheckbox.vue'
+import UiFileTrigger from '../ui/UiFileTrigger.vue'
+import UiSelect from '../ui/UiSelect.vue'
 import { cancelBuilderSchedule, createBuilderPage, createPageTemplate, defaultPagePosition, deleteBuilderPage, deletePageTemplate, getPageSiteSettings, listBuilderPages, listPageTemplates, publishBuilderPage, restoreBuilderVersion, saveBuilderPage, savePageSiteSettings, scheduleBuilderPage, unpublishBuilderPage, type AuthField, type BuilderPage, type MediaRowSource, type PageBlock, type PageBlockStyle, type PageBlockType, type PagePosition, type PageSiteSettings, type ReusablePageBlock } from './pageBuilder'
 import { saveAppearanceSettings } from '../../api/appearance'
 import { refreshAppearance } from '../../composables/useAppearance'
@@ -17,6 +20,7 @@ import Header from '../header/Header.vue'
 import MobileTabBar from '../home/MobileTabBar.vue'
 import BlockTree from './BlockTree.vue'
 import PageCanvas from './PageCanvas.vue'
+import UiColorPicker from '../ui/UiColorPicker.vue'
 import { refreshPageNavigation } from './usePageNavigation'
 
 const { t } = useI18n()
@@ -541,7 +545,8 @@ function setStyle<K extends keyof PageBlockStyle>(key: K, value?: PageBlockStyle
     activeBlock.value.style = style
 }
 function formatText(before: string, after = '') {
-    const input = textEditor.value
+    const raw = textEditor.value as unknown as (HTMLTextAreaElement | { $el?: HTMLElement }) | null
+    const input = raw instanceof HTMLTextAreaElement ? raw : raw?.$el instanceof HTMLTextAreaElement ? raw.$el : raw?.$el?.querySelector('textarea') ?? null
     const block = activeBlock.value
     if (!input || !block || block.type !== 'text') return
     const start = input.selectionStart
@@ -550,10 +555,8 @@ function formatText(before: string, after = '') {
     block.text = `${block.text.slice(0, start)}${before}${content}${after}${block.text.slice(end)}`.slice(0, 4000)
     void nextTick(() => { input.focus(); input.setSelectionRange(start + before.length, start + before.length + content.length) })
 }
-async function readImage(event: Event) {
-    const input = event.target as HTMLInputElement
-    const file = input.files?.[0]
-    input.value = ''
+async function readImage(files: File[]) {
+    const file = files[0]
     if (!file || !activeBlock.value) return
     if (file.size > 256 * 1024 || !['image/png', 'image/jpeg', 'image/webp'].includes(file.type)) { notify.error(t('pageBuilder.imageError')); return }
     const target = activeBlock.value
@@ -603,7 +606,7 @@ async function readImage(event: Event) {
                     <Icon icon="lucide:zoom-in" class="size-4" />
                 </Button>
             </div>
-            <div class="flex rounded border border-flixer-border" data-agent-hidden>
+            <div class="flex rounded border border-flixer-border">
                 <Button v-for="mode in ['desktop', 'mobile'] as const" :key="mode" type="button" :class="tool"
                     :aria-pressed="preview === mode" :title="t(`pageBuilder.${mode}`)"
                     :aria-label="t(`pageBuilder.${mode}`)" @click="preview = mode">
@@ -650,14 +653,14 @@ async function readImage(event: Event) {
                     <span class="text-xs text-flixer-muted">{{ page.draft.blocks.length }}/20</span>
                 </div>
                 <div class="mt-2 grid grid-cols-2 gap-1.5">
-                    <button v-for="item in PALETTE_BLOCKS" :key="item.type" type="button" draggable="true"
+                    <Button v-for="item in PALETTE_BLOCKS" :key="item.type" type="button" draggable="true"
                         :disabled="page.draft.blocks.length >= 20"
                         class="flex items-center gap-1.5 rounded border border-flixer-border bg-flixer-background px-2 py-1.5 text-left text-xs hover:border-flixer-accent disabled:opacity-40"
                         @dragstart="$event.dataTransfer?.setData('application/x-flixer-block', item.type)"
                         @click="addBlock(item.type)">
                         <Icon :icon="item.icon" class="size-3.5 shrink-0 text-flixer-accent" />
                         <span class="truncate">{{ item.label }}</span>
-                    </button>
+                    </Button>
                 </div>
 
                 <template v-if="page.kind === 'login'">
@@ -680,10 +683,15 @@ async function readImage(event: Event) {
                 <div class="my-4 border-t border-flixer-border"></div>
                 <h2 class="text-sm font-semibold">{{ t('pageBuilder.reusableBlocks') }}</h2>
                 <div v-if="templates.length" class="mt-2 flex gap-1">
-                    <select v-model="selectedTemplate" class="mt-0 flex-1" :class="field">
-                        <option value="">{{ t('pageBuilder.chooseTemplate') }}</option>
-                        <option v-for="tpl in templates" :key="tpl.id" :value="tpl.id">{{ tpl.name }}</option>
-                    </select>
+                    <UiSelect
+                        v-model="selectedTemplate"
+                        size="sm"
+                        class="mt-0 flex-1"
+                        :options="[
+                            { value: '', label: t('pageBuilder.chooseTemplate') },
+                            ...templates.map((tpl) => ({ value: tpl.id, label: tpl.name })),
+                        ]"
+                    />
                     <Button type="button" :class="tool" :disabled="!selectedTemplate" @click="insertTemplate">
                         <Icon icon="lucide:plus" class="size-4" />
                     </Button>
@@ -769,8 +777,8 @@ async function readImage(event: Event) {
                     <div class="mt-3 space-y-3">
                         <template v-if="activeBlock.type === 'text'">
                             <div class="flex gap-1">
-                                <Button type="button" :class="tool" @click="formatText('**', '**')"><b>B</b></Button>
-                                <Button type="button" :class="tool" @click="formatText('*', '*')"><i>I</i></Button>
+                                <Button type="button" :class="tool" aria-label="Bold" @click="formatText('**', '**')"><b>B</b></Button>
+                                <Button type="button" :class="tool" aria-label="Italic" @click="formatText('*', '*')"><i>I</i></Button>
                                 <Button type="button" :class="tool" @click="formatText('[', '](https://)')">
                                     <Icon icon="lucide:link" class="size-4" />
                                 </Button>
@@ -801,25 +809,29 @@ async function readImage(event: Event) {
                         </label>
                         <label v-if="activeBlock.type === 'media-row'" class="block text-xs text-flixer-muted">
                             Source
-                            <select :value="activeBlock.source ?? 'recent'" :class="field"
-                                @change="activeBlock.source = ($event.target as HTMLSelectElement).value as MediaRowSource">
-                                <option value="recent">Recently added</option>
-                                <option value="continue">Continue watching</option>
-                                <option value="library">Library</option>
-                                <option value="collection">Collections</option>
-                            </select>
+                            <UiSelect
+                                :model-value="activeBlock.source ?? 'recent'"
+                                size="sm"
+                                :options="[
+                                    { value: 'recent', label: 'Recently added' },
+                                    { value: 'continue', label: 'Continue watching' },
+                                    { value: 'library', label: 'Library' },
+                                    { value: 'collection', label: 'Collections' },
+                                ]"
+                                @update:model-value="activeBlock.source = $event as MediaRowSource"
+                            />
                         </label>
                         <label v-if="activeBlock.type === 'media-row' && activeBlock.source === 'library'" class="block text-xs text-flixer-muted">
                             Library ID (optional)
                             <Input :value="activeBlock.sourceId ?? ''" :maxlength="80" :class="field"
                                 @value-change="activeBlock.sourceId = $event" />
                         </label>
-                        <label v-if="['image', 'card', 'hero'].includes(activeBlock.type)" class="block text-xs text-flixer-muted">
+                        <div v-if="['image', 'card', 'hero'].includes(activeBlock.type)" class="block text-xs text-flixer-muted">
                             {{ t('pageBuilder.image') }}
-                            <input type="file" accept="image/png,image/jpeg,image/webp" class="mt-1 block w-full text-xs" @change="readImage" />
+                            <UiFileTrigger accept="image/png,image/jpeg,image/webp" class="mt-1" @change="readImage" />
                             <Button v-if="activeBlock.image" type="button" class="mt-1 text-xs text-flixer-muted underline"
                                 @click="activeBlock.image = null">{{ t('pageBuilder.removeImage') }}</Button>
-                        </label>
+                        </div>
 
                         <div v-if="activeBlock.position" class="grid grid-cols-2 gap-2 border-t border-flixer-border pt-3">
                             <label class="text-xs text-flixer-muted">{{ t('pageBuilder.positionX') }}
@@ -846,67 +858,93 @@ async function readImage(event: Event) {
 
                         <div class="grid grid-cols-2 gap-2 border-t border-flixer-border pt-3">
                             <label class="text-xs text-flixer-muted">{{ t('pageBuilder.align') }}
-                                <select :value="activeBlock.style?.align ?? 'left'" :class="field"
-                                    @change="setStyle('align', ($event.target as HTMLSelectElement).value as PageBlockStyle['align'])">
-                                    <option value="left">{{ t('pageBuilder.left') }}</option>
-                                    <option value="center">{{ t('pageBuilder.center') }}</option>
-                                    <option value="right">{{ t('pageBuilder.right') }}</option>
-                                </select>
+                                <UiSelect
+                                    :model-value="activeBlock.style?.align ?? 'left'"
+                                    size="sm"
+                                    :options="[
+                                        { value: 'left', label: t('pageBuilder.left') },
+                                        { value: 'center', label: t('pageBuilder.center') },
+                                        { value: 'right', label: t('pageBuilder.right') },
+                                    ]"
+                                    @update:model-value="setStyle('align', $event as PageBlockStyle['align'])"
+                                />
                             </label>
                             <label class="text-xs text-flixer-muted">{{ t('pageBuilder.spacing') }}
-                                <select :value="activeBlock.style?.spacing ?? 'normal'" :class="field"
-                                    @change="setStyle('spacing', ($event.target as HTMLSelectElement).value as PageBlockStyle['spacing'])">
-                                    <option value="compact">{{ t('pageBuilder.compact') }}</option>
-                                    <option value="normal">{{ t('pageBuilder.normal') }}</option>
-                                    <option value="spacious">{{ t('pageBuilder.spacious') }}</option>
-                                </select>
+                                <UiSelect
+                                    :model-value="activeBlock.style?.spacing ?? 'normal'"
+                                    size="sm"
+                                    :options="[
+                                        { value: 'compact', label: t('pageBuilder.compact') },
+                                        { value: 'normal', label: t('pageBuilder.normal') },
+                                        { value: 'spacious', label: t('pageBuilder.spacious') },
+                                    ]"
+                                    @update:model-value="setStyle('spacing', $event as PageBlockStyle['spacing'])"
+                                />
                             </label>
                             <label class="text-xs text-flixer-muted">Font size
-                                <select :value="activeBlock.style?.fontSize ?? 'md'" :class="field"
-                                    @change="setStyle('fontSize', ($event.target as HTMLSelectElement).value as PageBlockStyle['fontSize'])">
-                                    <option value="sm">Small</option>
-                                    <option value="md">Medium</option>
-                                    <option value="lg">Large</option>
-                                    <option value="xl">Extra large</option>
-                                </select>
+                                <UiSelect
+                                    :model-value="activeBlock.style?.fontSize ?? 'md'"
+                                    size="sm"
+                                    :options="[
+                                        { value: 'sm', label: 'Small' },
+                                        { value: 'md', label: 'Medium' },
+                                        { value: 'lg', label: 'Large' },
+                                        { value: 'xl', label: 'Extra large' },
+                                    ]"
+                                    @update:model-value="setStyle('fontSize', $event as PageBlockStyle['fontSize'])"
+                                />
                             </label>
                             <label class="text-xs text-flixer-muted">Radius
-                                <select :value="activeBlock.style?.radius ?? 'sm'" :class="field"
-                                    @change="setStyle('radius', ($event.target as HTMLSelectElement).value as PageBlockStyle['radius'])">
-                                    <option value="none">None</option>
-                                    <option value="sm">Small</option>
-                                    <option value="md">Medium</option>
-                                    <option value="lg">Large</option>
-                                    <option value="full">Pill</option>
-                                </select>
+                                <UiSelect
+                                    :model-value="activeBlock.style?.radius ?? 'sm'"
+                                    size="sm"
+                                    :options="[
+                                        { value: 'none', label: 'None' },
+                                        { value: 'sm', label: 'Small' },
+                                        { value: 'md', label: 'Medium' },
+                                        { value: 'lg', label: 'Large' },
+                                        { value: 'full', label: 'Pill' },
+                                    ]"
+                                    @update:model-value="setStyle('radius', $event as PageBlockStyle['radius'])"
+                                />
                             </label>
                             <label class="text-xs text-flixer-muted">Shadow
-                                <select :value="activeBlock.style?.shadow ?? 'none'" :class="field"
-                                    @change="setStyle('shadow', ($event.target as HTMLSelectElement).value as PageBlockStyle['shadow'])">
-                                    <option value="none">None</option>
-                                    <option value="sm">Subtle</option>
-                                    <option value="md">Medium</option>
-                                    <option value="lg">Strong</option>
-                                </select>
+                                <UiSelect
+                                    :model-value="activeBlock.style?.shadow ?? 'none'"
+                                    size="sm"
+                                    :options="[
+                                        { value: 'none', label: 'None' },
+                                        { value: 'sm', label: 'Subtle' },
+                                        { value: 'md', label: 'Medium' },
+                                        { value: 'lg', label: 'Strong' },
+                                    ]"
+                                    @update:model-value="setStyle('shadow', $event as PageBlockStyle['shadow'])"
+                                />
                             </label>
                             <label class="text-xs text-flixer-muted">Opacity (%)
                                 <Input type="number" min="0" max="100" :value="String(activeBlock.style?.opacity ?? 100)" :class="field"
                                     @change="setStyle('opacity', Math.max(0, Math.min(100, Number(($event.target as HTMLInputElement).value) || 100)))" />
                             </label>
-                            <label class="text-xs text-flixer-muted">{{ t('pageBuilder.color') }}
-                                <input type="color" :value="activeBlock.style?.color ?? '#ffffff'" class="mt-1 block size-9"
-                                    @input="setStyle('color', ($event.target as HTMLInputElement).value)" />
-                            </label>
-                            <label class="text-xs text-flixer-muted">{{ t('pageBuilder.background') }}
-                                <span class="mt-1 flex items-center gap-2">
-                                    <input type="color" :value="activeBlock.style?.background ?? '#14131d'" class="block size-9"
-                                        @input="setStyle('background', ($event.target as HTMLInputElement).value)" />
+                            <UiColorPicker
+                                :label="t('pageBuilder.color')"
+                                :model-value="activeBlock.style?.color ?? '#ffffff'"
+                                @update:model-value="setStyle('color', $event)"
+                            />
+                            <div class="space-y-1.5">
+                                <span class="block text-xs font-semibold text-flixer-muted">{{ t('pageBuilder.background') }}</span>
+                                <div class="flex items-center gap-2">
+                                    <UiColorPicker
+                                        :model-value="activeBlock.style?.background ?? '#14131d'"
+                                        :aria-label="t('pageBuilder.background')"
+                                        class="min-w-0 flex-1"
+                                        @update:model-value="setStyle('background', $event)"
+                                    />
                                     <Button type="button" :class="tool" :aria-pressed="!activeBlock.style?.background"
                                         title="Transparent" @click="setStyle('background', undefined)">
                                         <Icon icon="lucide:ban" class="size-4" />
                                     </Button>
-                                </span>
-                            </label>
+                                </div>
+                            </div>
                         </div>
                     </div>
                 </template>
@@ -921,27 +959,33 @@ async function readImage(event: Event) {
                             <Input v-model:value="page.slug" :maxlength="80" :class="field" />
                         </label>
                         <label v-if="page.kind === 'page'" class="block text-xs font-medium text-flixer-muted">{{ t('pageBuilder.access') }}
-                            <select :value="page.access ?? 'public'" :class="field"
-                                @change="page.access = ($event.target as HTMLSelectElement).value as 'public' | 'signed-in'">
-                                <option value="public">{{ t('pageBuilder.public') }}</option>
-                                <option value="signed-in">Signed-in users</option>
-                            </select>
+                            <UiSelect
+                                :model-value="page.access ?? 'public'"
+                                size="sm"
+                                :options="[
+                                    { value: 'public', label: t('pageBuilder.public') },
+                                    { value: 'signed-in', label: 'Signed-in users' },
+                                ]"
+                                @update:model-value="page.access = $event as 'public' | 'signed-in'"
+                            />
                         </label>
                         <div v-if="page.kind === 'page' && page.published" class="space-y-2 border-t border-flixer-border pt-3 text-sm">
-                            <label class="flex items-center gap-2">
-                                <input type="checkbox" :checked="site.navigationIds.includes(page.id)" :disabled="busy"
-                                    @change="setSiteOption('navigation', ($event.target as HTMLInputElement).checked)" />
-                                {{ t('pageBuilder.showInNavigation') }}
-                            </label>
-                            <label class="flex items-center gap-2">
-                                <input type="checkbox" :checked="site.homePageId === page.id" :disabled="busy"
-                                    @change="setSiteOption('home', ($event.target as HTMLInputElement).checked)" />
-                                {{ t('pageBuilder.useAsHome') }}
-                            </label>
+                            <UiCheckbox
+                                :model-value="site.navigationIds.includes(page.id)"
+                                :label="t('pageBuilder.showInNavigation')"
+                                :disabled="busy"
+                                @update:model-value="setSiteOption('navigation', $event)"
+                            />
+                            <UiCheckbox
+                                :model-value="site.homePageId === page.id"
+                                :label="t('pageBuilder.useAsHome')"
+                                :disabled="busy"
+                                @update:model-value="setSiteOption('home', $event)"
+                            />
                         </div>
                         <div v-if="page.kind === 'page'" class="border-t border-flixer-border pt-3">
                             <label class="block text-xs text-flixer-muted">{{ t('pageBuilder.publishAt') }}
-                                <input v-model="publishAt" type="datetime-local" :class="field" />
+                                <Input v-model="publishAt" type="datetime-local" :class="field" />
                             </label>
                             <Button type="button" :disabled="!publishAt"
                                 class="mt-2 w-full rounded border border-flixer-border px-3 py-1.5 text-xs hover:bg-white/5 disabled:opacity-40"

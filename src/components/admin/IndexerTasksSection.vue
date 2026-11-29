@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { Button } from '@ui-sdk/vue/button'
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@ui-sdk/vue/select'
+import UiSelect from '../ui/UiSelect.vue'
 import { openModal } from '@kolirt/vue-modal'
 import { ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
@@ -25,7 +25,6 @@ const busyId = ref<string | null>(null)
 const clearing = ref(false)
 
 const PAGE_SIZE = 20
-const inputClass = 'rounded border border-flixer-border bg-flixer-background px-3 py-1.5 text-sm text-flixer-text'
 
 async function load() {
   loading.value = true
@@ -154,24 +153,24 @@ watch(
     <div class="mb-3 flex flex-wrap gap-3">
       <label class="flex flex-col gap-1 text-xs text-flixer-muted">
         {{ t('admin.indexer.queue') }}
-        <Select :value="queue" @value-change="setQueue">
-          <SelectTrigger :aria-label="t('admin.indexer.queue')" :class="inputClass"><SelectValue /></SelectTrigger>
-          <SelectContent class="max-h-64 rounded border border-flixer-border bg-flixer-surface p-1 text-sm text-flixer-text shadow-xl">
-            <SelectItem v-for="name in INDEXER_TASK_QUEUES" :key="name" :value="name" class="cursor-pointer rounded px-3 py-2 outline-none data-highlighted:bg-white/10 data-selected:bg-white/10">{{ t(`admin.indexer.queueNames.${name}`) }}</SelectItem>
-          </SelectContent>
-        </Select>
+        <UiSelect
+          :model-value="queue"
+          :aria-label="t('admin.indexer.queue')"
+          :options="INDEXER_TASK_QUEUES.map((name) => ({ value: name, label: t(`admin.indexer.queueNames.${name}`) }))"
+          @update:model-value="setQueue"
+        />
       </label>
       <label class="flex flex-col gap-1 text-xs text-flixer-muted">
         {{ t('admin.indexer.state') }}
-        <Select :value="state" @value-change="setState">
-          <SelectTrigger :aria-label="t('admin.indexer.state')" :class="inputClass"><SelectValue /></SelectTrigger>
-          <SelectContent class="max-h-64 rounded border border-flixer-border bg-flixer-surface p-1 text-sm text-flixer-text shadow-xl">
-            <SelectItem v-for="name in INDEXER_TASK_STATES" :key="name" :value="name" class="cursor-pointer rounded px-3 py-2 outline-none data-highlighted:bg-white/10 data-selected:bg-white/10">{{ t(`admin.indexer.states.${name}`) }}</SelectItem>
-          </SelectContent>
-        </Select>
+        <UiSelect
+          :model-value="state"
+          :aria-label="t('admin.indexer.state')"
+          :options="INDEXER_TASK_STATES.map((name) => ({ value: name, label: t(`admin.indexer.states.${name}`) }))"
+          @update:model-value="setState"
+        />
       </label>
-      <button v-if="state === 'archived'" type="button" :disabled="clearing || loading || tasks.length === 0" class="self-end rounded bg-red-500/20 px-3 py-1.5 text-sm font-semibold text-red-200 transition hover:bg-red-500/30 disabled:opacity-50" @click="clearFailed">{{ t('admin.indexer.clearFailed') }}</button>
-      <button v-if="state === 'archived'" type="button" :disabled="clearing || loading" class="self-end rounded bg-red-500/20 px-3 py-1.5 text-sm font-semibold text-red-200 transition hover:bg-red-500/30 disabled:opacity-50" @click="clearAllFailed">{{ t('admin.indexer.clearAllFailed') }}</button>
+      <Button v-if="state === 'archived'" type="button" :disabled="clearing || loading || tasks.length === 0" class="self-end rounded bg-red-500/20 px-3 py-1.5 text-sm font-semibold text-red-200 transition hover:bg-red-500/30 disabled:opacity-50" @click="clearFailed">{{ t('admin.indexer.clearFailed') }}</Button>
+      <Button v-if="state === 'archived'" type="button" :disabled="clearing || loading" class="self-end rounded bg-red-500/20 px-3 py-1.5 text-sm font-semibold text-red-200 transition hover:bg-red-500/30 disabled:opacity-50" @click="clearAllFailed">{{ t('admin.indexer.clearAllFailed') }}</Button>
     </div>
 
     <p v-if="error" role="alert" class="mb-3 text-sm text-red-300">{{ error }}</p>
@@ -187,8 +186,8 @@ watch(
           </div>
           <div class="flex gap-2">
             <Button v-if="canViewLogs(task)" type="button" class="rounded bg-white/10 px-3 py-1 text-xs font-semibold transition hover:bg-white/15" @click="() => viewLogs(task)">{{ t('admin.indexer.viewLogs') }}</Button>
-            <button v-if="canRetry(task)" type="button" :disabled="busyId === task.id" class="rounded bg-white/10 px-3 py-1 text-xs font-semibold transition hover:bg-white/15 disabled:opacity-50" @click="act(task, 'retry')">{{ t('admin.indexer.retryTask') }}</button>
-            <button v-if="canCancel(task)" type="button" :disabled="busyId === task.id" class="rounded bg-red-500/20 px-3 py-1 text-xs font-semibold text-red-200 transition hover:bg-red-500/30 disabled:opacity-50" @click="act(task, 'cancel')">{{ t('admin.indexer.cancelTask') }}</button>
+            <Button v-if="canRetry(task)" type="button" :disabled="busyId === task.id" class="rounded bg-white/10 px-3 py-1 text-xs font-semibold transition hover:bg-white/15 disabled:opacity-50" @click="act(task, 'retry')">{{ t('admin.indexer.retryTask') }}</Button>
+            <Button v-if="canCancel(task)" type="button" :disabled="busyId === task.id" class="rounded bg-red-500/20 px-3 py-1 text-xs font-semibold text-red-200 transition hover:bg-red-500/30 disabled:opacity-50" @click="act(task, 'cancel')">{{ t('admin.indexer.cancelTask') }}</Button>
           </div>
         </div>
       </li>

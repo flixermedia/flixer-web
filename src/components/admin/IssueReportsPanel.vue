@@ -1,7 +1,13 @@
 <script setup lang="ts">
 import { Icon } from '@iconify/vue'
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@ui-sdk/vue/select'
+import { Button } from '@ui-sdk/vue/button'
+import { Input } from '@ui-sdk/vue/input'
+import { Textarea } from '@ui-sdk/vue/textarea'
 import { computed, onMounted, ref } from 'vue'
+import InfiniteScrollSentinel from '../ui/InfiniteScrollSentinel.vue'
+import UiButton from '../ui/UiButton.vue'
+import UiFileTrigger from '../ui/UiFileTrigger.vue'
+import UiSelect from '../ui/UiSelect.vue'
 import { RouterLink } from 'vue-router'
 import { useI18n } from 'vue-i18n'
 import {
@@ -17,6 +23,7 @@ import {
 import { confirmAction } from '../../composables/confirm'
 import { notify } from '../../composables/notify'
 import { describeRequestError } from '../../composables/useProfile'
+import { useWindowedList } from '../../composables/useWindowedList'
 import { catchError } from '../../utils/catchError'
 import {
   capturePageScreenshotAttachment,
@@ -34,7 +41,6 @@ const error = ref('')
 const updateText = ref('')
 const internalNote = ref(false)
 const attachments = ref<IssueAttachmentDraft[]>([])
-const fileInput = ref<HTMLInputElement | null>(null)
 const capturing = ref(false)
 const busy = ref(false)
 const searchQuery = ref('')
@@ -55,6 +61,7 @@ const filteredReports = computed(() => {
     )
   })
 })
+const { visibleItems: visibleReports, hasMore: hasMoreReports, setSentinel: setReportsSentinel } = useWindowedList(filteredReports, 25)
 
 const canSend = computed(
   () => Boolean(selected.value) && !busy.value && !capturing.value && (Boolean(updateText.value.trim()) || attachments.value.length > 0),
@@ -112,16 +119,13 @@ async function applyUpdate(update: () => Promise<IssueReport>, successMessage: s
   }
 }
 
-async function changeStatus(event: Event) {
+async function changeStatus(status: string) {
   if (!selected.value) return
-  const status = (event.target as HTMLSelectElement).value as IssueReportStatus
-  await applyUpdate(() => setAdminIssueReportStatus(selected.value!.id, status), t('issues.statusSaved'))
+  await applyUpdate(() => setAdminIssueReportStatus(selected.value!.id, status as IssueReportStatus), t('issues.statusSaved'))
 }
 
-async function onFilesSelected(event: Event) {
-  const input = event.target as HTMLInputElement
-  const files = input.files
-  if (!files?.length) return
+async function onFilesSelected(files: File[]) {
+  if (!files.length) return
   try {
     const remaining = Math.max(0, 4 - attachments.value.length)
     if (remaining === 0) {
@@ -132,8 +136,6 @@ async function onFilesSelected(event: Event) {
     attachments.value.push(...added)
   } catch (err) {
     notify.error(err instanceof Error ? err.message : 'Unable to read selected image.')
-  } finally {
-    input.value = ''
   }
 }
 
@@ -227,24 +229,22 @@ onMounted(() => void load())
             <h2 class="truncate text-base font-bold tracking-tight text-white">Issues</h2>
             <p class="truncate text-xs text-flixer-muted">{{ filteredReports.length }} reports</p>
           </div>
-          <Select :value="filter" @value-change="setFilter">
-            <SelectTrigger
-              :aria-label="t('issues.filterStatus')"
-              class="h-9 w-32 shrink-0 rounded border border-flixer-border bg-white/[0.06] px-2.5 text-xs text-white focus-visible:outline-2 focus-visible:outline-flixer-accent"
-            >
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent class="max-h-64 rounded border border-flixer-border bg-flixer-surface p-1 text-xs text-flixer-text shadow-xl">
-              <SelectItem value="all" class="cursor-pointer rounded px-2.5 py-1.5 outline-none data-highlighted:bg-white/10 data-selected:bg-white/10">{{ t('issues.allStatuses') }}</SelectItem>
-              <SelectItem v-for="status in statuses" :key="status" :value="status" class="cursor-pointer rounded px-2.5 py-1.5 outline-none data-highlighted:bg-white/10 data-selected:bg-white/10">{{ t(`issues.status.${status}`) }}</SelectItem>
-            </SelectContent>
-          </Select>
+          <UiSelect
+            :model-value="filter"
+            :options="[
+              { value: 'all', label: t('issues.allStatuses') },
+              ...statuses.map((status) => ({ value: status, label: t(`issues.status.${status}`) })),
+            ]"
+            :aria-label="t('issues.filterStatus')"
+            class="w-32 shrink-0"
+            @update:model-value="setFilter"
+          />
         </div>
 
         <div class="shrink-0 border-b border-flixer-border p-3">
           <div class="flex items-center gap-2 rounded bg-white/[0.08] px-3 py-1.5 focus-within:ring-2 focus-within:ring-flixer-accent/40">
             <Icon icon="lucide:search" class="size-4 shrink-0 text-flixer-muted" />
-            <input
+            <Input
               v-model="searchQuery"
               type="search"
               placeholder="Search issues..."
@@ -256,8 +256,8 @@ onMounted(() => void load())
         <p v-if="loading" class="p-4 text-sm text-flixer-muted" role="status">{{ t('issues.loading') }}</p>
         <p v-else-if="!filteredReports.length" class="p-4 text-sm text-flixer-muted">{{ t('issues.noAdminReports') }}</p>
         <ul v-else class="min-h-0 flex-1 divide-y divide-flixer-border/60 overflow-y-auto p-2 space-y-1">
-          <li v-for="report in filteredReports" :key="report.id" class="border-none">
-            <button
+          <li v-for="report in visibleReports" :key="report.id" class="border-none">
+            <Button
               type="button"
               class="flex w-full items-center gap-3 rounded p-2.5 text-left transition hover:bg-white/[0.06]"
               :class="selected?.id === report.id ? 'bg-white/[0.09] ring-1 ring-white/10' : ''"
@@ -282,6 +282,9 @@ onMounted(() => void load())
               </span>
             </button>
           </li>
+          <li v-if="hasMoreReports" class="border-none">
+            <InfiniteScrollSentinel :has-more="hasMoreReports" :set-sentinel="setReportsSentinel" />
+          </li>
         </ul>
       </aside>
 
@@ -293,14 +296,16 @@ onMounted(() => void load())
       >
         <header class="flex h-16 shrink-0 items-center justify-between gap-3 border-b border-flixer-border bg-flixer-background/95 px-3 sm:px-4">
           <div class="flex min-w-0 items-center gap-3">
-            <button
+            <UiButton
               type="button"
-              class="grid size-9 shrink-0 place-items-center rounded text-white/80 transition hover:bg-white/10 lg:hidden"
+              variant="ghost"
+              size="icon-sm"
+              class="shrink-0 text-white/80 lg:hidden"
               aria-label="Back to issues"
               @click="selected = null"
             >
               <Icon icon="lucide:chevron-left" class="size-5" />
-            </button>
+            </UiButton>
             <span class="relative grid size-10 shrink-0 place-items-center rounded bg-gradient-to-br from-flixer-accent to-flixer-primary text-white">
               <Icon icon="lucide:life-buoy" class="size-4.5" />
             </span>
@@ -314,24 +319,23 @@ onMounted(() => void load())
           </div>
 
           <div class="flex shrink-0 items-center gap-1.5">
-            <select
-              :value="selected.status"
+            <UiSelect
+              :model-value="selected.status"
               :aria-label="t('issues.statusLabel')"
-              class="h-9 rounded border border-flixer-border bg-white/[0.06] px-2.5 text-xs font-medium text-white outline-none focus:border-flixer-accent"
               :disabled="busy"
-              @change="changeStatus"
-            >
-              <option v-for="status in statuses" :key="status" :value="status" class="bg-flixer-surface">{{ t(`issues.status.${status}`) }}</option>
-            </select>
-            <button
+              :options="statuses.map((status) => ({ value: status, label: t(`issues.status.${status}`) }))"
+              @update:model-value="changeStatus"
+            />
+            <UiButton
               type="button"
-              class="inline-flex h-9 items-center gap-1.5 rounded bg-flixer-primary px-3 text-xs font-semibold text-white transition hover:brightness-110 disabled:opacity-50"
+              variant="primary"
+              size="sm"
               :disabled="busy"
               @click="toggleChat"
             >
               <Icon icon="lucide:message-square" class="size-3.5" />
               <span class="hidden sm:inline">{{ selected.chatOpen ? t('issues.closeLiveChat') : t('issues.openLiveChat') }}</span>
-            </button>
+            </UiButton>
             <RouterLink
               v-if="selected.chatOpen && selected.chatConversationId"
               :to="{ name: 'chat', params: { id: selected.chatConversationId } }"
@@ -339,17 +343,18 @@ onMounted(() => void load())
             >
               {{ t('issues.openChat') }}
             </RouterLink>
-            <button
+            <UiButton
               v-if="selected.status === 'closed'"
               type="button"
-              class="grid size-9 place-items-center rounded border border-red-400/40 bg-red-500/10 text-red-200 transition hover:bg-red-500/20 disabled:opacity-50"
+              variant="danger"
+              size="icon-sm"
               :disabled="busy"
               :aria-label="t('issues.deleteReport')"
               :title="t('issues.deleteReport')"
               @click="deleteReport"
             >
               <Icon icon="lucide:trash-2" class="size-4" />
-            </button>
+            </UiButton>
           </div>
         </header>
 
@@ -424,40 +429,41 @@ onMounted(() => void load())
               class="relative overflow-hidden rounded border border-flixer-border bg-flixer-surface"
             >
               <img :src="item.dataUrl" :alt="item.name" class="h-16 w-24 object-cover" />
-              <button
+              <Button
                 type="button"
                 class="absolute right-1 top-1 grid size-5 place-items-center rounded bg-black/75 text-white transition hover:bg-red-500"
                 aria-label="Remove attachment"
                 @click="removeAttachment(idx)"
               >
                 <Icon icon="lucide:x" class="size-3" />
-              </button>
+              </Button>
             </div>
           </div>
 
           <div class="flex items-center gap-1.5">
-            <input ref="fileInput" type="file" accept="image/png,image/jpeg,image/webp,image/gif" multiple class="hidden" @change="onFilesSelected" />
-            <button
-              type="button"
-              class="grid size-9 shrink-0 place-items-center rounded text-flixer-accent transition hover:bg-white/10 disabled:opacity-40"
+            <UiFileTrigger
+              accept="image/png,image/jpeg,image/webp,image/gif"
+              multiple
               :disabled="busy || attachments.length >= 4"
-              title="Upload image"
+              icon="lucide:image-plus"
+              label=""
               aria-label="Upload image"
-              @click="fileInput?.click()"
-            >
-              <Icon icon="lucide:image-plus" class="size-4.5" />
-            </button>
-            <button
+              title="Upload image"
+              @change="onFilesSelected"
+            />
+            <UiButton
               type="button"
-              class="grid size-9 shrink-0 place-items-center rounded text-flixer-accent transition hover:bg-white/10 disabled:opacity-40"
+              variant="ghost"
+              size="icon-sm"
+              class="shrink-0 text-flixer-accent"
               :disabled="busy || capturing || attachments.length >= 4"
               title="Capture screenshot"
               aria-label="Capture screenshot"
               @click="captureScreenshot"
             >
               <Icon icon="lucide:camera" class="size-4.5" />
-            </button>
-            <button
+            </UiButton>
+            <Button
               type="button"
               class="inline-flex h-9 shrink-0 items-center justify-center gap-1.5 rounded px-2.5 text-xs font-medium transition"
               :class="internalNote ? 'bg-amber-500/20 text-amber-200 ring-1 ring-amber-400/40' : 'text-flixer-muted hover:bg-white/10 hover:text-white'"
@@ -466,9 +472,9 @@ onMounted(() => void load())
             >
               <Icon icon="lucide:lock" class="size-3.5 shrink-0 -translate-y-[0.5px]" />
               <span class="hidden leading-none sm:inline">{{ internalNote ? t('issues.internalNote') : 'Public' }}</span>
-            </button>
+            </Button>
             <div class="flex min-w-0 flex-1 items-center rounded bg-white/[0.08] px-4 py-1.5 focus-within:ring-2 focus-within:ring-flixer-accent/40">
-              <textarea
+              <Textarea
                 v-model="updateText"
                 rows="1"
                 maxlength="2000"
@@ -477,14 +483,16 @@ onMounted(() => void load())
                 @keydown="onComposerKeydown"
               />
             </div>
-            <button
+            <UiButton
               type="submit"
-              class="grid size-9 shrink-0 place-items-center rounded text-flixer-accent transition hover:bg-white/10 disabled:opacity-35"
+              variant="ghost"
+              size="icon-sm"
+              class="shrink-0 text-flixer-accent"
               aria-label="Send"
               :disabled="!canSend"
             >
               <Icon icon="lucide:send-horizontal" class="size-4.5" />
-            </button>
+            </UiButton>
           </div>
         </form>
       </section>

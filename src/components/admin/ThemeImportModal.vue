@@ -1,11 +1,14 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
 import { ModalContent, ModalDescription, ModalRoot, ModalTitle, useModalContext } from '@kolirt/vue-modal'
+import { Button } from '@ui-sdk/vue/button'
 import { useI18n } from 'vue-i18n'
 import { Icon } from '@iconify/vue'
 import { createTheme, previewThemeImport, type AppTheme, type ThemeDraft } from '../../api'
 import { describeRequestError } from '../../composables/useProfile'
 import { notify } from '../../composables/notify'
+import UiButton from '../ui/UiButton.vue'
+import UiFileTrigger from '../ui/UiFileTrigger.vue'
 import ThemePreview from './ThemePreview.vue'
 
 defineOptions({ modalGroup: 'default' })
@@ -29,10 +32,8 @@ const flags = computed(() => {
   return result
 })
 
-async function choose(event: Event) {
-  const input = event.target as HTMLInputElement
-  const file = input.files?.[0]
-  input.value = ''
+async function choose(files: File[]) {
+  const file = files[0]
   if (!file) return
   error.value = ''
   draft.value = null
@@ -73,11 +74,15 @@ async function importTheme() {
         <ModalDescription class="mt-1 text-sm leading-6 text-flixer-muted">{{ t('admin.appearance.import.description') }}</ModalDescription>
       </header>
       <div class="mt-5 grid gap-4 overflow-y-auto">
-        <label class="grid cursor-pointer place-items-center gap-2 rounded border border-dashed border-flixer-border p-6 text-center text-sm text-flixer-muted hover:bg-white/5">
+        <div class="grid place-items-center gap-3 rounded border border-dashed border-flixer-border p-6 text-center text-sm text-flixer-muted">
           <Icon icon="lucide:file-up" class="size-7" />
-          <span>{{ busy && !draft ? t('admin.appearance.import.checking') : t('admin.appearance.import.choose') }}</span>
-          <input type="file" accept=".json,application/json" class="sr-only" @change="choose" />
-        </label>
+          <UiFileTrigger
+            accept=".json,application/json"
+            :disabled="busy"
+            :label="busy && !draft ? t('admin.appearance.import.checking') : t('admin.appearance.import.choose')"
+            @change="choose"
+          />
+        </div>
         <p v-if="error" class="rounded border border-red-500/30 bg-red-500/10 p-3 text-sm text-red-300" role="alert">{{ error }}</p>
         <template v-if="draft">
           <div>
@@ -86,7 +91,7 @@ async function importTheme() {
           </div>
           <div class="grid gap-2">
             <div class="flex justify-end rounded">
-              <button v-for="m in ['dark', 'light'] as const" :key="m" type="button" class="rounded px-2 py-1 text-xs" :class="mode === m ? 'bg-white/10 text-white' : 'text-flixer-muted'" @click="mode = m">{{ t(`admin.appearance.modes.${m}`) }}</button>
+              <Button v-for="m in ['dark', 'light'] as const" :key="m" type="button" class="rounded px-2 py-1 text-xs" :class="mode === m ? 'bg-white/10 text-white' : 'text-flixer-muted'" @click="mode = m">{{ t(`admin.appearance.modes.${m}`) }}</Button>
             </div>
             <ThemePreview :config="draft.config" :mode="mode" />
           </div>
@@ -97,8 +102,8 @@ async function importTheme() {
         </template>
       </div>
       <div class="flixer-modal-actions mt-5 flex justify-end gap-2">
-        <button type="button" class="rounded border border-flixer-border px-4 py-2 text-sm font-semibold hover:bg-white/5" @click="close()">{{ t('admin.appearance.cancel') }}</button>
-        <button type="button" :disabled="!draft || busy" class="rounded bg-flixer-primary px-4 py-2 text-sm font-semibold text-white hover:bg-flixer-primary/80 disabled:cursor-not-allowed disabled:opacity-50" @click="importTheme">{{ t('admin.appearance.import.confirm') }}</button>
+        <UiButton type="button" variant="outline" size="md" @click="close()">{{ t('admin.appearance.cancel') }}</UiButton>
+        <UiButton type="button" variant="primary" size="md" :disabled="!draft || busy" @click="importTheme">{{ t('admin.appearance.import.confirm') }}</UiButton>
       </div>
     </ModalContent>
   </ModalRoot>

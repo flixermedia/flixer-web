@@ -4,6 +4,7 @@ import { onMounted, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { listSettings, updateSetting } from '../../api'
 import { notify } from '../../composables/notify'
+import { useChatFeature } from '../../composables/useChat'
 import { describeRequestError } from '../../composables/useProfile'
 import { catchError } from '../../utils/catchError'
 import ConfirmModal from '../ui/ConfirmModal.vue'
@@ -11,9 +12,12 @@ import AdminSection from './AdminSection.vue'
 import AdminToggle from './AdminToggle.vue'
 
 const { t } = useI18n()
+const { set: setChatFeature } = useChatFeature()
+const chatEnabled = ref(true)
 const enabled = ref(false)
 const downgradeEnabled = ref(false)
 const loading = ref(true)
+const savingChat = ref(false)
 const saving = ref(false)
 const savingDowngrade = ref(false)
 
@@ -24,9 +28,25 @@ onMounted(async () => {
     notify.error(describeRequestError(error, t('admin.communications.chatEncryption.loadError')))
     return
   }
+  chatEnabled.value = settings.find((setting) => setting.key === 'chat_enabled')?.value !== false
+  setChatFeature(chatEnabled.value)
   enabled.value = settings.find((setting) => setting.key === 'chat_e2ee_enabled')?.value === true
   downgradeEnabled.value = settings.find((setting) => setting.key === 'chat_user_downgrade_enabled')?.value === true
 })
+
+async function setChatEnabled(value: boolean) {
+  if (value === chatEnabled.value || savingChat.value) return
+  savingChat.value = true
+  const [error] = await catchError(updateSetting('chat_enabled', value))
+  savingChat.value = false
+  if (error) {
+    notify.error(describeRequestError(error, t('admin.communications.chatEncryption.saveError')))
+    return
+  }
+  chatEnabled.value = value
+  setChatFeature(value)
+  notify.success(t(value ? 'admin.communications.chat.enabled' : 'admin.communications.chat.disabled'))
+}
 
 async function setEncryption(value: boolean) {
   if (value === enabled.value || saving.value) return
@@ -76,7 +96,20 @@ async function setDowngradePermission(value: boolean) {
 </script>
 
 <template>
-  <AdminSection :title="t('admin.communications.chatEncryption.title')" :description="t('admin.communications.chatEncryption.description')">
+  <div class="space-y-6">
+    <AdminSection :title="t('admin.communications.chat.title')" :description="t('admin.communications.chat.description')">
+      <p v-if="loading" class="text-sm text-flixer-muted" role="status">{{ t('common.loading') }}</p>
+      <AdminToggle
+        v-else
+        :model-value="chatEnabled"
+        :disabled="savingChat"
+        :label="t('admin.communications.chat.enable')"
+        :description="t('admin.communications.chat.enableDescription')"
+        @update:model-value="setChatEnabled"
+      />
+    </AdminSection>
+
+    <AdminSection :title="t('admin.communications.chatEncryption.title')" :description="t('admin.communications.chatEncryption.description')">
     <p v-if="loading" class="text-sm text-flixer-muted" role="status">{{ t('common.loading') }}</p>
     <div v-else class="space-y-4">
       <p class="rounded border border-red-300/20 bg-red-300/[0.06] p-3 text-xs leading-5 text-red-100">{{ t('admin.communications.chatEncryption.warning') }}</p>
@@ -97,4 +130,5 @@ async function setDowngradePermission(value: boolean) {
       />
     </div>
   </AdminSection>
+  </div>
 </template>

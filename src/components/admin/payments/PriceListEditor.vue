@@ -1,8 +1,12 @@
 <script setup lang="ts">
+import { Button } from "@ui-sdk/vue/button";
+import { Input } from "@ui-sdk/vue/input";
 import { computed } from "vue";
 import { useI18n } from "vue-i18n";
 import { minorDigits, minorToInput, parseMinor, type Price } from "../../../api";
-import { adminInput, adminSelect } from "./adminPaymentStyles";
+import UiButton from "../../ui/UiButton.vue";
+import UiSelect from "../../ui/UiSelect.vue";
+import { adminInput } from "./adminPaymentStyles";
 
 const props = defineProps<{ label: string; defaultCurrency: string; currencies: string[] }>();
 const model = defineModel<Price[]>({ required: true });
@@ -40,14 +44,22 @@ function add() {
 		<legend class="text-sm font-medium">{{ label }}</legend>
 		<ul class="mt-2 space-y-2">
 			<li v-for="(price, index) in model" :key="index" class="flex items-center gap-2">
-				<select :value="price.currency" :aria-label="t('payments.admin.currency')" :class="[adminSelect, 'w-28']" @change="setCurrency(index, ($event.target as HTMLSelectElement).value)">
-					<option v-for="code in accepted.filter((code) => code === price.currency || !model.some((other) => other.currency === code))" :key="code" :value="code">{{ code }}</option>
-					<option v-if="!accepted.includes(price.currency)" :value="price.currency" disabled>{{ price.currency }}</option>
-				</select>
-				<input :key="price.currency" :value="minorToInput(price.amountMinor, price.currency)" inputmode="decimal" :aria-label="t('payments.admin.amount')" :class="[adminInput, 'min-w-0 flex-1']" @change="setAmount(index, $event.target as HTMLInputElement)" />
-				<button type="button" class="grid size-9 shrink-0 place-items-center rounded text-flixer-muted transition hover:bg-white/10 hover:text-white focus-visible:outline-2 focus-visible:outline-flixer-accent" :aria-label="t('payments.admin.removePrice')" @click="model = model.filter((_, at) => at !== index)"><Icon icon="lucide:x" class="size-4" aria-hidden="true" /></button>
+				<UiSelect
+					:model-value="price.currency"
+					:aria-label="t('payments.admin.currency')"
+					class="w-28 shrink-0"
+					:options="[
+						...accepted
+							.filter((code) => code === price.currency || !model.some((other) => other.currency === code))
+							.map((code) => ({ value: code, label: code })),
+						...(!accepted.includes(price.currency) ? [{ value: price.currency, label: price.currency, disabled: true }] : []),
+					]"
+					@update:model-value="setCurrency(index, $event)"
+				/>
+				<Input :key="price.currency" :value="minorToInput(price.amountMinor, price.currency)" inputmode="decimal" :aria-label="t('payments.admin.amount')" :class="[adminInput, 'min-w-0 flex-1']" @change="setAmount(index, $event.target as HTMLInputElement)" />
+				<UiButton type="button" variant="ghost" size="icon-md" :aria-label="t('payments.admin.removePrice')" @click="model = model.filter((_, at) => at !== index)"><Icon icon="lucide:x" class="size-4" aria-hidden="true" /></UiButton>
 			</li>
 		</ul>
-		<button v-if="nextCurrency" type="button" class="mt-2 text-xs font-semibold text-flixer-accent hover:underline focus-visible:outline-2 focus-visible:outline-flixer-accent" @click="add">{{ t("payments.admin.addPrice") }}</button>
+		<Button v-if="nextCurrency" type="button" class="mt-2 text-xs font-semibold text-flixer-accent hover:underline focus-visible:outline-2 focus-visible:outline-flixer-accent" @click="add">{{ t("payments.admin.addPrice") }}</Button>
 	</fieldset>
 </template>

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { Button } from '@ui-sdk/vue/button'
 import { onMounted, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { listThemeVersions, restoreThemeVersion, type AppTheme, type ThemeVersion } from '../../api'
@@ -53,7 +54,7 @@ async function restore(version: ThemeVersion) {
             <p class="truncate text-sm font-medium">{{ version.name }}</p>
             <p class="text-xs text-flixer-muted">{{ new Date(version.createdAt).toLocaleString() }}</p>
           </div>
-          <button type="button" :disabled="busy" class="shrink-0 rounded border border-flixer-border px-3 py-1.5 text-xs font-semibold hover:bg-white/5 disabled:opacity-40" @click="restore(version)">{{ t('admin.appearance.history.restore') }}</button>
+          <Button type="button" :disabled="busy" class="shrink-0 rounded border border-flixer-border px-3 py-1.5 text-xs font-semibold hover:bg-white/5 disabled:opacity-40" @click="restore(version)">{{ t('admin.appearance.history.restore') }}</Button>
         </div>
       </li>
     </ul>

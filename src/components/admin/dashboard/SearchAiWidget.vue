@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { Button } from '@ui-sdk/vue/button'
 import { ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { getAiAdminStatus, getMediaSearchAdminStatus, rebuildMediaSearchIndex } from '../../../api'
@@ -54,7 +55,7 @@ async function rebuild() {
               </template>
             </p>
           </div>
-          <button
+          <Button
             v-if="data.search?.enabled"
             type="button"
             class="shrink-0 rounded bg-white/10 px-2 py-1 text-[11px] font-medium transition hover:bg-flixer-primary hover:text-white disabled:opacity-40"
@@ -62,7 +63,7 @@ async function rebuild() {
             @click="rebuild"
           >
             {{ rebuilding ? t('admin.dashboard.rebuilding') : t('admin.dashboard.rebuild') }}
-          </button>
+          </Button>
         </div>
 
         <div class="flex items-center justify-between gap-2 border-t border-white/10 pt-2">

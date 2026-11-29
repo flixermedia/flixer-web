@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { Button } from '@ui-sdk/vue/button'
 import { onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import axios from 'axios'
@@ -118,6 +119,6 @@ onBeforeUnmount(() => {
       <p v-else role="status" class="mt-3 text-base text-flixer-muted">{{ error || t('auth.quickConnectWaiting') }}</p>
     </template>
     <p v-else role="alert" class="py-8 text-base text-red-200">{{ error }}</p>
-    <button v-if="terminal || (!request && !starting)" type="button" class="mt-4 rounded border border-flixer-border px-5 py-3 text-base font-semibold focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-flixer-accent" @click="begin">{{ t('auth.tvTryAgain') }}</button>
+    <Button v-if="terminal || (!request && !starting)" type="button" class="mt-4 h-auto rounded border border-flixer-border bg-transparent px-5 py-3 text-base font-semibold text-flixer-text focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-flixer-accent" @click="begin">{{ t('auth.tvTryAgain') }}</Button>
   </div>
 </template>

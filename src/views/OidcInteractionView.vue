@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { onMounted, ref } from 'vue'
+import UiButton from '../components/ui/UiButton.vue'
 import { useI18n } from 'vue-i18n'
 import { useRoute } from 'vue-router'
 import { decideOidcInteraction, getOidcInteraction, type OidcInteraction } from '../api/oidc'
@@ -67,8 +68,8 @@ onMounted(async () => {
         <p class="mt-4 text-sm leading-6 text-flixer-muted">{{ t('oidc.chooseAccount', { client: interaction.clientName }) }}</p>
         <p class="mt-4 rounded border border-flixer-border bg-flixer-background/50 px-4 py-3 text-sm">{{ t('oidc.signedInAs', { user: interaction.username }) }}</p>
         <div class="mt-6 flex flex-col gap-3">
-          <button type="button" class="rounded bg-gradient-to-r from-flixer-primary to-flixer-secondary px-4 py-3 text-sm font-semibold text-white disabled:opacity-50" :disabled="busy || isSigningOut" @click="decide('login')">{{ t('oidc.continueAs', { user: interaction.username }) }}</button>
-          <button type="button" class="rounded border border-flixer-border px-4 py-3 text-sm font-semibold disabled:opacity-50" :disabled="busy || isSigningOut" @click="signOut(`/oauth/interaction/${uid}`)">{{ t('oidc.switchAccount') }}</button>
+          <UiButton type="button" variant="primary" size="lg" :disabled="busy || isSigningOut" @click="decide('login')">{{ t('oidc.continueAs', { user: interaction.username }) }}</UiButton>
+          <UiButton type="button" variant="outline" size="lg" :disabled="busy || isSigningOut" @click="signOut(`/oauth/interaction/${uid}`)">{{ t('oidc.switchAccount') }}</UiButton>
         </div>
         <p class="mt-3 text-xs text-flixer-muted">{{ t('oidc.switchAccountHint') }}</p>
       </template>
@@ -79,8 +80,8 @@ onMounted(async () => {
           <li v-for="scope in interaction.scope.split(' ')" :key="scope">{{ scopeLabel(scope) }}</li>
         </ul>
         <div class="mt-6 flex gap-3">
-          <button type="button" class="flex-1 rounded bg-gradient-to-r from-flixer-primary to-flixer-secondary px-4 py-3 text-sm font-semibold text-white disabled:opacity-50" :disabled="busy" @click="decide('approve')">{{ t('oidc.allow') }}</button>
-          <button type="button" class="rounded border border-flixer-border px-4 py-3 text-sm font-semibold disabled:opacity-50" :disabled="busy" @click="decide('deny')">{{ t('oidc.deny') }}</button>
+          <UiButton type="button" variant="primary" size="lg" class="flex-1" :disabled="busy" @click="decide('approve')">{{ t('oidc.allow') }}</UiButton>
+          <UiButton type="button" variant="outline" size="lg" :disabled="busy" @click="decide('deny')">{{ t('oidc.deny') }}</UiButton>
         </div>
       </template>
       <p v-if="errorMessage" class="mt-5 rounded border border-red-400/30 bg-red-500/10 px-4 py-3 text-sm text-red-200" role="alert">{{ errorMessage }}</p>

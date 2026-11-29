@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { Button } from "@ui-sdk/vue/button";
+import { Switch, SwitchThumb } from "@ui-sdk/vue/switch";
 import { App as CapacitorApp } from "@capacitor/app";
 import { LocalNotifications } from "@capacitor/local-notifications";
 import { onBeforeUnmount, onMounted, ref } from "vue";
@@ -11,8 +12,6 @@ import { useNotifications } from "../../composables/useNotifications.ts";
 import { onNotificationChange } from "../../composables/useNotificationSocket";
 import { nativeNavigationEnabled } from "../../platform/nativeNavigation";
 import { catchError } from "../../utils/catchError";
-
-const POLL_MS = 60_000;
 
 const props = withDefaults(defineProps<{ buttonClass?: string; standalone?: boolean }>(), {
 	buttonClass: "",
@@ -27,7 +26,6 @@ const open = ref(props.standalone);
 const acceptingFriendRequest = ref("");
 const root = ref<HTMLElement | null>(null);
 const panel = ref<HTMLElement | null>(null);
-let timer: ReturnType<typeof setInterval> | undefined;
 let stopNotificationSocket: (() => void) | undefined;
 let nativeActionListener: { remove: () => Promise<void> } | undefined;
 let nativeAppStateListener: { remove: () => Promise<void> } | undefined;
@@ -63,7 +61,6 @@ onMounted(() => {
 	})();
 	void refreshIfStale();
 	stopNotificationSocket = onNotificationChange(() => void refresh());
-	timer = setInterval(() => void refresh(), POLL_MS);
 	document.addEventListener("visibilitychange", onVisible);
 	document.addEventListener("click", onDocumentClick);
 	document.addEventListener("keydown", onKey);
@@ -95,7 +92,6 @@ onMounted(() => {
 
 onBeforeUnmount(() => {
 	isMounted = false;
-	clearInterval(timer);
 	stopNotificationSocket?.();
 	document.removeEventListener("visibilitychange", onVisible);
 	document.removeEventListener("click", onDocumentClick);
@@ -174,31 +170,33 @@ function toggleNativeNotifications() {
 		<Button v-if="!standalone" type="button" :class="buttonClass" class="border-0 bg-transparent p-0" :aria-label="t('notifications.title')" aria-haspopup="dialog" :aria-expanded="open" @click="open = !open">
 			<Icon icon="lucide:bell" class="size-5" aria-hidden="true" />
 			<Transition name="bell-badge">
-				<span v-if="hasUnread" class="absolute right-1 top-1 grid min-w-4 place-items-center rounded bg-flixer-accent px-1 text-[10px] font-bold leading-4 text-flixer-background">{{ unread > 9 ? "9+" : unread }}</span>
+				<span v-if="hasUnread" class="absolute right-0.5 top-0.5 grid min-w-4 place-items-center rounded-full bg-flixer-accent px-1 text-[10px] font-bold leading-4 text-flixer-background">{{ unread > 9 ? "9+" : unread }}</span>
 			</Transition>
 		</Button>
 
 		<Teleport to="body" :disabled="standalone || !nativeNavigationEnabled">
 			<Transition name="bell-panel">
-				<div v-if="open" ref="panel" class="theme-dark overflow-hidden rounded border border-white/10 bg-flixer-surface shadow-2xl shadow-black/60" :class="[standalone ? 'w-full' : 'w-[22rem] max-w-[calc(100vw-2rem)] origin-top-right', standalone ? '' : nativeNavigationEnabled ? 'fixed right-4 z-[70]' : 'absolute right-0 top-12 z-50']" :style="nativeNavigationEnabled && !standalone ? { top: 'calc(env(safe-area-inset-top, 0px) + 4.5rem)' } : undefined" :role="standalone ? 'region' : 'dialog'" :aria-label="t('notifications.title')">
+				<div v-if="open" ref="panel" class="theme-dark overflow-hidden rounded-xl border border-white/12 bg-flixer-surface/95 shadow-2xl shadow-black/70 backdrop-blur-2xl" :class="[standalone ? 'w-full' : 'w-[22rem] max-w-[calc(100vw-2rem)] origin-top-right', standalone ? '' : nativeNavigationEnabled ? 'fixed right-4 z-[70]' : 'absolute right-0 top-full z-50 mt-3']" :style="nativeNavigationEnabled && !standalone ? { top: 'calc(env(safe-area-inset-top, 0px) + 4.5rem)' } : undefined" :role="standalone ? 'region' : 'dialog'" :aria-label="t('notifications.title')">
 					<div class="flex items-center justify-between border-b border-white/10 px-4 py-3">
 						<h2 class="text-sm font-semibold text-white">{{ t("notifications.title") }}</h2>
 						<Button v-if="hasUnread" type="button" class="h-auto border-0 bg-transparent p-0 text-xs font-normal text-flixer-muted transition hover:bg-transparent hover:text-white" data-agent-hidden @click="void markAllRead()">{{ t("notifications.markAllRead") }}</Button>
 					</div>
 
-					<ul v-if="items.length > 0" class="overflow-y-auto" :class="standalone ? 'max-h-none' : 'max-h-96'">
-						<li v-for="item in items" :key="item.id" class="group flex items-start gap-3 border-b border-white/5 px-4 py-3 transition last:border-b-0 hover:bg-white/5">
+					<ul v-if="items.length > 0" class="overflow-y-auto p-1.5" :class="standalone ? 'max-h-none' : 'max-h-96'">
+						<li v-for="item in items" :key="item.id" class="group flex items-start gap-3 rounded-lg px-2.5 py-2.5 transition hover:bg-white/[0.08]">
 							<span class="mt-1.5 size-2 shrink-0 rounded-full" :class="item.read ? 'bg-transparent' : 'bg-flixer-accent'" aria-hidden="true"></span>
 							<div class="min-w-0 flex-1">
-								<button type="button" class="w-full text-left" @click="openItem(item.id, item.url)">
-									<span class="flex items-center gap-1.5 truncate text-sm font-semibold text-white"><Icon :icon="notificationIcon(String(item.kind))" class="size-3.5 shrink-0 text-flixer-muted" aria-hidden="true" />{{ item.title }}</span>
-									<span v-if="String(item.kind) === 'mail'" class="mt-1 inline-block rounded bg-flixer-primary/20 px-1.5 py-0.5 text-[10px] font-semibold text-flixer-accent">{{ t("notifications.kinds.mail") }}</span>
-									<span class="mt-0.5 line-clamp-2 block text-xs text-flixer-text/80">{{ item.body }}</span>
-									<span class="mt-1 block text-[11px] text-flixer-muted">{{ ago(item.createdAt) }}</span>
-								</button>
-								<button v-if="item.kind === 'friend_request' && friendUsername(item.url)" type="button" class="mt-2 rounded bg-white px-3 py-1.5 text-xs font-semibold text-flixer-background transition hover:bg-white/85 disabled:opacity-60" :disabled="!!acceptingFriendRequest" @click="acceptRequest(item.id, item.url)">
+								<Button type="button" class="h-auto w-full justify-start border-0 bg-transparent p-0 text-left font-normal hover:bg-transparent" @click="openItem(item.id, item.url)">
+									<span class="block w-full">
+										<span class="flex items-center gap-1.5 truncate text-sm font-semibold text-white"><Icon :icon="notificationIcon(String(item.kind))" class="size-3.5 shrink-0 text-flixer-muted" aria-hidden="true" />{{ item.title }}</span>
+										<span v-if="String(item.kind) === 'mail'" class="mt-1 inline-block rounded bg-flixer-primary/20 px-1.5 py-0.5 text-[10px] font-semibold text-flixer-accent">{{ t("notifications.kinds.mail") }}</span>
+										<span class="mt-0.5 line-clamp-2 block text-xs text-flixer-text/80">{{ item.body }}</span>
+										<span class="mt-1 block text-[11px] text-flixer-muted">{{ ago(item.createdAt) }}</span>
+									</span>
+								</Button>
+								<Button v-if="item.kind === 'friend_request' && friendUsername(item.url)" type="button" class="mt-2 h-auto rounded border-0 bg-white px-3 py-1.5 text-xs font-semibold text-flixer-background transition hover:bg-white/85 disabled:opacity-60" :disabled="!!acceptingFriendRequest" @click="acceptRequest(item.id, item.url)">
 									{{ acceptingFriendRequest === item.id ? t("notifications.acceptingFriendRequest") : t("notifications.acceptFriendRequest") }}
-								</button>
+								</Button>
 							</div>
 							<Button type="button" class="grid size-6 shrink-0 place-items-center rounded border-0 bg-transparent p-0 text-flixer-muted opacity-0 transition hover:bg-white/10 hover:text-white focus-visible:opacity-100 group-hover:opacity-100 [@media(hover:none)]:opacity-100" :aria-label="t('notifications.dismiss')" data-agent-hidden @click="void dismiss(item.id)">
 								<Icon icon="lucide:x" class="size-3.5" aria-hidden="true" />
@@ -213,7 +211,9 @@ function toggleNativeNotifications() {
 								{{ t("notifications.pushToggle") }}
 								<span v-if="permission === 'denied'" class="block text-xs text-flixer-muted">{{ t("notifications.pushBlocked") }}</span>
 							</span>
-							<input type="checkbox" role="switch" class="size-4 accent-flixer-accent" :checked="pushEnabled" :disabled="pushBusy || permission === 'denied'" @change="togglePush" />
+							<Switch :checked="pushEnabled" :disabled="pushBusy || permission === 'denied'" class="relative mt-0 h-5 w-9 shrink-0 rounded-full border-0 bg-white/15 p-0 transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-flixer-accent data-checked:bg-flixer-accent data-disabled:opacity-100" @update:checked="togglePush">
+								<SwitchThumb class="absolute left-0.5 top-0.5 size-4 rounded-full bg-white transition data-checked:ml-0 data-checked:translate-x-4 data-checked:bg-flixer-background" />
+							</Switch>
 						</label>
 					</div>
 					<div v-if="nativeNotificationsSupported" class="border-t border-white/10 px-4 py-3">
@@ -223,7 +223,9 @@ function toggleNativeNotifications() {
 								<span class="block text-xs text-flixer-muted">{{ t("notifications.localNotice") }}</span>
 								<span v-if="nativeNotificationPermission === 'denied'" class="block text-xs text-flixer-muted">{{ t("notifications.localBlocked") }}</span>
 							</span>
-							<input type="checkbox" role="switch" class="size-4 accent-flixer-accent" :checked="nativeNotificationsEnabled" :disabled="nativeNotificationsBusy || nativeNotificationPermission === 'denied'" @change="toggleNativeNotifications" />
+							<Switch :checked="nativeNotificationsEnabled" :disabled="nativeNotificationsBusy || nativeNotificationPermission === 'denied'" class="relative mt-0 h-5 w-9 shrink-0 rounded-full border-0 bg-white/15 p-0 transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-flixer-accent data-checked:bg-flixer-accent data-disabled:opacity-100" @update:checked="toggleNativeNotifications">
+								<SwitchThumb class="absolute left-0.5 top-0.5 size-4 rounded-full bg-white transition data-checked:ml-0 data-checked:translate-x-4 data-checked:bg-flixer-background" />
+							</Switch>
 						</label>
 					</div>
 				</div>

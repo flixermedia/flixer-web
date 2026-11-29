@@ -10,7 +10,7 @@ function load(force = false): Promise<void> {
   if (!force && loaded.value) return Promise.resolve()
   pending ??= listPluginPages()
     .then((result) => {
-      pages.value = result
+      pages.value = Array.isArray(result) ? result : []
       loaded.value = true
     })
     .catch(() => {
@@ -35,7 +35,7 @@ export function clearPluginPages() {
 /** Pages that belong in the main navigation for the current user. */
 export function usePluginPages() {
   const { profile } = useProfile()
-  const mainPages = computed(() => pages.value.filter((page) => page.nav === 'main' && (!page.adminOnly || profile.value?.role === 'admin')))
+  const mainPages = computed(() => (pages.value ?? []).filter((page) => page.nav === 'main' && (!page.adminOnly || profile.value?.role === 'admin')))
   return { pages, mainPages, load, refresh: refreshPluginPages }
 }
 

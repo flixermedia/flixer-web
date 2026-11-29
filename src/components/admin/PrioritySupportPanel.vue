@@ -1,5 +1,10 @@
 <script setup lang="ts">
+import { Button } from '@ui-sdk/vue/button'
+import { Input } from '@ui-sdk/vue/input'
 import { computed, onMounted, ref } from 'vue'
+import UiButton from '../ui/UiButton.vue'
+import UiSelect from '../ui/UiSelect.vue'
+import UiTextarea from '../ui/UiTextarea.vue'
 import { useI18n } from 'vue-i18n'
 import { useRouter } from 'vue-router'
 import type { SupportTicket } from '../../api/cloud'
@@ -78,7 +83,6 @@ async function handleDeleteTicket(ticket: SupportTicket) {
 }
 
 const primaryButton = 'rounded bg-flixer-primary px-4 py-1.5 text-xs font-semibold text-white transition hover:bg-flixer-primary/80 disabled:opacity-60'
-const secondaryButton = 'rounded border border-flixer-border bg-flixer-background px-3 py-1.5 text-xs font-semibold text-flixer-text transition hover:bg-flixer-surface disabled:opacity-60'
 
 const activeSupportPlans = computed(() =>
   (status.value?.plans ?? []).filter((p) => p.active && (p.features?.includes('priority_support') || p.id === 'priority_support')),
@@ -120,9 +124,9 @@ onMounted(async () => {
           {{ t('admin.prioritySupport.connectDescription') }}
         </p>
         <div class="mt-4 flex flex-wrap gap-2">
-          <button type="button" :class="primaryButton" @click="goToCloudSetup">
+          <UiButton type="button" variant="primary" size="sm" @click="goToCloudSetup">
             {{ t('admin.prioritySupport.goToCloudSetup') }}
-          </button>
+          </UiButton>
         </div>
       </div>
 
@@ -140,9 +144,9 @@ onMounted(async () => {
           >
             {{ t('admin.prioritySupport.upgradeAction') }}
           </a>
-          <button type="button" :class="secondaryButton" :disabled="isSyncing" @click="syncNow">
+          <UiButton type="button" variant="secondary" size="sm" :disabled="isSyncing" @click="syncNow">
             {{ isSyncing ? t('admin.prioritySupport.syncing') : t('admin.prioritySupport.syncNow') }}
-          </button>
+          </UiButton>
         </div>
       </div>
 
@@ -160,40 +164,44 @@ onMounted(async () => {
             </p>
           </div>
           <div class="flex flex-wrap gap-2">
-            <button
+            <UiButton
               v-if="!isOpen"
               type="button"
-              :class="primaryButton"
+              variant="primary"
+              size="sm"
               @click="openChat()"
             >
               {{ roomOpen || messages.length > 0 ? t('admin.prioritySupport.openChat') : t('admin.prioritySupport.startChat') }}
-            </button>
-            <button
+            </UiButton>
+            <UiButton
               v-else
               type="button"
-              :class="secondaryButton"
+              variant="secondary"
+              size="sm"
               @click="closeChat"
             >
               {{ t('admin.prioritySupport.closeChat') }}
-            </button>
-            <button
+            </UiButton>
+            <UiButton
               v-if="roomOpen"
               type="button"
-              class="rounded border border-red-500/40 bg-red-500/15 px-3 py-1.5 text-xs font-semibold text-red-200 transition hover:bg-red-500/25 disabled:opacity-60"
+              variant="danger"
+              size="sm"
               :disabled="isEndingChat"
               :title="t('admin.prioritySupport.endChatTitle')"
               @click="endChat"
             >
               {{ isEndingChat ? t('admin.prioritySupport.endingChat') : t('admin.prioritySupport.endChat') }}
-            </button>
-            <button
+            </UiButton>
+            <UiButton
               type="button"
-              :class="secondaryButton"
+              variant="secondary"
+              size="sm"
               :disabled="isAttaching"
               @click="attachDiagnostics(true)"
             >
               {{ isAttaching ? t('admin.prioritySupport.gathering') : t('admin.prioritySupport.sendWithDiagnostics') }}
-            </button>
+            </UiButton>
           </div>
         </div>
 
@@ -218,13 +226,13 @@ onMounted(async () => {
               <div class="text-sm font-semibold text-flixer-text">Support Tickets</div>
               <p class="mt-0.5 text-flixer-muted">Open a ticket and a member of our team will get back to you shortly.</p>
             </div>
-            <button type="button" :class="primaryButton" @click="showNewTicket = !showNewTicket">
+            <UiButton type="button" variant="primary" size="sm" @click="showNewTicket = !showNewTicket">
               {{ showNewTicket ? 'Cancel' : '+ New Ticket' }}
-            </button>
+            </UiButton>
           </div>
 
           <form v-if="showNewTicket" class="mt-4 grid gap-3 border-t border-flixer-border pt-4" @submit.prevent="handleCreateTicket">
-            <input
+            <Input
               v-model="newSubject"
               type="text"
               maxlength="160"
@@ -232,25 +240,27 @@ onMounted(async () => {
               class="rounded border border-flixer-border bg-flixer-surface px-3 py-2 text-xs text-flixer-text"
               required
             />
-            <select v-model="newCategory" class="rounded border border-flixer-border bg-flixer-surface px-3 py-2 text-xs text-flixer-text">
-              <option value="general">General</option>
-              <option value="playback">Playback</option>
-              <option value="server">Server</option>
-              <option value="billing">Billing</option>
-              <option value="other">Other</option>
-            </select>
-            <textarea
+            <UiSelect
+              v-model="newCategory"
+              :options="[
+                { value: 'general', label: 'General' },
+                { value: 'playback', label: 'Playback' },
+                { value: 'server', label: 'Server' },
+                { value: 'billing', label: 'Billing' },
+                { value: 'other', label: 'Other' },
+              ]"
+            />
+            <UiTextarea
               v-model="newMessage"
               rows="3"
               maxlength="2000"
               placeholder="Describe your issue…"
-              class="rounded border border-flixer-border bg-flixer-surface p-3 text-xs text-flixer-text"
               required
-            ></textarea>
+            />
             <div class="flex justify-end">
-              <button type="submit" :class="primaryButton" :disabled="isSubmittingTicket">
+              <UiButton type="submit" variant="primary" size="sm" :disabled="isSubmittingTicket">
                 {{ isSubmittingTicket ? 'Submitting…' : 'Submit Ticket' }}
-              </button>
+              </UiButton>
             </div>
           </form>
 
@@ -262,7 +272,7 @@ onMounted(async () => {
               :key="ticket.id"
               class="flex w-full items-center justify-between gap-3 rounded border border-flixer-border bg-flixer-surface px-3 py-2.5 transition hover:border-flixer-primary/60"
             >
-              <button
+              <Button
                 type="button"
                 class="min-w-0 flex-1 text-left"
                 :disabled="openingTicketId === ticket.id"
@@ -270,19 +280,20 @@ onMounted(async () => {
               >
                 <div class="truncate font-semibold text-flixer-text">{{ ticket.subject }}</div>
                 <div class="mt-0.5 text-[11px] text-flixer-muted">{{ ticket.category }} · Open in Chat</div>
-              </button>
+              </Button>
               <div class="flex shrink-0 items-center gap-2">
                 <span class="rounded border border-flixer-border bg-flixer-background px-2 py-0.5 text-[10px] font-semibold uppercase text-flixer-text">
                   {{ ticket.status.replaceAll('_', ' ') }}
                 </span>
-                <button
+                <UiButton
                   type="button"
-                  class="rounded border border-red-500/30 bg-red-500/10 px-2 py-0.5 text-[10px] font-semibold text-red-300 transition hover:bg-red-500/20 disabled:opacity-50"
+                  variant="danger"
+                  size="xs"
                   :disabled="deletingTicketId === ticket.id"
                   @click.stop="handleDeleteTicket(ticket)"
                 >
                   {{ deletingTicketId === ticket.id ? 'Deleting…' : 'Delete' }}
-                </button>
+                </UiButton>
               </div>
             </div>
           </div>

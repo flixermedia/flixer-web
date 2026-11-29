@@ -1,5 +1,7 @@
 <script setup lang="ts">
 import * as Sentry from '@sentry/vue'
+import { Button } from '@ui-sdk/vue/button'
+import { Input } from '@ui-sdk/vue/input'
 import { computed, onMounted, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import AdminSkeleton from './AdminSkeleton.vue'
@@ -86,13 +88,13 @@ onMounted(load)
           <AdminToggle :model-value="values[`sentry_${app}_enabled`] === true" :label="t('admin.monitoring.appEnabled', { app: t(`admin.monitoring.apps.${app}`) })" :class="{ 'pointer-events-none opacity-60': savingKey === `sentry_${app}_enabled` }" @update:model-value="save(`sentry_${app}_enabled`, $event, t('admin.monitoring.appEnabled', { app: t(`admin.monitoring.apps.${app}`) }))" />
           <label class="mt-1 block text-xs text-flixer-muted">
             {{ t('admin.monitoring.dsn', { app: t(`admin.monitoring.apps.${app}`) }) }}
-            <input type="text" :value="(values[`sentry_${app}_dsn`] as string | null) ?? ''" :disabled="savingKey === `sentry_${app}_dsn`" class="mt-1 w-full rounded border border-flixer-border bg-flixer-background px-3 py-2 font-mono text-sm text-flixer-text disabled:opacity-60" @change="saveDsn(app, $event)" />
+            <Input :model-value="(values[`sentry_${app}_dsn`] as string | null) ?? ''" :disabled="savingKey === `sentry_${app}_dsn`" class="mt-1 h-auto w-full rounded border border-flixer-border bg-flixer-background px-3 py-2 font-mono text-sm text-flixer-text disabled:opacity-60" @change="saveDsn(app, $event)" />
           </label>
         </div>
       </div>
       <div class="mt-4 flex flex-col gap-2">
         <p class="text-xs text-flixer-muted">{{ t('admin.monitoring.testDescription') }}</p>
-        <button type="button" class="self-start rounded border border-flixer-border px-3 py-2 text-sm text-flixer-text hover:bg-flixer-border/40" @click="sendTestAlert">{{ t('admin.monitoring.test') }}</button>
+        <Button type="button" class="self-start rounded border border-flixer-border px-3 py-2 text-sm text-flixer-text hover:bg-flixer-border/40" @click="sendTestAlert">{{ t('admin.monitoring.test') }}</Button>
       </div>
     </template>
   </AdminSection>

@@ -15,13 +15,14 @@ const meta = {
 				{ id: "link", type: "button", text: "Sample link", image: null, href: "#sample" },
 			]);
 			const selected = ref("text");
+			const editing = ref("text");
 			function updateText(id: string, value: string) {
 				const block = blocks.value.find((entry) => entry.id === id);
 				if (block) block.text = value;
 			}
-			return { blocks, selected, updateText };
+			return { blocks, selected, editing, updateText };
 		},
-		template: `<PageCanvas :blocks="blocks" editable :selected-id="selected" @text="updateText" @select="selected = $event" />`,
+		template: `<PageCanvas :blocks="blocks" editable :selected-id="selected" :editing-id="editing" @text="updateText" @edit="editing = $event" @select="selected = $event; if ($event !== editing) editing = ''" />`,
 	}),
 } satisfies Meta;
 export default meta;

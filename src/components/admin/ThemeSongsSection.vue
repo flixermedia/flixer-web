@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { Button } from '@ui-sdk/vue/button'
 import { onMounted, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { listSettings, syncThemes, updateSetting } from '../../api'
@@ -60,7 +61,7 @@ async function downloadExisting() {
       <li>{{ t('admin.themes.storageInfo') }}</li>
     </ul>
     <div class="mt-4 flex flex-wrap items-center gap-3">
-      <button type="button" :disabled="!enabled || loading || syncing" class="rounded bg-flixer-primary px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-flixer-primary/80 focus-visible:outline focus-visible:outline-2 focus-visible:outline-flixer-accent disabled:cursor-not-allowed disabled:opacity-50" @click="downloadExisting">{{ syncing ? t('admin.themes.syncing') : t('admin.themes.sync') }}</button>
+      <Button type="button" :disabled="!enabled || loading || syncing" class="rounded bg-flixer-primary px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-flixer-primary/80 focus-visible:outline focus-visible:outline-2 focus-visible:outline-flixer-accent disabled:cursor-not-allowed disabled:opacity-50" @click="downloadExisting">{{ syncing ? t('admin.themes.syncing') : t('admin.themes.sync') }}</Button>
       <span v-if="!enabled" class="text-xs text-flixer-muted">{{ t('admin.themes.enableFirst') }}</span>
     </div>
   </AdminSection>

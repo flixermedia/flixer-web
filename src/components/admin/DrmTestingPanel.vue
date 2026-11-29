@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { Button } from '@ui-sdk/vue/button'
+import { Input } from '@ui-sdk/vue/input'
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { listSettings, type ServerSetting } from '../../api'
@@ -106,12 +108,12 @@ onBeforeUnmount(() => {
 
 				<label class="block text-xs text-flixer-muted">
 					{{ t('admin.drm.testing.manifestUrl') }}
-					<input v-model="manifestUrl" type="url" maxlength="2048" autocomplete="url" spellcheck="false" class="mt-1 w-full rounded border border-flixer-border bg-flixer-background px-3 py-2 font-mono text-sm text-flixer-text" :placeholder="t('admin.drm.testing.manifestPlaceholder')" />
+					<Input v-model="manifestUrl" type="url" maxlength="2048" autocomplete="url" spellcheck="false" class="mt-1 h-auto w-full rounded border border-flixer-border bg-flixer-background px-3 py-2 font-mono text-sm text-flixer-text" :placeholder="t('admin.drm.testing.manifestPlaceholder')" />
 				</label>
 
-				<button type="button" class="rounded bg-flixer-primary px-4 py-1.5 text-xs font-semibold text-white transition hover:bg-flixer-primary/80 disabled:opacity-60" :disabled="!canTest || result === 'testing' || !manifestUrl.trim()" @click="testPlayback">
+				<Button type="button" class="rounded bg-flixer-primary px-4 py-1.5 text-xs font-semibold text-white transition hover:bg-flixer-primary/80 disabled:opacity-60" :disabled="!canTest || result === 'testing' || !manifestUrl.trim()" @click="testPlayback">
 					{{ result === 'testing' ? t('admin.drm.testing.testing') : t('admin.drm.testing.startTest') }}
-				</button>
+				</Button>
 
 				<p v-if="result !== 'idle' && result !== 'testing'" class="text-sm" :class="result === 'error' ? 'text-red-300' : 'text-flixer-muted'" role="status">
 					{{ t(`admin.drm.testing.result.${result}`) }}

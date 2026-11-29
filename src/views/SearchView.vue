@@ -11,18 +11,27 @@ import { useRequestsConfig } from '../composables/useRequestsConfig'
 import { pluginSearchType, sanitizeSearchSections, searchItemRoute, type PluginSearchSection } from '../plugins/searchSections'
 import MediaCard from '../components/home/MediaCard.vue'
 import CardGridSkeleton from '../components/ui/CardGridSkeleton.vue'
+import InfiniteScrollSentinel from '../components/ui/InfiniteScrollSentinel.vue'
 import MobileTabBar from '../components/home/MobileTabBar.vue'
 import { getMobileTabs } from '../composables/homeNav'
+import { useInfiniteScroll } from '../composables/useInfiniteScroll'
+import { useWindowedList } from '../composables/useWindowedList'
 import { catchError } from '../utils/catchError'
 
 const DEBOUNCE_MS = 250
 const MIN_LENGTH = 2
+const SEARCH_PAGE_SIZE = 36
 
 const { t } = useI18n()
 const route = useRoute()
 const router = useRouter()
 const requestsConfig = useRequestsConfig()
 const externalResults = ref<ExternalMediaCard[]>([])
+const {
+  visibleItems: visibleExternalResults,
+  hasMore: hasMoreExternal,
+  setSentinel: setExternalSentinel,
+} = useWindowedList(externalResults, 24)
 const pluginSections = ref<PluginSearchSection[]>([])
 const pluginItemCount = computed(() => pluginSections.value.reduce((sum, section) => sum + section.items.length, 0))
 const mobileTabs = computed(getMobileTabs)
@@ -76,6 +85,11 @@ type SearchCard = HomeCard & { searchContext?: string | null }
 const results = ref<SearchCard[]>([])
 const isLoading = ref(false)
 const failed = ref(false)
+const hasMoreResults = ref(false)
+const loadingMore = ref(false)
+const loadMoreFailed = ref(false)
+const canLoadMoreResults = computed(() => hasMoreResults.value && !isLoading.value && !loadingMore.value && !loadMoreFailed.value)
+const { setSentinel: setResultsSentinel, recheck: recheckResults } = useInfiniteScroll(() => void loadMoreResults(), canLoadMoreResults)
 
 let timer: ReturnType<typeof setTimeout> | undefined
 let controller: AbortController | undefined
@@ -91,11 +105,17 @@ async function run(term: string) {
     pluginSections.value = []
     isLoading.value = false
     failed.value = false
+    hasMoreResults.value = false
+    loadingMore.value = false
+    loadMoreFailed.value = false
     return
   }
   controller = new AbortController()
   isLoading.value = true
   failed.value = false
+  hasMoreResults.value = false
+  loadingMore.value = false
+  loadMoreFailed.value = false
   const externalType: RequestMediaType | undefined = type.value === 'movie' ? 'movie' : type.value === 'series' ? 'tv' : type.value === 'album' ? 'music' : undefined
   const externalAllowed = requestsConfig.config.value?.enabled && requestsConfig.config.value.canRequest && type.value !== 'video'
   const signal = controller.signal
@@ -123,7 +143,7 @@ async function run(term: string) {
         () => undefined,
       ),
   ])
-  const [error, local] = await catchError(searchMedia(term, filters.value, signal))
+  const [error, local] = await catchError(searchMedia(term, filters.value, signal, { limit: SEARCH_PAGE_SIZE, offset: 0 }))
   if (error) {
     if ((error as { code?: string }).code === 'ERR_CANCELED') return
     failed.value = true
@@ -132,9 +152,35 @@ async function run(term: string) {
     pluginSections.value = []
   } else {
     results.value = local
+    hasMoreResults.value = local.length >= SEARCH_PAGE_SIZE
   }
   isLoading.value = false
+  recheckResults()
   await secondary
+}
+
+async function loadMoreResults() {
+  if (isLoading.value || loadingMore.value || !hasMoreResults.value) return
+  const term = trimmed.value
+  if (term.length < MIN_LENGTH && !(term.length === 0 && hasFilters.value)) return
+  const signal = controller?.signal
+  loadingMore.value = true
+  loadMoreFailed.value = false
+  const [error, local] = await catchError(
+    searchMedia(term, filters.value, signal, { limit: SEARCH_PAGE_SIZE, offset: results.value.length }),
+  )
+  if (error) {
+    if ((error as { code?: string }).code === 'ERR_CANCELED') {
+      loadingMore.value = false
+      return
+    }
+    loadMoreFailed.value = true
+  } else {
+    results.value = [...results.value, ...local]
+    hasMoreResults.value = local.length >= SEARCH_PAGE_SIZE
+  }
+  loadingMore.value = false
+  recheckResults()
 }
 
 watch([query, type, genre, yearFrom, yearTo, sort, unwatched, includeChildren], () => {
@@ -192,7 +238,17 @@ function toggleMobileAdvancedFilters() {
 }
 
 function externalSubtitle(item: ExternalMediaCard) {
-  const typeName = t(`home.itemType.${item.type === 'tv' ? 'series' : item.type === 'music' ? 'album' : 'movie'}`)
+  const key =
+    item.type === 'tv'
+      ? 'series'
+      : item.type === 'music'
+        ? 'album'
+        : item.type === 'artist'
+          ? 'artist'
+          : item.type === 'collection'
+            ? 'collection'
+            : 'movie'
+  const typeName = t(`home.itemType.${key}`)
   return item.year ? `${typeName} · ${item.year}` : typeName
 }
 
@@ -238,32 +294,32 @@ function subtitleOf(item: SearchCard) {
           <div v-if="mobileFiltersOpen" id="mobile-search-filters"
             class="absolute inset-x-0 top-full z-30 mt-2 rounded border border-white/10 bg-flixer-surface/95 p-3 text-left shadow-2xl shadow-black/60 backdrop-blur-xl sm:hidden">
             <div class="grid grid-cols-2 gap-2" role="group" :aria-label="t('search.type')">
-              <button v-for="entry in TYPES" :key="entry" type="button" :aria-pressed="type === entry"
-                class="rounded border px-3 py-2 text-sm font-medium transition focus-visible:outline focus-visible:outline-2 focus-visible:outline-flixer-accent"
-                :class="type === entry ? 'border-white bg-white text-flixer-background' : 'border-white/15 bg-white/5 text-white/80 hover:border-white/30 hover:bg-white/10'"
+              <Button v-for="entry in TYPES" :key="entry" type="button" :aria-pressed="type === entry"
+                class="h-auto rounded border px-3 py-2 text-sm font-medium transition focus-visible:outline focus-visible:outline-2 focus-visible:outline-flixer-accent"
+                :class="type === entry ? 'border-white bg-white text-flixer-background hover:bg-white' : 'border-white/15 bg-white/5 text-white/80 hover:border-white/30 hover:bg-white/10'"
                 @click="selectType(entry)">
                 {{ entry ? t(`home.itemType.${entry}`) : t('search.anyType') }}
-              </button>
+              </Button>
             </div>
-            <button type="button"
-              class="mt-3 flex w-full items-center justify-between rounded border border-white/15 bg-white/5 px-3 py-2 text-sm font-medium text-white/80 transition hover:border-white/30 hover:bg-white/10 focus-visible:outline focus-visible:outline-2 focus-visible:outline-flixer-accent"
+            <Button type="button"
+              class="mt-3 flex h-auto w-full items-center justify-between rounded border border-white/15 bg-white/5 px-3 py-2 text-sm font-medium text-white/80 transition hover:border-white/30 hover:bg-white/10 focus-visible:outline focus-visible:outline-2 focus-visible:outline-flixer-accent"
               :aria-expanded="showFilters" @click="toggleMobileAdvancedFilters">
               <span>{{ t('search.filters') }}</span>
               <span v-if="activeCount > 0"
                 class="grid min-w-5 place-items-center rounded bg-white px-1 text-xs font-bold text-flixer-background">{{
                 activeCount }}</span>
-            </button>
+            </Button>
           </div>
         </div>
 
         <div class="mt-4 hidden w-full flex-wrap items-center justify-center gap-2 sm:flex" role="group"
           :aria-label="t('search.type')">
-          <button v-for="entry in TYPES" :key="entry" type="button" :aria-pressed="type === entry"
-            class="rounded border px-3.5 py-1.5 text-sm font-medium transition duration-200 focus-visible:outline focus-visible:outline-2 focus-visible:outline-flixer-accent"
-            :class="type === entry ? 'border-white bg-white text-flixer-background' : 'border-white/15 bg-white/5 text-white/80 hover:border-white/30 hover:bg-white/10'"
+          <Button v-for="entry in TYPES" :key="entry" type="button" :aria-pressed="type === entry"
+            class="h-auto rounded border px-3.5 py-1.5 text-sm font-medium transition duration-200 focus-visible:outline focus-visible:outline-2 focus-visible:outline-flixer-accent"
+            :class="type === entry ? 'border-white bg-white text-flixer-background hover:bg-white' : 'border-white/15 bg-white/5 text-white/80 hover:border-white/30 hover:bg-white/10'"
             @click="selectType(entry)">
             {{ entry ? t(`home.itemType.${entry}`) : t('search.anyType') }}
-          </button>
+          </Button>
           <Button type="button"
             class="ml-1 inline-flex h-auto items-center gap-1.5 rounded border border-white/15 bg-white/5 px-3.5 py-1.5 text-sm font-medium text-white/80 transition hover:border-white/30 hover:bg-white/10 focus-visible:outline focus-visible:outline-2 focus-visible:outline-flixer-accent"
             :aria-expanded="showFilters" @click="showFilters = !showFilters">
@@ -319,13 +375,13 @@ function subtitleOf(item: SearchCard) {
               </Select>
               <label class="text-xs font-medium uppercase tracking-wide text-flixer-muted">
                 {{ t('search.yearFrom') }}
-                <input v-model="yearFrom" type="number" inputmode="numeric" min="1800" max="2200"
-                  class="mt-1.5 w-full rounded border border-white/10 bg-flixer-background px-3 py-2.5 text-sm normal-case tracking-normal text-white transition focus:border-white/40 focus:outline-none" />
+                <Input v-model="yearFrom" type="number" inputmode="numeric" min="1800" max="2200"
+                  class="mt-1.5 h-auto w-full rounded border border-white/10 bg-flixer-background px-3 py-2.5 text-sm normal-case tracking-normal text-white transition focus:border-white/40 focus:outline-none" />
               </label>
               <label class="text-xs font-medium uppercase tracking-wide text-flixer-muted">
                 {{ t('search.yearTo') }}
-                <input v-model="yearTo" type="number" inputmode="numeric" min="1800" max="2200"
-                  class="mt-1.5 w-full rounded border border-white/10 bg-flixer-background px-3 py-2.5 text-sm normal-case tracking-normal text-white transition focus:border-white/40 focus:outline-none" />
+                <Input v-model="yearTo" type="number" inputmode="numeric" min="1800" max="2200"
+                  class="mt-1.5 h-auto w-full rounded border border-white/10 bg-flixer-background px-3 py-2.5 text-sm normal-case tracking-normal text-white transition focus:border-white/40 focus:outline-none" />
               </label>
               <div class="flex flex-wrap items-center justify-between gap-3 sm:col-span-2">
                 <label class="flex cursor-pointer items-center gap-2.5 text-sm text-white">
@@ -367,6 +423,13 @@ function subtitleOf(item: SearchCard) {
               :image-index="item.poster ?? item.backdrop" :version="item.updatedAt"
               :blurhash="item.poster !== null ? item.posterBlurhash : item.backdropBlurhash" :locked="item.locked" />
           </TransitionGroup>
+          <InfiniteScrollSentinel
+            :has-more="hasMoreResults"
+            :loading="loadingMore"
+            :failed="loadMoreFailed"
+            :set-sentinel="setResultsSentinel"
+            @retry="void loadMoreResults()"
+          />
         </div>
         <section v-if="externalResults.length"
           class="mt-9 rounded border border-flixer-border bg-flixer-surface/35 p-4 sm:mt-12 sm:p-6">
@@ -381,11 +444,12 @@ function subtitleOf(item: SearchCard) {
           </div>
           <ul data-tv-row data-tv-grid data-tv-scroll="nearest"
             class="grid grid-cols-[repeat(auto-fill,minmax(8.5rem,1fr))] gap-x-3 gap-y-5 sm:grid-cols-[repeat(auto-fill,minmax(10rem,1fr))] sm:gap-x-4">
-            <MediaCard v-for="item in externalResults" :key="`${item.source}:${item.type}:${item.id}`" class="!w-auto"
-              :variant="item.type === 'music' ? 'square' : 'poster'" :title="item.title"
+            <MediaCard v-for="item in visibleExternalResults" :key="`${item.source}:${item.type}:${item.id}`" class="!w-auto"
+              :variant="item.type === 'music' || item.type === 'artist' ? 'square' : 'poster'" :title="item.title"
               :subtitle="externalSubtitle(item)" :poster-url="item.poster" :request-status="item.status"
               :to="{ name: 'request-item', params: { type: item.type, id: item.id } }" />
           </ul>
+          <InfiniteScrollSentinel :has-more="hasMoreExternal" :set-sentinel="setExternalSentinel" />
         </section>
         <section v-for="section in pluginSections" :key="section.pluginId + section.title"
           class="mt-9 rounded border border-flixer-border bg-flixer-surface/35 p-4 sm:mt-12 sm:p-6">

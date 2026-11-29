@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { Button } from '@ui-sdk/vue/button'
 import { brandName } from '../composables/useAppearance'
 import axios from 'axios'
 import { computed, ref, watch } from 'vue'
@@ -90,9 +91,9 @@ watch(token, () => void loadInvite(), { immediate: true })
           <h1 class="mt-4 break-words text-2xl font-bold text-white">{{ invite.displayName }}</h1>
           <p class="mt-1 text-sm text-flixer-muted">{{ invite.username }}</p>
           <p class="mt-4 text-sm text-flixer-muted">{{ t('social.friendInvite.description') }}</p>
-          <button v-if="invite.friendship !== 'friends' && invite.friendship !== 'self'" type="button" class="mt-6 rounded bg-white px-5 py-2.5 text-sm font-bold text-flixer-background transition hover:bg-white/85 disabled:opacity-60" :disabled="busy" @click="updateFriendship">
+          <Button v-if="invite.friendship !== 'friends' && invite.friendship !== 'self'" type="button" class="mt-6 h-auto rounded border-0 bg-white px-5 py-2.5 text-sm font-bold text-flixer-background transition hover:bg-white/85 disabled:opacity-60" :disabled="busy" @click="updateFriendship">
             {{ actionLabel }}
-          </button>
+          </Button>
           <p v-else class="mt-6 text-sm font-semibold text-flixer-muted" role="status">{{ actionLabel }}</p>
         </template>
       </section>

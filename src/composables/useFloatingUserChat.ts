@@ -11,8 +11,9 @@ import {
   type ChatMessageWithSequence,
 } from '../api'
 import { decryptChatMessages, sendEncryptedChatMessage } from './chatMlsClient'
+import router from '../router'
 import { notify } from './notify'
-import { conversationTitle, maybeChimeForMessage, onChatEvent, useChatUnread } from './useChat'
+import { conversationTitle, onChatEvent, useChatUnread } from './useChat'
 import { useNotificationPreferences } from './useNotificationPreferences'
 import { describeRequestError, useProfile } from './useProfile'
 import { catchError } from '../utils/catchError'
@@ -20,6 +21,10 @@ import { runOptimistic } from '../utils/optimistic'
 
 const STORAGE_CONVERSATION_KEY = 'flixer_floating_user_chat_id'
 const STORAGE_MINIMIZED_KEY = 'flixer_floating_user_chat_minimized'
+
+function isMobileViewport(): boolean {
+  return typeof window !== 'undefined' && window.innerWidth < 1024
+}
 
 export type FloatingChatItem = ChatMessageWithSequence & { renderKey?: string }
 
@@ -61,13 +66,16 @@ async function showIncomingMessageToast(conversationId: string, msg: ChatMessage
   }
   notify.message(`${who}: ${preview}`, {
     onClick: () => {
+      if (isMobileViewport()) {
+        void router.push({ name: 'chat', params: { id: conversationId } })
+        return
+      }
       void openConversation(conversationId, false)
     },
   })
 }
 
 let eventUnsubscribe: (() => void) | null = null
-let widgetPollTimer: ReturnType<typeof setInterval> | null = null
 let restored = false
 
 function writeStorage(key: string, value: string | null) {
@@ -112,6 +120,7 @@ async function resolveMessages(conv: ChatConversation, raw: ChatMessageWithSeque
 }
 
 async function openConversation(conversationId: string, minimized = false, markRead = true) {
+  if (isMobileViewport()) return
   error.value = ''
   isOpen.value = true
   isMinimized.value = minimized
@@ -259,34 +268,6 @@ function ensureEvents(isOnChatPage: () => boolean) {
   chatUnread.start()
   chatUnread.ensureConnected()
   const { profile } = useProfile()
-  if (!widgetPollTimer && typeof window !== 'undefined') {
-    widgetPollTimer = setInterval(async () => {
-      if (isOnChatPage() || !isOpen.value || !conversation.value || document.hidden || isLoading.value || isSending.value) return
-      const activeConv = conversation.value
-      const last = [...messages.value].reverse().find((m) => !m.id.startsWith('optimistic-'))
-      const [msgErr, msgRes] = await catchError(
-        getChatMessages(activeConv.id, last ? { afterSequence: last.sequence } : { limit: 20 }),
-      )
-      if (msgErr || !msgRes || !msgRes.messages.length) return
-      const resolved = await resolveMessages(activeConv, msgRes.messages)
-      const seen = new Set(messages.value.map((m) => m.id))
-      const incoming = resolved.filter((m) => !seen.has(m.id))
-      if (!incoming.length) return
-      messages.value = [...messages.value, ...incoming]
-      if (incoming.some((m) => m.kind === 'system')) {
-        const [convErr, updatedConv] = await catchError(getChatConversation(activeConv.id))
-        if (!convErr && updatedConv) conversation.value = updatedConv
-      }
-      const hasFromOther = incoming.some((m) => m.sender?.username !== profile.value?.username)
-      if (hasFromOther) {
-        const latestOther = [...incoming].reverse().find((m) => m.sender?.username !== profile.value?.username)
-        if (latestOther) maybeChimeForMessage(latestOther, !isMinimized.value && !document.hidden)
-      }
-      if (isMinimized.value && hasFromOther) {
-        unreadCount.value += incoming.filter((m) => m.sender?.username !== profile.value?.username).length
-      }
-    }, 4_000)
-  }
   eventUnsubscribe = onChatEvent(async (event) => {
     const activeConv = conversation.value
     if (event.type === 'deleted' && isOpen.value && activeConv && event.conversationId === activeConv.id) {
@@ -347,7 +328,7 @@ function ensureEvents(isOnChatPage: () => boolean) {
 
 async function restoreOpenChat(isOnChatPage: () => boolean) {
   ensureEvents(isOnChatPage)
-  if (restored) return
+  if (restored || isMobileViewport()) return
   restored = true
   const savedId = readStorage(STORAGE_CONVERSATION_KEY)
   if (!savedId) return

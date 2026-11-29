@@ -8,7 +8,14 @@ import AuthImage from "../components/ui/AuthImage.vue";
 import Skeleton from "../components/ui/Skeleton.vue";
 import { formatTime } from "../components/player/formatTime";
 import AudioBitrateSelect from "../components/player/AudioBitrateSelect.vue";
+import AudioEqualizerModal from "../components/player/AudioEqualizerModal.vue";
+import AudioVisualizer from "../components/player/AudioVisualizer.vue";
+import MusicQueueDrawer from "../components/player/MusicQueueDrawer.vue";
 import SyncedLyrics from "../components/player/SyncedLyrics.vue";
+import { Button } from "@ui-sdk/vue/button";
+import { openModal } from "@kolirt/vue-modal";
+import UiButton from "../components/ui/UiButton.vue";
+import UiSlider from "../components/ui/UiSlider.vue";
 import { getPreferences } from "../api";
 import { emulateWordTimings } from "../composables/lrc";
 import { catchError } from "../utils/catchError";
@@ -24,6 +31,7 @@ const displayLyrics = computed(() => lyrics.value && emulateLyricWordTiming.valu
 
 const progress = computed(() => (duration.value > 0 ? (currentTime.value / duration.value) * 100 : 0));
 const noLyrics = computed(() => !lyricsLoading.value && (!lyrics.value || lyrics.value.lines.length === 0));
+const queueOpen = ref(false);
 let backListener: PluginListenerHandle | undefined;
 let disposed = false;
 
@@ -34,10 +42,6 @@ function close() {
 
 function onKeydown(event: KeyboardEvent) {
 	if (event.key === "Escape") close();
-}
-
-function onSeek(event: Event) {
-	player.seek((Number((event.target as HTMLInputElement).value) / 100) * duration.value);
 }
 
 watch(
@@ -80,13 +84,14 @@ onBeforeUnmount(() => {
 		</div>
 
 		<header v-if="!isTvMode" class="relative shrink-0 flex items-center justify-between p-4 md:px-8">
-			<button type="button"
-				class="inline-flex items-center gap-2 rounded bg-white/10 px-4 py-2 text-sm font-semibold text-white transition hover:bg-white/20 focus-visible:outline focus-visible:outline-2 focus-visible:outline-flixer-accent"
-				@click="close">
-				<Icon icon="lucide:chevron-down" class="size-4" aria-hidden="true" />
+			<UiButton variant="secondary" icon="lucide:chevron-down" @click="close">
 				{{ t("music.closeLyrics") }}
-			</button>
-			<AudioBitrateSelect />
+			</UiButton>
+			<div class="flex items-center gap-2">
+				<UiButton variant="secondary" size="icon-md" icon="lucide:sliders-horizontal" :aria-label="t('music.audioEffects')" @click="openModal(AudioEqualizerModal, { group: 'default' }).catch(() => undefined)" />
+				<UiButton variant="secondary" size="icon-md" icon="lucide:list-ordered" :aria-label="t('music.queue')" @click="queueOpen = !queueOpen" />
+				<AudioBitrateSelect />
+			</div>
 		</header>
 
 		<main v-if="noLyrics" class="relative flex min-h-0 flex-1 items-center justify-center px-4 pb-[8vh]">
@@ -105,6 +110,7 @@ onBeforeUnmount(() => {
 				<p v-else-if="current.artist" class="mt-1 truncate text-sm text-flixer-text/90 md:text-base">{{
 					current.artist }}</p>
 				<p v-if="current.album" class="truncate text-xs text-flixer-muted md:text-sm">{{ current.album }}</p>
+				<AudioVisualizer class="mt-4" />
 			</div>
 		</main>
 
@@ -156,32 +162,32 @@ onBeforeUnmount(() => {
 			</p>
 			<div class="mx-auto flex max-w-3xl items-center gap-3 text-xs text-flixer-muted">
 				<span class="w-10 text-right tabular-nums">{{ formatTime(currentTime) }}</span>
-				<input type="range" min="0" max="100" step="0.1" class="h-1 flex-1 cursor-pointer accent-flixer-accent"
-					:aria-label="t('music.seek')" :value="progress" @input="onSeek" />
+				<UiSlider :min="0" :max="100" :step="0.1" :model-value="progress" :aria-label="t('music.seek')" class="flex-1" @update:model-value="(val) => player.seek((val / 100) * duration)" />
 				<span class="w-10 tabular-nums">{{ formatTime(duration) }}</span>
 			</div>
 			<div class="mt-2 flex items-center justify-center gap-4">
-				<button type="button"
-					class="grid size-11 place-items-center rounded text-white transition hover:bg-white/10"
+				<Button type="button"
+					class="grid size-11 place-items-center rounded border-0 bg-transparent p-0 text-white transition hover:bg-white/10"
 					:aria-label="t('music.previous')" @click="player.previous()">
 					<Icon icon="lucide:skip-back" class="size-6" aria-hidden="true" />
-				</button>
-				<button type="button"
-					class="grid size-14 place-items-center rounded bg-white text-flixer-background transition hover:bg-white/85"
+				</Button>
+				<Button type="button"
+					class="grid size-14 place-items-center rounded border-0 bg-white p-0 text-flixer-background transition hover:bg-white/85"
 					:aria-label="isPlaying ? t('music.pause') : t('music.play')" @click="player.toggle()">
 					<span v-if="isLoading"
 						class="size-5 animate-spin rounded-full border-2 border-flixer-background/30 border-t-flixer-background"
 						aria-hidden="true"></span>
 					<Icon v-else-if="isPlaying" icon="lucide:pause" class="size-7" aria-hidden="true" />
 					<Icon v-else icon="lucide:play" class="size-7" aria-hidden="true" />
-				</button>
-				<button type="button"
-					class="grid size-11 place-items-center rounded text-white transition hover:bg-white/10 disabled:opacity-40"
+				</Button>
+				<Button type="button"
+					class="grid size-11 place-items-center rounded border-0 bg-transparent p-0 text-white transition hover:bg-white/10 disabled:opacity-40"
 					:disabled="!player.hasNext.value" :aria-label="t('music.next')" @click="player.next()">
 					<Icon icon="lucide:skip-forward" class="size-6" aria-hidden="true" />
-				</button>
+				</Button>
 			</div>
 		</footer>
+		<MusicQueueDrawer v-if="queueOpen" @close="queueOpen = false" />
 	</div>
 </template>
 

@@ -7,6 +7,9 @@ import { describeRequestError } from "../../composables/useProfile";
 import { catchError } from "../../utils/catchError";
 import AdminSection from "./AdminSection.vue";
 import AdminToggle from "./AdminToggle.vue";
+import { Input } from "@ui-sdk/vue/input";
+import UiButton from "../ui/UiButton.vue";
+import UiSelect from "../ui/UiSelect.vue";
 
 const { t } = useI18n();
 const configuration = ref<AiAdminConfiguration>({ enabled: false, profile: "auto", allowDownloads: true, cacheRefreshIntervalMinutes: 10 });
@@ -96,8 +99,8 @@ async function setEnabled(enabled: boolean) {
 	await updateConfiguration({ ...configuration.value, enabled });
 }
 
-async function setProfile(event: Event) {
-	const profile = (event.target as HTMLSelectElement).value as AiAdminConfiguration["profile"];
+async function setProfile(value: string) {
+	const profile = value as AiAdminConfiguration["profile"];
 	await updateConfiguration({ ...configuration.value, profile });
 }
 
@@ -182,7 +185,7 @@ function formatMemory(bytes: number | undefined): string {
 	<div class="space-y-4">
 		<AdminSection :title="t('admin.ai.title')" :description="t('admin.ai.description')">
 			<template #actions>
-				<button v-if="status?.available && configurationOutOfSync" type="button" :disabled="saving" class="rounded border border-amber-400/30 px-3 py-1.5 text-xs font-semibold text-amber-100 transition hover:bg-amber-400/10 focus-visible:outline focus-visible:outline-2 focus-visible:outline-flixer-accent disabled:opacity-50" @click="updateConfiguration(configuration)">{{ t("admin.ai.applySettings") }}</button>
+				<UiButton v-if="status?.available && configurationOutOfSync" variant="outline" size="xs" :disabled="saving" class="border-amber-400/30 text-amber-100 hover:bg-amber-400/10" @click="updateConfiguration(configuration)">{{ t("admin.ai.applySettings") }}</UiButton>
 			</template>
 			<div v-if="loading && !status" class="grid animate-pulse gap-3">
 				<div class="h-14 rounded bg-white/5" />
@@ -197,12 +200,18 @@ function formatMemory(bytes: number | undefined): string {
 					<label class="block">
 						<span class="text-sm font-medium">{{ t("admin.ai.profile") }}</span>
 						<span class="mt-1 block text-xs text-flixer-muted">{{ t("admin.ai.profileHint") }}</span>
-						<select :value="configuration.profile" :disabled="saving || !status" class="mt-2 w-full rounded border border-flixer-border bg-flixer-background px-3 py-2 text-sm text-flixer-text focus-visible:outline focus-visible:outline-2 focus-visible:outline-flixer-accent disabled:opacity-50" @change="setProfile">
-							<option value="auto">{{ t("admin.ai.profiles.auto") }}</option>
-							<option value="classic">{{ t("admin.ai.profiles.classic") }}</option>
-							<option value="micro">{{ t("admin.ai.profiles.micro") }}</option>
-							<option value="mini">{{ t("admin.ai.profiles.mini") }}</option>
-						</select>
+						<UiSelect
+							:model-value="configuration.profile"
+							:disabled="saving || !status"
+							:options="[
+								{ value: 'auto', label: t('admin.ai.profiles.auto') },
+								{ value: 'classic', label: t('admin.ai.profiles.classic') },
+								{ value: 'micro', label: t('admin.ai.profiles.micro') },
+								{ value: 'mini', label: t('admin.ai.profiles.mini') },
+							]"
+							class="mt-2"
+							@update:model-value="setProfile"
+						/>
 					</label>
 					<div class="flex items-center rounded border border-flixer-border/50 px-3">
 						<AdminToggle :model-value="configuration.allowDownloads" :label="t('admin.ai.downloads')" :description="t('admin.ai.downloadsHint')" :disabled="saving || !status" @update:model-value="setDownloads" />
@@ -211,7 +220,7 @@ function formatMemory(bytes: number | undefined): string {
 						<span class="text-sm font-medium">{{ t("admin.ai.cacheRefreshInterval") }}</span>
 						<span class="mt-1 block text-xs text-flixer-muted">{{ t("admin.ai.cacheRefreshIntervalHint") }}</span>
 						<div class="mt-2 flex items-center gap-2">
-							<input :value="configuration.cacheRefreshIntervalMinutes" type="number" min="1" max="1440" step="1" :disabled="saving || !status" class="w-24 rounded border border-flixer-border bg-flixer-background px-3 py-2 text-sm text-flixer-text focus-visible:outline focus-visible:outline-2 focus-visible:outline-flixer-accent disabled:opacity-50" @change="setCacheRefreshInterval" />
+							<Input :model-value="String(configuration.cacheRefreshIntervalMinutes)" type="number" min="1" max="1440" step="1" :disabled="saving || !status" class="w-24 rounded border border-flixer-border bg-flixer-background px-3 py-2 text-sm text-flixer-text focus-visible:outline focus-visible:outline-2 focus-visible:outline-flixer-accent disabled:opacity-50" @change="setCacheRefreshInterval" />
 							<span class="text-sm text-flixer-muted">{{ t("admin.ai.minutes") }}</span>
 						</div>
 					</label>
@@ -222,7 +231,7 @@ function formatMemory(bytes: number | undefined): string {
 		<AdminSection :title="t('admin.ai.serviceTitle')" :description="t('admin.ai.serviceDescription')">
 			<template #actions>
 				<span class="rounded-full border px-2.5 py-1 text-xs font-medium" :class="status?.available ? 'border-emerald-400/30 bg-emerald-400/10 text-emerald-200' : 'border-amber-400/30 bg-amber-400/10 text-amber-200'">{{ status?.available ? t("admin.ai.connected") : t("admin.ai.disconnected") }}</span>
-				<button type="button" :disabled="!status?.available || !configuration.enabled || retrying || saving" class="rounded border border-flixer-border px-3 py-1.5 text-xs font-semibold transition hover:bg-white/5 focus-visible:outline focus-visible:outline-2 focus-visible:outline-flixer-accent disabled:cursor-not-allowed disabled:opacity-50" @click="retryModel">{{ retrying ? t("admin.ai.retrying") : t("admin.ai.retry") }}</button>
+				<UiButton variant="outline" size="xs" :disabled="!status?.available || !configuration.enabled || retrying || saving" @click="retryModel">{{ retrying ? t("admin.ai.retrying") : t("admin.ai.retry") }}</UiButton>
 			</template>
 			<div v-if="!status?.available" class="rounded border border-amber-400/20 bg-amber-400/5 p-3 text-sm text-flixer-muted">
 				{{ status?.error ?? t("admin.ai.notConnected") }}
@@ -254,15 +263,18 @@ function formatMemory(bytes: number | undefined): string {
 
 		<AdminSection :title="t('admin.ai.userRecommendationsTitle')" :description="t('admin.ai.userRecommendationsDescription')">
 			<template #actions>
-				<button type="button" :disabled="loadingRecommendations || forcingRefresh" class="rounded border border-flixer-border px-3 py-1.5 text-xs font-semibold transition hover:bg-white/5 disabled:opacity-50" @click="loadRecommendationCaches">{{ t("admin.ai.refreshList") }}</button>
-				<button type="button" :disabled="!selectedRecommendationUser || !configuration.enabled || forcingRefresh || loadingRecommendations" class="rounded bg-flixer-primary px-3 py-1.5 text-xs font-semibold text-white transition hover:bg-flixer-primary/80 disabled:opacity-50" @click="forceRefreshRecommendations">{{ forcingRefresh ? t("admin.ai.forceRefreshing") : t("admin.ai.forceRefresh") }}</button>
+				<UiButton variant="outline" size="xs" :disabled="loadingRecommendations || forcingRefresh" @click="loadRecommendationCaches">{{ t("admin.ai.refreshList") }}</UiButton>
+				<UiButton variant="primary" size="xs" :disabled="!selectedRecommendationUser || !configuration.enabled || forcingRefresh || loadingRecommendations" @click="forceRefreshRecommendations">{{ forcingRefresh ? t("admin.ai.forceRefreshing") : t("admin.ai.forceRefresh") }}</UiButton>
 			</template>
 			<div class="grid gap-4 md:grid-cols-[minmax(12rem,0.7fr)_minmax(0,1.3fr)]">
 				<label class="block">
 					<span class="text-sm font-medium">{{ t("admin.ai.selectUser") }}</span>
-					<select v-model="selectedRecommendationUserId" :disabled="loadingRecommendations || !recommendationUsers.length" class="mt-2 w-full rounded border border-flixer-border bg-flixer-background px-3 py-2 text-sm text-flixer-text focus-visible:outline focus-visible:outline-2 focus-visible:outline-flixer-accent disabled:opacity-50">
-						<option v-for="user in recommendationUsers" :key="user.userId" :value="user.userId">{{ user.displayName }} ({{ user.username }})</option>
-					</select>
+					<UiSelect
+						v-model="selectedRecommendationUserId"
+						:disabled="loadingRecommendations || !recommendationUsers.length"
+						:options="recommendationUsers.map((user) => ({ value: user.userId, label: `${user.displayName} (${user.username})` }))"
+						class="mt-2"
+					/>
 				</label>
 				<div v-if="loadingRecommendations && !recommendationUsers.length" class="animate-pulse space-y-2">
 					<div class="h-10 rounded bg-white/5" />

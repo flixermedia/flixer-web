@@ -9,6 +9,8 @@ import { catchError } from '../../utils/catchError'
 import AdminSection from './AdminSection.vue'
 import AdminSkeleton from './AdminSkeleton.vue'
 import AdminToggle from './AdminToggle.vue'
+import { Input } from '@ui-sdk/vue/input'
+import UiButton from '../ui/UiButton.vue'
 
 interface LoginSecurity {
   timingEnabled: boolean
@@ -24,8 +26,7 @@ const { t } = useI18n()
 const login = reactive<LoginSecurity>({ timingEnabled: true, minimumMs: 400, jitterMs: 40, throttleEnabled: true, ipLimit: 20, usernameLimit: 10, windowSeconds: 60 })
 const savedLogin = ref<LoginSecurity | null>(null)
 const busy = ref(false)
-const inputClass = 'mt-1 w-full rounded border border-flixer-border bg-flixer-background px-3 py-2 text-sm disabled:opacity-60'
-const buttonClass = 'rounded bg-flixer-primary px-4 py-2 text-sm font-semibold text-white hover:bg-flixer-primary/80 disabled:opacity-60'
+const inputClass = 'mt-1 w-full h-11 rounded border border-flixer-border bg-flixer-surface/50 px-3.5 text-sm text-flixer-text outline-none placeholder:text-flixer-muted/70 focus:border-flixer-accent/60 disabled:opacity-60'
 
 function readLogin(value: unknown): LoginSecurity | null {
   if (!value || typeof value !== 'object') return null
@@ -77,19 +78,19 @@ async function saveLogin() {
       <form class="space-y-4" @submit.prevent="saveLogin">
         <AdminToggle v-model="login.timingEnabled" :label="t('admin.loginSecurity.timing')" :disabled="busy" />
         <div class="grid gap-3 sm:grid-cols-2">
-          <label class="text-sm text-flixer-muted">{{ t('admin.loginSecurity.minimumMs') }}<input v-model.number="login.minimumMs" type="number" min="100" max="5000" step="1" :disabled="busy || !login.timingEnabled" :class="inputClass" /></label>
-          <label class="text-sm text-flixer-muted">{{ t('admin.loginSecurity.jitterMs') }}<input v-model.number="login.jitterMs" type="number" min="0" max="1000" step="1" :disabled="busy || !login.timingEnabled" :class="inputClass" /></label>
+          <label class="text-sm text-flixer-muted">{{ t('admin.loginSecurity.minimumMs') }}<Input :model-value="String(login.minimumMs)" type="number" min="100" max="5000" step="1" :disabled="busy || !login.timingEnabled" :class="inputClass" @update:model-value="login.minimumMs = Number($event)" /></label>
+          <label class="text-sm text-flixer-muted">{{ t('admin.loginSecurity.jitterMs') }}<Input :model-value="String(login.jitterMs)" type="number" min="0" max="1000" step="1" :disabled="busy || !login.timingEnabled" :class="inputClass" @update:model-value="login.jitterMs = Number($event)" /></label>
         </div>
         <AdminToggle v-model="login.throttleEnabled" :label="t('admin.loginSecurity.throttle')" :disabled="busy" />
         <p v-if="!login.timingEnabled || !login.throttleEnabled" class="text-xs text-amber-300">{{ t('admin.loginSecurity.disabledWarning') }}</p>
         <div class="grid gap-3 sm:grid-cols-3">
-          <label class="text-sm text-flixer-muted">{{ t('admin.loginSecurity.ipLimit') }}<input v-model.number="login.ipLimit" type="number" min="1" max="1000" step="1" :disabled="busy || !login.throttleEnabled" :class="inputClass" /></label>
-          <label class="text-sm text-flixer-muted">{{ t('admin.loginSecurity.usernameLimit') }}<input v-model.number="login.usernameLimit" type="number" min="1" max="1000" step="1" :disabled="busy || !login.throttleEnabled" :class="inputClass" /></label>
-          <label class="text-sm text-flixer-muted">{{ t('admin.loginSecurity.windowSeconds') }}<input v-model.number="login.windowSeconds" type="number" min="10" max="3600" step="1" :disabled="busy || !login.throttleEnabled" :class="inputClass" /></label>
+          <label class="text-sm text-flixer-muted">{{ t('admin.loginSecurity.ipLimit') }}<Input :model-value="String(login.ipLimit)" type="number" min="1" max="1000" step="1" :disabled="busy || !login.throttleEnabled" :class="inputClass" @update:model-value="login.ipLimit = Number($event)" /></label>
+          <label class="text-sm text-flixer-muted">{{ t('admin.loginSecurity.usernameLimit') }}<Input :model-value="String(login.usernameLimit)" type="number" min="1" max="1000" step="1" :disabled="busy || !login.throttleEnabled" :class="inputClass" @update:model-value="login.usernameLimit = Number($event)" /></label>
+          <label class="text-sm text-flixer-muted">{{ t('admin.loginSecurity.windowSeconds') }}<Input :model-value="String(login.windowSeconds)" type="number" min="10" max="3600" step="1" :disabled="busy || !login.throttleEnabled" :class="inputClass" @update:model-value="login.windowSeconds = Number($event)" /></label>
         </div>
         <p class="text-xs text-flixer-muted">{{ t('admin.loginSecurity.limitScope') }}</p>
         <p v-if="!loginValid" role="alert" class="text-sm text-red-300">{{ t('admin.loginSecurity.invalid') }}</p>
-        <button type="submit" :class="buttonClass" :disabled="busy || !loginValid || !loginChanged">{{ t('admin.loginSecurity.saveLogin') }}</button>
+        <UiButton type="submit" variant="primary" size="md" :disabled="busy || !loginValid || !loginChanged">{{ t('admin.loginSecurity.saveLogin') }}</UiButton>
       </form>
     </template>
   </AdminSection>

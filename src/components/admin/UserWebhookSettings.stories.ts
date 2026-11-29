@@ -1,6 +1,6 @@
 import type { Meta, StoryObj } from '@storybook/vue3-vite'
 import { createAgent } from '@ui-sdk/vue/agent'
-import { expect, mocked, userEvent, waitFor } from 'storybook/test'
+import { expect, mocked, userEvent, waitFor, within } from 'storybook/test'
 import { getWebhookConfig, saveWebhookConfig } from '../../api/userWebhooks'
 import UserWebhookSettings from './UserWebhookSettings.vue'
 
@@ -22,7 +22,8 @@ export const Configure: Story = {
     expect(urls).toHaveValue('regex:https?://.*')
     await userEvent.clear(urls)
     await userEvent.type(urls, 'regex:https://.*\\.example\\.com/.*')
-    await userEvent.selectOptions(canvas.getByLabelText('Who can create webhooks'), 'everyone')
+    await userEvent.click(canvas.getByRole('combobox', { name: 'Who can create webhooks' }))
+    await userEvent.click(await within(document.body).findByRole('option', { name: 'All users' }))
     const result = await createAgent().act({ steps: [{ ref: 'Save webhook settings', action: 'press' }] })
     expect(result.ok).toBe(false)
     expect(result.error?.message).toContain('Needs a person')

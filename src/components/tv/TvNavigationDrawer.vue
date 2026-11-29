@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { Button } from "@ui-sdk/vue/button";
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from "vue";
 import { App as CapacitorApp } from "@capacitor/app";
 import type { PluginListenerHandle } from "@capacitor/core";
@@ -121,13 +122,13 @@ onBeforeUnmount(() => {
             <Icon icon="lucide:settings" aria-hidden="true" /><span class="tv-label" :aria-hidden="!open">{{
                 t('header.settings') }}</span>
         </RouterLink>
-        <button v-if="open && !isNativeTv" type="button" class="tv-rail-item" @click="exitTvMode">
+        <Button v-if="open && !isNativeTv" type="button" class="tv-rail-item" @click="exitTvMode">
             <Icon icon="lucide:monitor" aria-hidden="true" /><span class="tv-label">Exit TV mode</span>
-        </button>
-        <button v-if="open" type="button" class="tv-rail-item" :disabled="isSigningOut"
+        </Button>
+        <Button v-if="open" type="button" class="tv-rail-item" :disabled="isSigningOut"
             @click="closeMenu(false); emit('logout')">
             <Icon icon="lucide:log-out" aria-hidden="true" /><span class="tv-label">{{ t('header.signOut') }}</span>
-        </button>
+        </Button>
     </nav>
 </template>
 

@@ -36,7 +36,7 @@ async function save() {
 
 <template>
   <ModalRoot class="flex items-center justify-center p-4">
-    <ModalContent class="flixer-modal-card w-full max-w-lg rounded border border-flixer-border bg-flixer-surface p-6 text-flixer-text shadow-2xl shadow-black/60">
+    <ModalContent class="flixer-modal-card w-full max-w-lg rounded border border-flixer-border bg-flixer-surface p-6 text-flixer-text shadow-2xl shadow-black/60" @escape-key-down="busy && $event.preventDefault()">
       <header class="flixer-modal-header">
         <ModalTitle class="text-lg font-semibold">{{ hook ? t('webhooks.editTitle') : t('webhooks.createTitle') }}</ModalTitle>
         <ModalDescription class="mt-1 text-sm leading-6 text-flixer-muted">{{ t('webhooks.approvedHint') }}</ModalDescription>

@@ -2,6 +2,7 @@
 import { openModal } from '@kolirt/vue-modal'
 import { onMounted, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
+import UiButton from '../ui/UiButton.vue'
 import AdminSkeleton from './AdminSkeleton.vue'
 import { deleteNetworkShare, getNetworkShareSupport, listNetworkShares, reconnectNetworkShare, type NetworkShare } from '../../api'
 import { confirmAction } from '../../composables/confirm'
@@ -95,7 +96,7 @@ watch(live.data, (value) => {
 <template>
   <AdminSection v-if="supported || shares.length > 0" :title="t('admin.networkShares.title')" :description="t('admin.networkShares.description')">
     <template #actions>
-      <button v-if="supported" type="button" class="rounded bg-flixer-primary px-4 py-1.5 text-xs font-semibold text-white transition hover:bg-flixer-primary/80" @click="openForm(null)">{{ t('admin.networkShares.add') }}</button>
+      <UiButton v-if="supported" type="button" variant="primary" size="xs" @click="openForm(null)">{{ t('admin.networkShares.add') }}</UiButton>
     </template>
 
     <p v-if="error" role="alert" class="mb-3 text-sm text-red-300">{{ error }}</p>
@@ -111,9 +112,9 @@ watch(live.data, (value) => {
             <p class="mt-1 truncate font-mono text-xs text-flixer-muted">{{ share.protocol.toUpperCase() }} · {{ share.host }} / {{ share.share }}</p>
           </div>
           <div class="flex items-center gap-2">
-            <button type="button" :disabled="busyId === share.id" class="rounded bg-white/10 px-4 py-1.5 text-xs font-semibold transition hover:bg-white/15 disabled:opacity-50" @click="reconnect(share)">{{ t('admin.networkShares.reconnect') }}</button>
-            <button type="button" :disabled="busyId === share.id" class="rounded bg-white/10 px-4 py-1.5 text-xs font-semibold transition hover:bg-white/15 disabled:opacity-50" @click="openForm(share)">{{ t('admin.networkShares.manage') }}</button>
-            <button type="button" :disabled="busyId === share.id" class="rounded bg-red-500/20 px-4 py-1.5 text-xs font-semibold text-red-200 transition hover:bg-red-500/30 disabled:opacity-50" @click="remove(share)">{{ t('admin.networkShares.delete') }}</button>
+            <UiButton type="button" variant="secondary" size="xs" :disabled="busyId === share.id" @click="reconnect(share)">{{ t('admin.networkShares.reconnect') }}</UiButton>
+            <UiButton type="button" variant="secondary" size="xs" :disabled="busyId === share.id" @click="openForm(share)">{{ t('admin.networkShares.manage') }}</UiButton>
+            <UiButton type="button" variant="danger" size="xs" :disabled="busyId === share.id" @click="remove(share)">{{ t('admin.networkShares.delete') }}</UiButton>
           </div>
         </div>
         <p v-if="share.status === 'error' && share.error" class="mt-2 text-xs text-red-300">{{ share.error }}</p>

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { Input } from '@ui-sdk/vue/input'
 import { Switch, SwitchThumb } from '@ui-sdk/vue/switch'
 import { onMounted, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
@@ -90,7 +91,7 @@ onMounted(load)
         <label v-else class="flex flex-col gap-2">
           <span class="text-sm font-semibold">{{ t(field.labelKey) }}</span>
           <span class="text-xs text-flixer-muted">{{ t(field.descriptionKey) }}</span>
-          <input type="text" :value="(values[field.key] as string | null) ?? ''" :disabled="savingKey === field.key" class="h-11 rounded border border-flixer-border bg-flixer-background/60 px-3 text-sm text-flixer-text outline-none focus:border-flixer-accent/60 disabled:opacity-60" @change="saveText(field, $event)" />
+          <Input type="text" :model-value="(values[field.key] as string | null) ?? ''" :disabled="savingKey === field.key" class="h-11 rounded border border-flixer-border bg-flixer-background/60 px-3 text-sm text-flixer-text outline-none focus:border-flixer-accent/60 disabled:opacity-60" @change="saveText(field, $event)" />
         </label>
       </li>
     </ul>

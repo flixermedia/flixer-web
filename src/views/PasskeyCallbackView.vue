@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { Button } from '@ui-sdk/vue/button'
 import { onMounted, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useI18n } from 'vue-i18n'
@@ -80,7 +81,7 @@ async function completeHandoff() {
       <p v-if="isCompleting" class="text-sm text-flixer-muted" role="status">{{ t('auth.passkeyHandoffCompleting') }}</p>
       <template v-else>
         <p class="text-sm text-flixer-muted" role="alert">{{ error }}</p>
-        <button type="button" class="mt-5 rounded border border-flixer-border px-4 py-2 text-sm font-semibold hover:bg-white/5" @click="router.replace({ name: 'login' })">{{ t('auth.backToSignIn') }}</button>
+        <Button type="button" class="mt-5 h-auto rounded border border-flixer-border bg-transparent px-4 py-2 text-sm font-semibold text-flixer-text hover:bg-white/5" @click="router.replace({ name: 'login' })">{{ t('auth.backToSignIn') }}</Button>
       </template>
     </section>
   </main>

@@ -7,6 +7,9 @@ import { notify } from '../../composables/notify'
 import { describeRequestError } from '../../composables/useProfile'
 import { catchError } from '../../utils/catchError'
 import AdminToggle from './AdminToggle.vue'
+import { Input } from '@ui-sdk/vue/input'
+import UiButton from '../ui/UiButton.vue'
+import UiPasswordInput from '../ui/UiPasswordInput.vue'
 
 defineOptions({ modalGroup: 'default' })
 
@@ -66,21 +69,21 @@ async function persist(clear: boolean) {
           <div class="grid gap-3 sm:grid-cols-2">
             <label class="flex flex-col gap-1 text-xs text-flixer-muted">
               {{ t('admin.indexer.apiKey') }}
-              <input v-model="apiKey" type="password" autocomplete="off" :placeholder="hasKey ? '••••••••' : t('admin.indexer.apiKeyPlaceholder')" :class="inputClass" />
+              <UiPasswordInput v-model="apiKey" auto-complete="off" :placeholder="hasKey ? '••••••••' : t('admin.indexer.apiKeyPlaceholder')" />
               <span>{{ hasKey ? t('admin.indexer.keyStored') : t('admin.indexer.subtitles.keyHint') }}</span>
             </label>
             <label class="flex flex-col gap-1 text-xs text-flixer-muted">
               {{ t('admin.indexer.subtitles.languages') }}
-              <input v-model="languages" type="text" maxlength="80" placeholder="en, es" :class="inputClass" />
+              <Input v-model="languages" type="text" maxlength="80" placeholder="en, es" :class="inputClass" />
               <span>{{ t('admin.indexer.subtitles.languagesHint') }}</span>
             </label>
             <label class="flex flex-col gap-1 text-xs text-flixer-muted">
               {{ t('admin.indexer.subtitles.username') }}
-              <input v-model="username" type="text" autocomplete="off" maxlength="128" :class="inputClass" />
+              <Input v-model="username" type="text" autocomplete="off" maxlength="128" :class="inputClass" />
             </label>
             <label class="flex flex-col gap-1 text-xs text-flixer-muted">
               {{ t('admin.indexer.subtitles.password') }}
-              <input v-model="password" type="password" autocomplete="new-password" :placeholder="hasPassword ? '••••••••' : ''" :class="inputClass" />
+              <UiPasswordInput v-model="password" auto-complete="new-password" :placeholder="hasPassword ? '••••••••' : ''" />
               <span>{{ t('admin.indexer.subtitles.loginHint') }}</span>
             </label>
           </div>
@@ -88,9 +91,9 @@ async function persist(clear: boolean) {
           <p v-if="formError" role="alert" class="text-sm text-red-300">{{ formError }}</p>
         </div>
         <div class="flixer-modal-actions flex flex-col-reverse gap-3 sm:flex-row sm:items-center sm:justify-end">
-          <button v-if="hasKey" type="button" :disabled="saving" class="h-11 rounded border border-flixer-border px-6 text-sm text-flixer-muted transition hover:text-flixer-text disabled:opacity-50 sm:mr-auto" @click="persist(true)">{{ t('admin.indexer.subtitles.remove') }}</button>
-          <button type="button" :disabled="saving" class="h-11 rounded border border-flixer-border px-6 text-sm font-semibold transition hover:bg-white/5" @click="close()">{{ t('admin.networkShares.cancel') }}</button>
-          <button type="submit" :disabled="saving" class="h-11 rounded bg-flixer-primary px-6 text-sm font-semibold text-white transition hover:bg-flixer-primary/80 disabled:opacity-50">{{ t('admin.indexer.subtitles.save') }}</button>
+          <UiButton v-if="hasKey" variant="outline" size="lg" :disabled="saving" class="sm:mr-auto" @click="persist(true)">{{ t('admin.indexer.subtitles.remove') }}</UiButton>
+          <UiButton variant="outline" size="lg" :disabled="saving" @click="close()">{{ t('admin.networkShares.cancel') }}</UiButton>
+          <UiButton type="submit" variant="primary" size="lg" :disabled="saving">{{ t('admin.indexer.subtitles.save') }}</UiButton>
         </div>
       </form>
     </ModalContent>

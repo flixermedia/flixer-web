@@ -1,5 +1,10 @@
 <script setup lang="ts">
+import { Button } from "@ui-sdk/vue/button";
+import { Input } from "@ui-sdk/vue/input";
 import { computed, onMounted, reactive, ref, watch } from "vue";
+import UiButton from "../../ui/UiButton.vue";
+import UiPasswordInput from "../../ui/UiPasswordInput.vue";
+import UiSelect from "../../ui/UiSelect.vue";
 import { useI18n } from "vue-i18n";
 import { api, getAdminPaymentConfig, getPaymentStats, listPlans, testPaymentConnection, updateAdminPaymentConfig, type CurrencyInfo, type PaymentConfig, type PaymentStats, type Plan, type PaymentProviderId } from "../../../api";
 import { notify } from "../../../composables/notify";
@@ -12,7 +17,7 @@ import AdminSection from "../AdminSection.vue";
 import AdminSkeleton from "../AdminSkeleton.vue";
 import AdminToggle from "../AdminToggle.vue";
 import StatusPill from "../StatusPill.vue";
-import { adminInput, adminSelect, primaryButton, secondaryButton } from "./adminPaymentStyles";
+import { adminInput } from "./adminPaymentStyles";
 import PriceListEditor from "./PriceListEditor.vue";
 import ScopePicker from "./ScopePicker.vue";
 
@@ -172,22 +177,27 @@ const label = "block text-sm font-medium";
 			<AdminSection :title="t('payments.admin.general')" :description="t('payments.admin.generalHint')">
 				<template #actions>
 					<StatusPill :tone="form.enabled ? 'good' : 'neutral'">{{ form.enabled ? t("payments.admin.on") : t("payments.admin.off") }}</StatusPill>
-					<button type="button" :class="primaryButton" :disabled="saving" @click="save">{{ saving ? t("payments.admin.saving") : t("common.save") }}</button>
+					<UiButton type="button" variant="primary" size="sm" :disabled="saving" @click="save">{{ saving ? t("payments.admin.saving") : t("common.save") }}</UiButton>
 				</template>
 				<div class="space-y-3">
 					<AdminToggle v-model="form.enabled" :label="t('payments.admin.enable')" :description="hasKeys ? t('payments.admin.enableHint') : t('payments.admin.needKeys')" :disabled="!form.enabled && !hasKeys" />
 					<div class="grid gap-4 sm:grid-cols-3">
 						<label :class="label">
 							{{ t("payments.admin.defaultCurrency") }}
-							<select :value="form.currency" :class="[adminSelect, 'mt-2 w-full']" @change="setDefaultCurrency(($event.target as HTMLSelectElement).value)">
-								<option v-if="!available.some((entry) => entry.code === form.currency)" :value="form.currency">{{ form.currency }}</option>
-								<option v-for="entry in available" :key="entry.code" :value="entry.code">{{ entry.code }} · {{ entry.name }}</option>
-							</select>
+							<UiSelect
+								:model-value="form.currency"
+								class="mt-2 w-full"
+								:options="[
+									...(!available.some((entry) => entry.code === form.currency) ? [{ value: form.currency, label: form.currency }] : []),
+									...available.map((entry) => ({ value: entry.code, label: `${entry.code} · ${entry.name}` })),
+								]"
+								@update:model-value="setDefaultCurrency"
+							/>
 							<span class="mt-1 block text-xs font-normal text-flixer-muted">{{ t("payments.admin.defaultCurrencyHint", { provider: provider === "stripe" ? "Stripe" : "Square" }) }}</span>
 						</label>
 						<label :class="label">
 							{{ t("payments.admin.graceDays") }}
-							<input v-model.number="form.graceDays" type="number" min="0" max="30" :class="[adminInput, 'mt-2 w-full']" />
+							<Input :model-value="String(form.graceDays)" type="number" min="0" max="30" :class="[adminInput, 'mt-2 w-full']" @update:model-value="form.graceDays = Number($event)" />
 							<span class="mt-1 block text-xs font-normal text-flixer-muted">{{ t("payments.admin.graceDaysHint") }}</span>
 						</label>
 					</div>
@@ -197,21 +207,21 @@ const label = "block text-sm font-medium";
 							<li v-for="code in form.currencies" :key="code" class="inline-flex items-center gap-1 rounded-full bg-white/10 py-1 pl-3 pr-1 text-xs font-semibold" :title="currencyName(code)">
 								{{ code }}
 								<span v-if="code === form.currency" class="rounded-full bg-flixer-primary/30 px-2 py-0.5 text-[10px] uppercase">{{ t("payments.admin.currencyDefault") }}</span>
-								<button v-else type="button" class="grid size-5 place-items-center rounded-full text-flixer-muted transition hover:bg-white/15 hover:text-white focus-visible:outline-2 focus-visible:outline-flixer-accent" :aria-label="t('payments.admin.removeCurrency', { code })" @click="removeCurrency(code)"><Icon icon="lucide:x" class="size-3" aria-hidden="true" /></button>
+								<Button v-else type="button" class="grid size-5 place-items-center rounded-full text-flixer-muted transition hover:bg-white/15 hover:text-white focus-visible:outline-2 focus-visible:outline-flixer-accent" :aria-label="t('payments.admin.removeCurrency', { code })" @click="removeCurrency(code)"><Icon icon="lucide:x" class="size-3" aria-hidden="true" /></Button>
 							</li>
 						</ul>
-						<select
+						<UiSelect
 							v-if="addable.length > 0"
-							:class="[adminSelect, 'mt-2 w-full sm:w-72']"
+							model-value=""
+							size="sm"
+							class="mt-2 w-full sm:w-72"
 							:aria-label="t('payments.admin.addCurrency')"
-							@change="
-								addCurrency(($event.target as HTMLSelectElement).value);
-								($event.target as HTMLSelectElement).value = '';
-							"
-						>
-							<option value="">{{ t("payments.admin.addCurrency") }}</option>
-							<option v-for="entry in addable" :key="entry.code" :value="entry.code">{{ entry.code }} · {{ entry.name }}</option>
-						</select>
+							:options="[
+								{ value: '', label: t('payments.admin.addCurrency') },
+								...addable.map((entry) => ({ value: entry.code, label: `${entry.code} · ${entry.name}` })),
+							]"
+							@update:model-value="(v) => { if (v) addCurrency(v) }"
+						/>
 						<p class="mt-1 text-xs text-flixer-muted">{{ t("payments.admin.currenciesHint") }}</p>
 					</div>
 					<AdminToggle v-model="form.grandfatherExisting" :label="t('payments.admin.grandfather')" :description="t('payments.admin.grandfatherHint')" />
@@ -221,21 +231,21 @@ const label = "block text-sm font-medium";
 			<AdminSection :title="t('payments.admin.provider')" :description="t('payments.admin.providerHint')">
 				<div class="space-y-4">
 					<div class="inline-flex rounded border border-flixer-border p-0.5" role="radiogroup" :aria-label="t('payments.admin.provider')">
-						<button v-for="id in ['stripe', 'square'] as const" :key="id" type="button" role="radio" :aria-checked="provider === id" class="rounded px-4 py-1.5 text-sm font-semibold transition focus-visible:outline-2 focus-visible:outline-flixer-accent" :class="provider === id ? 'bg-flixer-primary text-white' : 'text-flixer-muted hover:text-white'" @click="form.provider = id">{{ id === "stripe" ? "Stripe" : "Square" }}</button>
+						<Button v-for="id in ['stripe', 'square'] as const" :key="id" type="button" role="radio" :aria-checked="provider === id" class="rounded px-4 py-1.5 text-sm font-semibold transition focus-visible:outline-2 focus-visible:outline-flixer-accent" :class="provider === id ? 'bg-flixer-primary text-white' : 'text-flixer-muted hover:text-white'" @click="form.provider = id">{{ id === "stripe" ? "Stripe" : "Square" }}</Button>
 					</div>
 
 					<div v-if="provider === 'stripe'" class="grid gap-4 sm:grid-cols-2">
 						<label :class="label">
 							{{ t("payments.admin.publishableKey") }}
-							<input v-model="form.stripe.publishableKey" autocomplete="off" spellcheck="false" placeholder="pk_live_…" :class="[adminInput, 'mt-2 w-full font-mono']" />
+							<Input v-model="form.stripe.publishableKey" autocomplete="off" spellcheck="false" placeholder="pk_live_…" :class="[adminInput, 'mt-2 w-full font-mono']" />
 						</label>
 						<label :class="label">
 							{{ t("payments.admin.secretKey") }}
-							<input v-model="form.stripe.secretKey" type="password" autocomplete="new-password" spellcheck="false" placeholder="sk_live_…" :class="[adminInput, 'mt-2 w-full font-mono']" />
+							<UiPasswordInput v-model="form.stripe.secretKey" autocomplete="new-password" placeholder="sk_live_…" class="mt-2 font-mono" />
 						</label>
 						<label :class="[label, 'sm:col-span-2']">
 							{{ t("payments.admin.stripeWebhookSecret") }}
-							<input v-model="form.stripe.webhookSecret" type="password" autocomplete="new-password" spellcheck="false" placeholder="whsec_…" :class="[adminInput, 'mt-2 w-full font-mono']" />
+							<UiPasswordInput v-model="form.stripe.webhookSecret" autocomplete="new-password" placeholder="whsec_…" class="mt-2 font-mono" />
 							<span class="mt-1 block text-xs font-normal text-flixer-muted">{{ t("payments.admin.stripeWebhookSecretHint") }}</span>
 						</label>
 					</div>
@@ -244,31 +254,31 @@ const label = "block text-sm font-medium";
 						<span class="hidden sm:block"></span>
 						<label :class="label">
 							{{ t("payments.admin.applicationId") }}
-							<input v-model="form.square.applicationId" autocomplete="off" spellcheck="false" :class="[adminInput, 'mt-2 w-full font-mono']" />
+							<Input v-model="form.square.applicationId" autocomplete="off" spellcheck="false" :class="[adminInput, 'mt-2 w-full font-mono']" />
 						</label>
 						<label :class="label">
 							{{ t("payments.admin.locationId") }}
-							<input v-model="form.square.locationId" autocomplete="off" spellcheck="false" :class="[adminInput, 'mt-2 w-full font-mono']" />
+							<Input v-model="form.square.locationId" autocomplete="off" spellcheck="false" :class="[adminInput, 'mt-2 w-full font-mono']" />
 						</label>
 						<label :class="[label, 'sm:col-span-2']">
 							{{ t("payments.admin.accessToken") }}
-							<input v-model="form.square.accessToken" type="password" autocomplete="new-password" spellcheck="false" :class="[adminInput, 'mt-2 w-full font-mono']" />
+							<UiPasswordInput v-model="form.square.accessToken" autocomplete="new-password" class="mt-2 font-mono" />
 						</label>
 						<label :class="label">
 							{{ t("payments.admin.squareSignatureKey") }}
-							<input v-model="form.square.signatureKey" type="password" autocomplete="new-password" spellcheck="false" :class="[adminInput, 'mt-2 w-full font-mono']" />
+							<UiPasswordInput v-model="form.square.signatureKey" autocomplete="new-password" class="mt-2 font-mono" />
 							<span class="mt-1 block text-xs font-normal text-flixer-muted">{{ t("payments.admin.squareSignatureKeyHint") }}</span>
 						</label>
 						<label :class="label">
 							{{ t("payments.admin.squareWebhookUrl") }}
-							<input v-model="form.square.webhookUrl" type="url" autocomplete="off" spellcheck="false" :placeholder="webhookUrlFor('square')" :class="[adminInput, 'mt-2 w-full font-mono']" />
+							<Input v-model="form.square.webhookUrl" type="url" autocomplete="off" spellcheck="false" :placeholder="webhookUrlFor('square')" :class="[adminInput, 'mt-2 w-full font-mono']" />
 							<span class="mt-1 block text-xs font-normal text-flixer-muted">{{ t("payments.admin.squareWebhookUrlHint") }}</span>
 						</label>
 					</div>
 					<p class="text-xs text-flixer-muted">{{ t("payments.admin.secretHint") }}</p>
 
 					<div class="flex flex-wrap items-center gap-3">
-						<button type="button" :class="secondaryButton" :disabled="testing || !hasKeys" @click="test">{{ testing ? t("payments.admin.testing") : t("payments.admin.test") }}</button>
+						<UiButton type="button" variant="secondary" size="sm" :disabled="testing || !hasKeys" @click="test">{{ testing ? t("payments.admin.testing") : t("payments.admin.test") }}</UiButton>
 						<span v-if="testResult" class="text-sm" :class="testResult.ok ? 'text-emerald-300' : 'text-red-300'" role="status">{{ testResult.detail }}</span>
 					</div>
 
@@ -279,7 +289,7 @@ const label = "block text-sm font-medium";
 						<p class="mt-0.5 text-xs text-flixer-muted">{{ t("payments.admin.webhookHint", { provider: provider === "stripe" ? "Stripe" : "Square" }) }}</p>
 						<div class="mt-2 flex items-center gap-2">
 							<code class="min-w-0 flex-1 truncate rounded bg-black/30 px-3 py-2 text-xs">{{ webhookUrl }}</code>
-							<button type="button" :class="secondaryButton" @click="copyWebhook">{{ t("payments.admin.copy") }}</button>
+							<UiButton type="button" variant="secondary" size="sm" @click="copyWebhook">{{ t("payments.admin.copy") }}</UiButton>
 						</div>
 						<p class="mt-3 text-xs font-medium">{{ t("payments.admin.webhookEvents") }}</p>
 						<ul class="mt-1 flex flex-wrap gap-1.5">
@@ -295,27 +305,40 @@ const label = "block text-sm font-medium";
 					<template v-if="form.registration.enabled">
 						<label :class="label">
 							{{ t("payments.admin.registrationMode") }}
-							<select v-model="form.registration.mode" :class="[adminSelect, 'mt-2 w-full sm:w-72']">
-								<option value="one_time">{{ t("payments.admin.modeOneTime") }}</option>
-								<option value="subscription">{{ t("payments.admin.modeSubscription") }}</option>
-							</select>
+							<UiSelect
+								v-model="form.registration.mode"
+								class="mt-2 w-full sm:w-72"
+								:options="[
+									{ value: 'one_time', label: t('payments.admin.modeOneTime') },
+									{ value: 'subscription', label: t('payments.admin.modeSubscription') },
+								]"
+							/>
 						</label>
 						<PriceListEditor v-if="form.registration.mode === 'one_time'" v-model="form.registration.prices" :label="t('payments.admin.registrationPrice')" :default-currency="form.currency" :currencies="form.currencies" />
 						<label v-else :class="label">
 							{{ t("payments.admin.registrationPlan") }}
-							<select v-model="form.registration.planId" :class="[adminSelect, 'mt-2 w-full sm:w-72']">
-								<option :value="null">{{ t("payments.admin.choosePlan") }}</option>
-								<option v-for="plan in plans" :key="plan.id" :value="plan.id">{{ plan.name }}</option>
-							</select>
+							<UiSelect
+								:model-value="form.registration.planId ?? ''"
+								class="mt-2 w-full sm:w-72"
+								:options="[
+									{ value: '', label: t('payments.admin.choosePlan') },
+									...plans.map((plan) => ({ value: plan.id, label: plan.name })),
+								]"
+								@update:model-value="(v) => { form.registration.planId = v || null }"
+							/>
 							<span class="mt-1 block text-xs font-normal text-flixer-muted">{{ t("payments.admin.registrationPlanHint") }}</span>
 						</label>
 						<label :class="label">
 							{{ t("payments.admin.unlocks") }}
-							<select v-model="form.registration.unlocks" :class="[adminSelect, 'mt-2 w-full sm:w-72']">
-								<option value="all">{{ t("payments.admin.unlocksAll") }}</option>
-								<option value="scopes">{{ t("payments.admin.unlocksScopes") }}</option>
-								<option value="none">{{ t("payments.admin.unlocksNone") }}</option>
-							</select>
+							<UiSelect
+								v-model="form.registration.unlocks"
+								class="mt-2 w-full sm:w-72"
+								:options="[
+									{ value: 'all', label: t('payments.admin.unlocksAll') },
+									{ value: 'scopes', label: t('payments.admin.unlocksScopes') },
+									{ value: 'none', label: t('payments.admin.unlocksNone') },
+								]"
+							/>
 						</label>
 						<ScopePicker v-if="form.registration.unlocks === 'scopes'" v-model="form.registration.scopes" multiple :label="t('payments.admin.unlockScopes')" />
 					</template>
@@ -327,17 +350,17 @@ const label = "block text-sm font-medium";
 					<AdminToggle v-model="form.tax.enabled" :label="t('payments.admin.taxEnable')" />
 					<template v-if="form.tax.enabled">
 						<div class="inline-flex rounded border border-flixer-border p-0.5" role="radiogroup" :aria-label="t('payments.admin.taxMode')">
-							<button v-for="inclusive in [false, true]" :key="String(inclusive)" type="button" role="radio" :aria-checked="form.tax.inclusive === inclusive" class="rounded px-4 py-1.5 text-sm font-semibold transition focus-visible:outline-2 focus-visible:outline-flixer-accent" :class="form.tax.inclusive === inclusive ? 'bg-flixer-primary text-white' : 'text-flixer-muted hover:text-white'" @click="form.tax.inclusive = inclusive">{{ inclusive ? t("payments.admin.taxInclusive") : t("payments.admin.taxExclusive") }}</button>
+							<Button v-for="inclusive in [false, true]" :key="String(inclusive)" type="button" role="radio" :aria-checked="form.tax.inclusive === inclusive" class="rounded px-4 py-1.5 text-sm font-semibold transition focus-visible:outline-2 focus-visible:outline-flixer-accent" :class="form.tax.inclusive === inclusive ? 'bg-flixer-primary text-white' : 'text-flixer-muted hover:text-white'" @click="form.tax.inclusive = inclusive">{{ inclusive ? t("payments.admin.taxInclusive") : t("payments.admin.taxExclusive") }}</Button>
 						</div>
 						<ul class="space-y-2">
 							<li v-for="(rate, index) in form.tax.rates" :key="index" class="flex items-center gap-2">
-								<input v-model="rate.name" :aria-label="t('payments.admin.taxName')" :placeholder="t('payments.admin.taxName')" maxlength="64" :class="[adminInput, 'min-w-0 flex-1']" />
-								<input v-model.number="rate.percent" type="number" min="0" max="100" step="0.01" :aria-label="t('payments.admin.taxPercent')" :class="[adminInput, 'w-24']" />
+								<Input v-model="rate.name" :aria-label="t('payments.admin.taxName')" :placeholder="t('payments.admin.taxName')" maxlength="64" :class="[adminInput, 'min-w-0 flex-1']" />
+								<Input :model-value="String(rate.percent)" type="number" min="0" max="100" step="0.01" :aria-label="t('payments.admin.taxPercent')" :class="[adminInput, 'w-24']" @update:model-value="rate.percent = Number($event)" />
 								<span class="text-sm text-flixer-muted">%</span>
-								<button type="button" class="grid size-9 place-items-center rounded text-flixer-muted hover:bg-white/10 hover:text-white focus-visible:outline-2 focus-visible:outline-flixer-accent" :aria-label="t('payments.admin.removeTax')" @click="form.tax.rates.splice(index, 1)"><Icon icon="lucide:x" class="size-4" aria-hidden="true" /></button>
+								<UiButton type="button" variant="ghost" size="icon-sm" class="text-flixer-muted hover:text-white" :aria-label="t('payments.admin.removeTax')" @click="form.tax.rates.splice(index, 1)"><Icon icon="lucide:x" class="size-4" aria-hidden="true" /></UiButton>
 							</li>
 						</ul>
-						<button v-if="form.tax.rates.length < 10" type="button" class="text-xs font-semibold text-flixer-accent hover:underline focus-visible:outline-2 focus-visible:outline-flixer-accent" @click="addTaxRate">{{ t("payments.admin.addTax") }}</button>
+						<Button v-if="form.tax.rates.length < 10" type="button" class="text-xs font-semibold text-flixer-accent hover:underline focus-visible:outline-2 focus-visible:outline-flixer-accent" @click="addTaxRate">{{ t("payments.admin.addTax") }}</Button>
 					</template>
 				</div>
 			</AdminSection>

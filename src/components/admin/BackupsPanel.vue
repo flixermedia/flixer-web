@@ -1,5 +1,11 @@
 <script setup lang="ts">
+import { Input } from '@ui-sdk/vue/input'
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
+import UiButton from '../ui/UiButton.vue'
+import UiCheckbox from '../ui/UiCheckbox.vue'
+import UiFileTrigger from '../ui/UiFileTrigger.vue'
+import UiPasswordInput from '../ui/UiPasswordInput.vue'
+import UiSelect from '../ui/UiSelect.vue'
 import { useI18n } from 'vue-i18n'
 import { clearBackupPassphrase, createBackup, deleteBackup, getBackupDownloadUrl, getBackupStatus, restoreBackup, setBackupPassphrase, updateSetting, uploadBackup, type BackupEntry, type BackupStatus } from '../../api'
 import { notify } from '../../composables/notify'
@@ -21,7 +27,6 @@ const status = ref<BackupStatus | null>(null)
 const loadError = ref('')
 const isCreating = ref(false)
 const uploadProgress = ref<number | null>(null)
-const fileInput = ref<HTMLInputElement | null>(null)
 const schedule = ref<BackupStatus['schedule']>('off')
 const keep = ref(7)
 const newPassphrase = ref('')
@@ -40,10 +45,7 @@ const ready = computed(() => status.value !== null)
 const canRestore = computed(() => Boolean(status.value?.canRestore))
 const scheduleDirty = computed(() => status.value !== null && (schedule.value !== status.value.schedule || keep.value !== status.value.keep))
 
-const inputClass = 'w-full rounded border border-flixer-border bg-flixer-background px-3 py-2 text-sm outline-none transition focus:border-flixer-accent'
-const buttonClass = 'rounded bg-flixer-primary px-4 py-2 text-sm font-semibold text-white transition hover:bg-flixer-primary/80 disabled:opacity-60'
-const quietButtonClass = 'rounded bg-white/10 px-4 py-2 text-sm font-semibold transition hover:bg-white/15 disabled:opacity-60'
-const dangerButtonClass = 'rounded bg-red-500/80 px-4 py-2 text-sm font-semibold text-white transition hover:bg-red-500 disabled:opacity-60'
+const inputClass = 'w-full h-11 rounded border border-flixer-border bg-flixer-surface/50 px-3.5 text-sm text-flixer-text outline-none placeholder:text-flixer-muted/70 focus:border-flixer-accent/60 disabled:opacity-60'
 
 function formatTime(iso: string | null) {
   return iso ? new Date(iso).toLocaleString(locale.value, { dateStyle: 'medium', timeStyle: 'short' }) : t('admin.backups.never')
@@ -137,14 +139,8 @@ async function remove(backup: BackupEntry) {
   }
 }
 
-function pickFile() {
-  fileInput.value?.click()
-}
-
-async function upload(event: Event) {
-  const input = event.target as HTMLInputElement
-  const file = input.files?.[0]
-  input.value = ''
+async function upload(files: File[]) {
+  const file = files[0]
   if (!file) return
   uploadProgress.value = 0
   try {
@@ -245,16 +241,18 @@ onBeforeUnmount(() => {
   <div class="flex flex-col gap-6">
     <AdminSection :title="t('admin.backups.title')" :description="t('admin.backups.description')">
       <template #actions>
-        <input ref="fileInput" type="file" accept=".flxbak" class="hidden" @change="upload" />
-        <button v-if="status?.run" type="button" :class="quietButtonClass" @click="openOverlay">
+        <UiButton v-if="status?.run" variant="outline" size="sm" @click="openOverlay">
           {{ t('admin.updates.viewProgress') }}
-        </button>
-        <button type="button" :class="quietButtonClass" :disabled="!ready || busy" @click="pickFile">
-          {{ uploadProgress === null ? t('admin.backups.upload') : t('admin.backups.uploading', { percent: Math.round(uploadProgress * 100) }) }}
-        </button>
-        <button type="button" :class="buttonClass" :disabled="!ready || busy" @click="create">
+        </UiButton>
+        <UiFileTrigger
+          accept=".flxbak"
+          :disabled="!ready || busy"
+          :label="uploadProgress === null ? t('admin.backups.upload') : t('admin.backups.uploading', { percent: Math.round(uploadProgress * 100) })"
+          @change="upload"
+        />
+        <UiButton variant="secondary" size="sm" :disabled="!ready || busy" @click="create">
           {{ running && status?.run?.kind === 'backup' ? t('admin.backups.creating') : t('admin.backups.create') }}
-        </button>
+        </UiButton>
       </template>
 
       <p v-if="loadError" role="alert" class="rounded border border-red-400/30 bg-red-500/10 p-4 text-sm text-red-200">{{ loadError }}</p>
@@ -262,12 +260,12 @@ onBeforeUnmount(() => {
       <template v-else>
         <div v-if="isDev" class="mb-4 flex flex-wrap items-center gap-2 rounded border border-white/10 bg-white/[0.03] px-3 py-2.5 text-xs">
           <span class="font-medium text-flixer-muted">{{ t('admin.updates.devTools') }}</span>
-          <button type="button" class="rounded bg-white/10 px-2.5 py-1 font-medium text-white transition hover:bg-white/15" @click="startBackupEmulation('backup')">
+          <UiButton variant="secondary" size="xs" @click="startBackupEmulation('backup')">
             {{ t('admin.backups.simulateBackup') }}
-          </button>
-          <button type="button" class="rounded bg-white/10 px-2.5 py-1 font-medium text-white transition hover:bg-white/15" @click="startBackupEmulation('restore')">
+          </UiButton>
+          <UiButton variant="secondary" size="xs" @click="startBackupEmulation('restore')">
             {{ t('admin.backups.simulateRestore') }}
-          </button>
+          </UiButton>
         </div>
         <Transition enter-active-class="transition duration-200 ease-out" enter-from-class="opacity-0" leave-active-class="transition duration-150 ease-in" leave-to-class="opacity-0">
           <div v-if="status.run" class="mb-4 rounded border px-3 py-2 text-sm" :class="status.run.status === 'failed' ? 'border-red-500/40 bg-red-500/10' : status.run.status === 'running' ? 'border-flixer-accent/40 bg-flixer-accent/10' : 'border-emerald-500/30 bg-emerald-500/10'" :aria-live="status.run.status === 'running' ? 'polite' : undefined">
@@ -293,9 +291,9 @@ onBeforeUnmount(() => {
             </div>
             <div class="flex shrink-0 items-center gap-2">
               <span class="mr-2 text-xs text-flixer-muted">{{ formatSize(backup.size) }}</span>
-              <button type="button" :class="quietButtonClass" @click="download(backup)">{{ t('admin.backups.download') }}</button>
-              <button type="button" :class="quietButtonClass" :disabled="!canRestore || busy" :title="canRestore ? undefined : t('admin.backups.restoreUnavailable')" @click="openRestore(backup)">{{ t('admin.backups.restore') }}</button>
-              <button type="button" :class="quietButtonClass" :disabled="!ready || busy" @click="remove(backup)">{{ t('admin.backups.delete') }}</button>
+              <UiButton variant="outline" size="sm" @click="download(backup)">{{ t('admin.backups.download') }}</UiButton>
+              <UiButton variant="outline" size="sm" :disabled="!canRestore || busy" :title="canRestore ? undefined : t('admin.backups.restoreUnavailable')" @click="openRestore(backup)">{{ t('admin.backups.restore') }}</UiButton>
+              <UiButton variant="outline" size="sm" :disabled="!ready || busy" @click="remove(backup)">{{ t('admin.backups.delete') }}</UiButton>
             </div>
           </li>
         </ul>
@@ -308,16 +306,13 @@ onBeforeUnmount(() => {
           <p class="rounded border border-red-500/40 bg-red-500/10 px-3 py-2 text-xs text-red-200">{{ t('admin.backups.restoreWarning') }}</p>
           <div v-if="restoreTarget.encrypted" class="flex flex-col gap-1">
             <label for="restore-passphrase">{{ t('admin.backups.restorePassphrase') }}</label>
-            <input id="restore-passphrase" v-model="restorePassphrase" type="password" autocomplete="off" :class="inputClass" />
+            <UiPasswordInput id="restore-passphrase" v-model="restorePassphrase" autocomplete="off" />
             <span class="text-xs text-flixer-muted">{{ t('admin.backups.restorePassphraseHelp') }}</span>
           </div>
-          <label class="flex items-start gap-2">
-            <input v-model="restoreConfirmed" type="checkbox" class="mt-0.5" />
-            <span>{{ t('admin.backups.restoreConfirm') }}</span>
-          </label>
+          <UiCheckbox v-model="restoreConfirmed" :label="t('admin.backups.restoreConfirm')" />
           <div class="flex gap-2">
-            <button type="submit" :class="dangerButtonClass" :disabled="!restoreConfirmed || isRestoring || !canRestore || busy">{{ t('admin.backups.restoreNow') }}</button>
-            <button type="button" :class="quietButtonClass" @click="restoreTarget = null">{{ t('admin.backups.cancel') }}</button>
+            <UiButton type="submit" variant="danger" size="sm" :disabled="!restoreConfirmed || isRestoring || !canRestore || busy">{{ t('admin.backups.restoreNow') }}</UiButton>
+            <UiButton type="button" variant="outline" size="sm" @click="restoreTarget = null">{{ t('admin.backups.cancel') }}</UiButton>
           </div>
         </form>
       </AdminSection>
@@ -328,20 +323,24 @@ onBeforeUnmount(() => {
         <div class="grid gap-4 sm:grid-cols-2">
           <div class="flex flex-col gap-1">
             <label for="backup-schedule">{{ t('admin.backups.schedule.frequency') }}</label>
-            <select id="backup-schedule" v-model="schedule" :class="inputClass">
-              <option value="off">{{ t('admin.backups.schedule.off') }}</option>
-              <option value="daily">{{ t('admin.backups.schedule.daily') }}</option>
-              <option value="weekly">{{ t('admin.backups.schedule.weekly') }}</option>
-            </select>
+            <UiSelect
+              id="backup-schedule"
+              v-model="schedule"
+              :options="[
+                { value: 'off', label: t('admin.backups.schedule.off') },
+                { value: 'daily', label: t('admin.backups.schedule.daily') },
+                { value: 'weekly', label: t('admin.backups.schedule.weekly') },
+              ]"
+            />
           </div>
           <div class="flex flex-col gap-1">
             <label for="backup-keep">{{ t('admin.backups.schedule.keep') }}</label>
-            <input id="backup-keep" v-model.number="keep" type="number" min="1" max="60" step="1" :class="inputClass" />
+            <Input id="backup-keep" :model-value="String(keep)" type="number" min="1" max="60" step="1" :class="inputClass" @update:model-value="keep = Number($event)" />
           </div>
         </div>
         <p class="text-xs text-flixer-muted">{{ t('admin.backups.schedule.help', { time: formatTime(status?.lastScheduledAt ?? null) }) }}</p>
         <div>
-          <button type="submit" :class="buttonClass" :disabled="!scheduleDirty">{{ t('admin.backups.schedule.save') }}</button>
+          <UiButton type="submit" variant="secondary" size="sm" :disabled="!scheduleDirty">{{ t('admin.backups.schedule.save') }}</UiButton>
         </div>
       </form>
     </AdminSection>
@@ -355,13 +354,13 @@ onBeforeUnmount(() => {
         <form class="flex flex-col gap-1" @submit.prevent="savePassphrase">
           <label for="backup-passphrase">{{ status?.passphraseSet ? t('admin.backups.encryption.change') : t('admin.backups.encryption.set') }}</label>
           <div class="flex gap-2">
-            <input id="backup-passphrase" v-model="newPassphrase" type="password" autocomplete="new-password" minlength="8" maxlength="256" :disabled="!ready" :class="inputClass" />
-            <button type="submit" :class="buttonClass" class="shrink-0" :disabled="!ready || newPassphrase.length < 8 || isSavingPassphrase">{{ t('admin.backups.encryption.save') }}</button>
+            <UiPasswordInput id="backup-passphrase" v-model="newPassphrase" class="flex-1" autocomplete="new-password" :disabled="!ready" />
+            <UiButton type="submit" variant="secondary" size="md" class="h-11 shrink-0" :disabled="!ready || newPassphrase.length < 8 || isSavingPassphrase">{{ t('admin.backups.encryption.save') }}</UiButton>
           </div>
           <span class="text-xs text-flixer-muted">{{ t('admin.backups.encryption.help') }}</span>
         </form>
         <div v-if="status?.passphraseSet">
-          <button type="button" :class="quietButtonClass" :disabled="!ready" @click="removePassphrase">{{ t('admin.backups.encryption.remove') }}</button>
+          <UiButton type="button" variant="outline" size="sm" :disabled="!ready" @click="removePassphrase">{{ t('admin.backups.encryption.remove') }}</UiButton>
         </div>
       </div>
     </AdminSection>

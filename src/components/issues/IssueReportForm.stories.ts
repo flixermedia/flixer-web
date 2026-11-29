@@ -1,6 +1,6 @@
 import type { Meta, StoryObj } from "@storybook/vue3-vite";
 import { createAgent } from "@ui-sdk/vue/agent";
-import { expect, fn, mocked, userEvent, waitFor } from "storybook/test";
+import { expect, fn, mocked, userEvent, waitFor, within } from "storybook/test";
 import { createIssueReport, getIssueReportConfiguration, type IssueReport } from "../../api";
 import { useIssueReportsConfig } from "../../composables/useIssueReportsConfig";
 import IssueReportForm from "./IssueReportForm.vue";
@@ -61,7 +61,8 @@ export const FormInteraction: Story = {
 			{ ref: "Description", action: "setValue", args: ["  Stutters  "] },
 		] });
 		await expect(result.ok, result.error?.message).toBe(true);
-		await userEvent.selectOptions(canvas.getByRole("combobox", { name: "Category" }), "Subtitles");
+		await userEvent.click(canvas.getByRole("combobox", { name: "Category" }));
+		await userEvent.click(await within(document.body).findByRole("option", { name: "Subtitles" }));
 		const denied = await agent.act({ steps: [{ ref: "Submit report", action: "press" }] });
 		await expect(denied.ok).toBe(false);
 		await expect(denied.error?.message).toContain("Needs a person");

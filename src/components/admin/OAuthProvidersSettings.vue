@@ -1,5 +1,10 @@
 <script setup lang="ts">
+import { Input } from '@ui-sdk/vue/input'
 import { onMounted, ref } from 'vue'
+import UiButton from '../ui/UiButton.vue'
+import UiCheckbox from '../ui/UiCheckbox.vue'
+import UiPasswordInput from '../ui/UiPasswordInput.vue'
+import UiSelect from '../ui/UiSelect.vue'
 import { useI18n } from 'vue-i18n'
 import { deleteOAuthProvider, getOAuthCallbackUrl, listOAuthProviders, saveOAuthProvider, type OAuthProviderProfile, type OAuthProviderSettings } from '../../api'
 import { confirmAction } from '../../composables/confirm'
@@ -21,9 +26,7 @@ const enabled = ref(false)
 const clientSecret = ref('')
 const settings = ref<OAuthProviderSettings>(emptySettings())
 const callbackUrl = ref('')
-const inputClass = 'w-full rounded border border-flixer-border bg-flixer-background px-3 py-2 text-sm outline-none focus:border-flixer-accent'
-const buttonClass = 'rounded bg-flixer-primary px-4 py-2 text-sm font-semibold text-white hover:bg-flixer-primary/80 disabled:opacity-60'
-const quietButtonClass = 'rounded border border-flixer-border px-3 py-2 text-sm hover:bg-white/5 disabled:opacity-60'
+const inputClass = 'w-full h-11 rounded border border-flixer-border bg-flixer-surface/50 px-3.5 text-sm text-flixer-text outline-none placeholder:text-flixer-muted/70 focus:border-flixer-accent/60 disabled:opacity-60'
 
 function emptySettings(): OAuthProviderSettings {
     return { authorizationUrl: '', tokenUrl: '', userInfoUrl: '', issuer: '', subjectField: 'sub', scope: '', clientId: '', tokenAuthMethod: 'client_secret_post' }
@@ -83,7 +86,7 @@ onMounted(load)
         <template v-else>
             <label class="grid max-w-2xl gap-1 text-sm">
                 {{ t('admin.oauthProviders.callbackUrl') }}
-                <input :class="inputClass" :value="callbackUrl" readonly />
+                <Input :class="inputClass" :model-value="callbackUrl" readonly />
             </label>
             <ul v-if="providers.length" class="mt-5 divide-y divide-flixer-border border-y border-flixer-border">
                 <li v-for="provider in providers" :key="provider.id"
@@ -94,56 +97,56 @@ onMounted(load)
                             t('admin.oauthProviders.disabled') }}</p>
                     </div>
                     <div class="flex gap-2">
-                        <button type="button" :class="quietButtonClass" :title="t('admin.oauthProviders.edit')"
+                        <UiButton type="button" variant="ghost" size="icon-sm" :title="t('admin.oauthProviders.edit')"
                             :aria-label="t('admin.oauthProviders.edit')" :disabled="busy" @click="edit(provider)">
                             <Icon icon="lucide:pencil" class="size-4" />
-                        </button>
-                        <button type="button" :class="quietButtonClass" :title="t('admin.oauthProviders.delete')"
+                        </UiButton>
+                        <UiButton type="button" variant="ghost" size="icon-sm" :title="t('admin.oauthProviders.delete')"
                             :aria-label="t('admin.oauthProviders.delete')" :disabled="busy" @click="remove(provider)">
                             <Icon icon="lucide:trash-2" class="size-4" />
-                        </button>
+                        </UiButton>
                     </div>
                 </li>
             </ul>
-            <button v-if="!editing" type="button" :class="buttonClass" class="mt-4" :disabled="busy" @click="edit()">{{
-                t('admin.oauthProviders.add') }}</button>
+            <UiButton v-if="!editing" type="button" variant="secondary" size="sm" class="mt-4" :disabled="busy" @click="edit()">{{
+                t('admin.oauthProviders.add') }}</UiButton>
             <form v-else class="mt-5 grid gap-4 md:grid-cols-2" @submit.prevent="save">
-                <label class="grid gap-1 text-sm">{{ t('admin.oauthProviders.name') }}<input v-model.trim="name"
+                <label class="grid gap-1 text-sm">{{ t('admin.oauthProviders.name') }}<Input v-model.trim="name"
                         :class="inputClass" required maxlength="128" /></label>
-                <label class="grid gap-1 text-sm">{{ t('admin.oauthProviders.clientId') }}<input
+                <label class="grid gap-1 text-sm">{{ t('admin.oauthProviders.clientId') }}<Input
                         v-model.trim="settings.clientId" :class="inputClass" required maxlength="256"
                         autocomplete="off" /></label>
-                <label class="grid gap-1 text-sm">{{ t('admin.oauthProviders.authorizationUrl') }}<input
+                <label class="grid gap-1 text-sm">{{ t('admin.oauthProviders.authorizationUrl') }}<Input
                         v-model.trim="settings.authorizationUrl" :class="inputClass" type="url" required
                         maxlength="2048" /></label>
-                <label class="grid gap-1 text-sm">{{ t('admin.oauthProviders.tokenUrl') }}<input
+                <label class="grid gap-1 text-sm">{{ t('admin.oauthProviders.tokenUrl') }}<Input
                         v-model.trim="settings.tokenUrl" :class="inputClass" type="url" required
                         maxlength="2048" /></label>
-                <label class="grid gap-1 text-sm">{{ t('admin.oauthProviders.userInfoUrl') }}<input
+                <label class="grid gap-1 text-sm">{{ t('admin.oauthProviders.userInfoUrl') }}<Input
                         v-model.trim="settings.userInfoUrl" :class="inputClass" type="url" required
                         maxlength="2048" /></label>
-                <label class="grid gap-1 text-sm">{{ t('admin.oauthProviders.issuer') }}<input
+                <label class="grid gap-1 text-sm">{{ t('admin.oauthProviders.issuer') }}<Input
                         v-model.trim="settings.issuer" :class="inputClass" type="url" required
                         maxlength="2048" /></label>
-                <label class="grid gap-1 text-sm">{{ t('admin.oauthProviders.subjectField') }}<input
+                <label class="grid gap-1 text-sm">{{ t('admin.oauthProviders.subjectField') }}<Input
                         v-model.trim="settings.subjectField" :class="inputClass" required maxlength="128" /></label>
-                <label class="grid gap-1 text-sm">{{ t('admin.oauthProviders.scope') }}<input
+                <label class="grid gap-1 text-sm">{{ t('admin.oauthProviders.scope') }}<Input
                         v-model.trim="settings.scope" :class="inputClass" required maxlength="1024" /></label>
-                <label class="grid gap-1 text-sm">{{ t('admin.oauthProviders.tokenAuthMethod') }}<select
-                        v-model="settings.tokenAuthMethod" :class="inputClass">
-                        <option value="client_secret_post">{{ t('admin.oauthProviders.secretPost') }}</option>
-                        <option value="client_secret_basic">{{ t('admin.oauthProviders.secretBasic') }}</option>
-                        <option value="none">{{ t('admin.oauthProviders.publicClient') }}</option>
-                    </select></label>
+                <label class="grid gap-1 text-sm">{{ t('admin.oauthProviders.tokenAuthMethod') }}<UiSelect
+                        v-model="settings.tokenAuthMethod"
+                        :options="[
+                            { value: 'client_secret_post', label: t('admin.oauthProviders.secretPost') },
+                            { value: 'client_secret_basic', label: t('admin.oauthProviders.secretBasic') },
+                            { value: 'none', label: t('admin.oauthProviders.publicClient') },
+                        ]" /></label>
                 <label v-if="settings.tokenAuthMethod !== 'none'" class="grid gap-1 text-sm">{{
-                    t('admin.oauthProviders.clientSecret') }}<input v-model="clientSecret" :class="inputClass"
-                        type="password" autocomplete="new-password" :required="!hasSecret" maxlength="4096"
+                    t('admin.oauthProviders.clientSecret') }}<UiPasswordInput v-model="clientSecret"
+                        autocomplete="new-password" :required="!hasSecret"
                         :placeholder="hasSecret ? t('admin.oauthProviders.secretSaved') : ''" /></label>
-                <label class="flex items-center gap-2 text-sm md:col-span-2"><input v-model="enabled" type="checkbox"
-                        class="h-4 w-4 accent-flixer-accent" />{{ t('admin.oauthProviders.enabled') }}</label>
-                <div class="flex gap-2 md:col-span-2"><button :class="buttonClass" type="submit" :disabled="busy">{{
-                        t('common.save') }}</button><button :class="quietButtonClass" type="button" :disabled="busy"
-                        @click="editing = false; clientSecret = ''">{{ t('common.cancel') }}</button></div>
+                <UiCheckbox v-model="enabled" class="md:col-span-2" :label="t('admin.oauthProviders.enabled')" />
+                <div class="flex gap-2 md:col-span-2"><UiButton variant="secondary" size="sm" type="submit" :disabled="busy">{{
+                        t('common.save') }}</UiButton><UiButton variant="outline" size="sm" type="button" :disabled="busy"
+                        @click="editing = false; clientSecret = ''">{{ t('common.cancel') }}</UiButton></div>
             </form>
         </template>
     </AdminSection>

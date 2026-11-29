@@ -111,7 +111,7 @@ export const TvVolume: Story = {
 		expect(slider.closest('[data-slot="slider"]')).toBeNull();
 		const video = canvasElement.querySelector("video")!;
 		video.volume = 0.5;
-		await waitFor(() => expect(Number(slider.value)).toBe(0.5));
+		await waitFor(() => expect(Number(slider.value)).toBe(0.5), { timeout: 5000 });
 		slider.focus();
 		await userEvent.keyboard("{Enter}");
 		await expect(slider).toHaveAttribute("data-tv-adjusting", "true");

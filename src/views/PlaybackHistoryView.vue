@@ -5,9 +5,11 @@ import { useI18n } from 'vue-i18n'
 import { RouterLink } from 'vue-router'
 import { deletePlaybackHistory, getPlaybackHistory, type PlaybackHistoryEntry } from '../api/userMedia'
 import AuthImage from '../components/ui/AuthImage.vue'
+import InfiniteScrollSentinel from '../components/ui/InfiniteScrollSentinel.vue'
 import MobileTabBar from '../components/home/MobileTabBar.vue'
 import { confirmAction } from '../composables/confirm'
 import { getMobileTabs } from '../composables/homeNav'
+import { useInfiniteScroll } from '../composables/useInfiniteScroll'
 
 withDefaults(defineProps<{ embedded?: boolean }>(), { embedded: false })
 const { t, locale } = useI18n()
@@ -17,22 +19,23 @@ const loading = ref(false)
 const failed = ref(false)
 const hasMore = ref(false)
 const PAGE_SIZE = 25
-const pageIndex = ref(0)
 const busy = ref(false)
+const canLoadMore = computed(() => hasMore.value && !loading.value && !failed.value)
+const { setSentinel, recheck } = useInfiniteScroll(() => void load(true), canLoadMore)
 
-async function load(targetPage = pageIndex.value) {
+async function load(append = false) {
   if (loading.value) return
   loading.value = true
   failed.value = false
   try {
-    const page = await getPlaybackHistory(targetPage * PAGE_SIZE, PAGE_SIZE)
-    entries.value = page.entries
-    pageIndex.value = targetPage
+    const page = await getPlaybackHistory(append ? entries.value.length : 0, PAGE_SIZE)
+    entries.value = append ? [...entries.value, ...page.entries] : page.entries
     hasMore.value = page.hasMore
   } catch {
     failed.value = true
   } finally {
     loading.value = false
+    recheck()
   }
 }
 
@@ -42,7 +45,11 @@ async function remove(id: string) {
   try {
     await deletePlaybackHistory(id)
     entries.value = entries.value.filter((entry) => entry.id !== id)
-    await load(entries.value.length === 0 && pageIndex.value > 0 ? pageIndex.value - 1 : pageIndex.value)
+    if (entries.value.length === 0 && hasMore.value) {
+      await load(false)
+    } else {
+      recheck()
+    }
   } catch {
     failed.value = true
   } finally {
@@ -56,7 +63,6 @@ async function clear() {
   try {
     await deletePlaybackHistory()
     entries.value = []
-    pageIndex.value = 0
     hasMore.value = false
   } catch {
     failed.value = true
@@ -69,7 +75,7 @@ function date(value: string) {
   return new Intl.DateTimeFormat(locale.value, { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(value))
 }
 
-onMounted(() => void load(0))
+onMounted(() => void load(false))
 </script>
 
 <template>
@@ -81,7 +87,7 @@ onMounted(() => void load(0))
           <Icon icon="lucide:trash-2" class="size-4" aria-hidden="true" />{{ t('playbackHistory.clear') }}
         </Button>
       </header>
-      <p v-if="failed" class="mt-5 text-sm text-red-400" role="alert">{{ t('playbackHistory.error') }}</p>
+      <p v-if="failed && !entries.length" class="mt-5 text-sm text-red-400" role="alert">{{ t('playbackHistory.error') }}</p>
       <p v-if="loading && !entries.length" class="mt-5 text-sm text-flixer-muted" role="status">{{ t('common.loading') }}</p>
       <p v-else-if="!entries.length && !failed" class="mt-5 text-sm text-flixer-muted">{{ t('playbackHistory.empty') }}</p>
       <ol v-if="entries.length" class="divide-y divide-flixer-border">
@@ -99,12 +105,15 @@ onMounted(() => void load(0))
           <Button type="button" class="grid size-10 shrink-0 place-items-center rounded border-0 bg-transparent p-0 text-flixer-muted hover:bg-white/10 hover:text-white disabled:opacity-50" :disabled="busy" :title="t('playbackHistory.remove')" :aria-label="t('playbackHistory.remove')" @click="void remove(entry.id)"><Icon icon="lucide:x" class="size-5" aria-hidden="true" /></Button>
         </li>
       </ol>
-      <nav v-if="pageIndex > 0 || hasMore" class="mt-5 flex items-center justify-between gap-3" :aria-label="t('playbackHistory.pagination')">
-        <Button type="button" class="inline-flex h-auto items-center gap-1 rounded border border-flixer-border bg-transparent px-3 py-2 text-sm font-normal text-inherit hover:bg-white/10 disabled:opacity-40" :disabled="loading || busy || pageIndex === 0" @click="void load(pageIndex - 1)"><Icon icon="lucide:chevron-left" class="size-4" aria-hidden="true" />{{ t('playbackHistory.previous') }}</Button>
-        <span class="text-sm tabular-nums text-flixer-muted">{{ t('playbackHistory.page', { page: pageIndex + 1 }) }}</span>
-        <Button type="button" class="inline-flex h-auto items-center gap-1 rounded border border-flixer-border bg-transparent px-3 py-2 text-sm font-normal text-inherit hover:bg-white/10 disabled:opacity-40" :disabled="loading || busy || !hasMore" @click="void load(pageIndex + 1)">{{ t('playbackHistory.next') }}<Icon icon="lucide:chevron-right" class="size-4" aria-hidden="true" /></Button>
-      </nav>
-      <Button v-if="failed && !entries.length" type="button" class="mt-4 h-auto rounded border-0 bg-white/10 px-4 py-2 text-sm font-normal text-inherit hover:bg-white/20" @click="void load()">{{ t('home.retry') }}</Button>
+      <InfiniteScrollSentinel
+        v-if="entries.length"
+        :has-more="hasMore"
+        :loading="loading"
+        :failed="failed"
+        :set-sentinel="setSentinel"
+        @retry="void load(true)"
+      />
+      <Button v-if="failed && !entries.length" type="button" class="mt-4 h-auto rounded border-0 bg-white/10 px-4 py-2 text-sm font-normal text-inherit hover:bg-white/20" @click="void load(false)">{{ t('home.retry') }}</Button>
     </component>
     <MobileTabBar v-if="!embedded" :tabs="mobileTabs" />
   </div>

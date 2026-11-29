@@ -7,6 +7,9 @@ import { notify } from "../../composables/notify";
 import { describeRequestError } from "../../composables/useProfile";
 import { catchError } from "../../utils/catchError";
 import TextInput from "../ui/TextInput.vue";
+import UiButton from "../ui/UiButton.vue";
+import UiCheckbox from "../ui/UiCheckbox.vue";
+import UiSelect from "../ui/UiSelect.vue";
 import AdminToggle from "./AdminToggle.vue";
 
 defineOptions({ modalGroup: "default" });
@@ -55,6 +58,12 @@ const selectableServers = computed(() => props.servers.filter((item) => item.ena
 const selectedServers = computed(() => props.servers.filter((server) => form.serverIds.includes(server.id)));
 const hasNonOtherSelected = computed(() => selectedServers.value.some((server) => server.type !== "other"));
 const hasPlexSelected = computed(() => selectedServers.value.some((server) => server.type === "plex"));
+
+function toggleArrayItem(list: string[], id: string, checked: boolean) {
+	const idx = list.indexOf(id);
+	if (checked && idx === -1) list.push(id);
+	else if (!checked && idx !== -1) list.splice(idx, 1);
+}
 
 async function submit() {
 	busy.value = true;
@@ -129,14 +138,16 @@ async function submit() {
 					<div class="flex min-w-0 flex-col gap-2">
 						<span class="text-xs font-semibold text-flixer-muted">{{ t("admin.invites.form.destination") }}</span>
 						<div class="flex flex-col gap-2 rounded border border-flixer-border bg-flixer-surface/50 p-3">
-							<label class="flex items-center gap-2.5 text-sm text-flixer-text">
-								<input v-model="form.includeFlixer" type="checkbox" class="accent-flixer-primary" :disabled="!canChangeDestination" />
-								<span>{{ t("admin.invites.types.flixer") }}</span>
-							</label>
-							<label v-for="server in selectableServers" :key="server.id" class="flex items-center gap-2.5 text-sm text-flixer-text">
-								<input v-model="form.serverIds" type="checkbox" :value="server.id" class="accent-flixer-primary" :disabled="!canChangeDestination" />
+							<UiCheckbox v-model="form.includeFlixer" :label="t('admin.invites.types.flixer')" :disabled="!canChangeDestination" />
+							<div v-for="server in selectableServers" :key="server.id" class="flex items-center gap-2.5 text-sm text-flixer-text">
+								<UiCheckbox
+									:model-value="form.serverIds.includes(server.id)"
+									:disabled="!canChangeDestination"
+									:aria-label="server.name"
+									@update:model-value="toggleArrayItem(form.serverIds, server.id, $event)"
+								/>
 								<span>{{ server.name }} <span class="text-xs text-flixer-muted">({{ t(`admin.invites.types.${server.type}`) }})</span></span>
-							</label>
+							</div>
 						</div>
 						<p v-if="!canChangeDestination" class="text-xs text-flixer-muted">{{ t("admin.invites.form.destinationLockedHint") }}</p>
 					</div>
@@ -149,16 +160,23 @@ async function submit() {
 					<TextInput v-model="form.expiresAt" :label="t('admin.invites.form.expiresAt')" name="expiresAt" type="datetime-local" />
 
 					<div class="flex min-w-0 flex-col gap-2">
-						<label for="invitation-library-mode" class="text-xs font-semibold text-flixer-muted">{{ t("admin.invites.form.libraryMode") }}</label>
-						<select id="invitation-library-mode" v-model="form.libraryMode" class="h-12 w-full rounded border border-flixer-border bg-flixer-surface/50 px-4 text-base text-flixer-text outline-none focus:border-flixer-accent/60 sm:text-sm">
-							<option value="all">{{ t("admin.invites.form.allLibraries") }}</option>
-							<option value="selected">{{ t("admin.invites.form.selectedLibraries") }}</option>
-						</select>
+						<UiSelect
+							:model-value="form.libraryMode"
+							:label="t('admin.invites.form.libraryMode')"
+							:options="[
+								{ value: 'all', label: t('admin.invites.form.allLibraries') },
+								{ value: 'selected', label: t('admin.invites.form.selectedLibraries') },
+							]"
+							@update:model-value="form.libraryMode = $event as 'all' | 'selected'"
+						/>
 						<div v-if="form.libraryMode === 'selected'" class="flex flex-wrap gap-3">
-							<label v-for="library in props.libraries" :key="library.id" class="flex items-center gap-1.5 text-xs text-flixer-text">
-								<input v-model="form.libraryIds" type="checkbox" :value="library.id" class="accent-flixer-primary" />
-								{{ library.name }}
-							</label>
+							<UiCheckbox
+								v-for="library in props.libraries"
+								:key="library.id"
+								:model-value="form.libraryIds.includes(library.id)"
+								:label="library.name"
+								@update:model-value="toggleArrayItem(form.libraryIds, library.id, $event)"
+							/>
 						</div>
 					</div>
 
@@ -171,8 +189,8 @@ async function submit() {
 				</div>
 
 				<div class="flixer-modal-actions flex flex-col-reverse gap-3 sm:flex-row sm:justify-end">
-					<button type="button" class="flex h-11 items-center justify-center rounded border border-flixer-border px-6 text-sm font-semibold text-flixer-text transition hover:bg-white/5 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-flixer-accent" :disabled="busy" @click="close()">{{ t("common.cancel") }}</button>
-					<button type="submit" class="flex h-11 items-center justify-center rounded bg-flixer-primary px-6 text-sm font-semibold text-white transition hover:brightness-110 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-flixer-accent disabled:opacity-60" :disabled="busy">{{ isEditing ? t("common.save") : t("admin.invites.form.create") }}</button>
+					<UiButton type="button" variant="outline" size="lg" :disabled="busy" @click="close()">{{ t("common.cancel") }}</UiButton>
+					<UiButton type="submit" variant="primary" size="lg" :disabled="busy">{{ isEditing ? t("common.save") : t("admin.invites.form.create") }}</UiButton>
 				</div>
 			</form>
 		</ModalContent>

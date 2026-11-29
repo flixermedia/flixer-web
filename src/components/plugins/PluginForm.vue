@@ -7,6 +7,7 @@ import { Field, FieldDescription, FieldLabel } from '@ui-sdk/vue/field'
 import { Input } from '@ui-sdk/vue/input'
 import { Textarea } from '@ui-sdk/vue/textarea'
 import AdminToggle from '../admin/AdminToggle.vue'
+import UiSelect from '../ui/UiSelect.vue'
 import { usePluginContext } from '../../composables/usePluginActions'
 import { coerceFormValues, initialFormValues } from '../../plugins/pageLogic'
 import type { FormNode } from '../../plugins/viewTypes'
@@ -38,7 +39,7 @@ async function submit() {
 <template>
   <form :class="inline ? 'flex flex-wrap items-end gap-3' : 'grid gap-4 sm:grid-cols-2'" @submit.prevent="submit">
     <template v-for="(field, index) in node.fields" :key="`${field.name}-${index}`">
-      <input v-if="field.type === 'hidden'" v-model="values[field.name]" type="hidden" />
+      <Input v-if="field.type === 'hidden'" v-model="values[field.name] as string" type="hidden" />
       <div v-else :class="[inline ? 'min-w-40 flex-1' : field.type === 'textarea' || field.type === 'switch' || field.type === 'checkbox' ? 'sm:col-span-2' : '']">
         <AdminToggle v-if="field.type === 'switch'" v-model="values[field.name] as boolean" :label="field.label ?? field.name" :description="field.help" :class="{ 'pointer-events-none opacity-60': field.disabled }" />
         <Field v-else-if="field.type === 'checkbox'" :disabled="field.disabled" class="grid grid-cols-[auto_1fr] items-start gap-x-2 gap-y-1 text-sm" :class="{ 'opacity-60': field.disabled }">
@@ -60,14 +61,19 @@ async function submit() {
           <label v-if="field.label" :for="fieldId(field.name)" class="mb-1 block text-sm font-medium">
             {{ field.label }}<span v-if="field.required" class="ml-0.5 text-red-300" aria-hidden="true">*</span>
           </label>
-          <select v-if="field.type === 'select'" :id="fieldId(field.name)" v-model="values[field.name]" :class="inputClass" :required="field.required" :disabled="field.disabled" :aria-label="field.label ? undefined : field.name" :aria-describedby="field.help ? helpId(field.name) : undefined">
-            <option v-if="field.placeholder" value="">{{ field.placeholder }}</option>
-            <option v-for="option in field.options" :key="option.value" :value="option.value">{{ option.label }}</option>
-          </select>
-          <input
+          <UiSelect
+            v-if="field.type === 'select'"
+            :model-value="String(values[field.name] ?? '')"
+            :placeholder="field.placeholder"
+            :disabled="field.disabled"
+            :aria-label="field.label || field.name"
+            :options="[...(field.placeholder ? [{ value: '', label: field.placeholder }] : []), ...(field.options ?? []).map((o) => ({ value: String(o.value), label: o.label }))]"
+            @update:model-value="values[field.name] = $event"
+          />
+          <Input
             v-else-if="field.type === 'number'"
             :id="fieldId(field.name)"
-            v-model="values[field.name]"
+            :model-value="values[field.name] == null ? '' : String(values[field.name])"
             type="number"
             :class="inputClass"
             :placeholder="field.placeholder"
@@ -78,6 +84,7 @@ async function submit() {
             :max="field.max"
             autocomplete="off"
             :aria-describedby="field.help ? helpId(field.name) : undefined"
+            @update:model-value="values[field.name] = $event === '' ? '' : Number($event)"
           />
           <Input
             v-else

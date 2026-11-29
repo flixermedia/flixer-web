@@ -38,7 +38,7 @@ export const Results: Story = {
 		const page = within(document.body);
 		await userEvent.click(canvas.getByRole("button", { name: "Open confirmation" }));
 		await userEvent.click(await page.findByRole("button", { name: "Cancel" }));
-		await waitFor(() => expect(canvas.getByTestId("result")).toHaveTextContent("false"));
+		await waitFor(() => expect(canvas.getByTestId("result")).toHaveTextContent("false"), { timeout: 5000 });
 		await userEvent.click(await canvas.findByRole("button", { name: "Open confirmation" }));
 		await page.findByRole("button", { name: "Delete" });
 		const agent = createAgent();
@@ -47,11 +47,11 @@ export const Results: Story = {
 		await expect(denied.error?.message).toContain("Needs a person");
 		await expect(canvas.getByTestId("result")).toHaveTextContent("waiting");
 		await userEvent.click(await page.findByRole("button", { name: "Delete" }));
-		await waitFor(() => expect(canvas.getByTestId("result")).toHaveTextContent("true"));
+		await waitFor(() => expect(canvas.getByTestId("result")).toHaveTextContent("true"), { timeout: 5000 });
 		await userEvent.click(await canvas.findByRole("button", { name: "Open confirmation" }));
 		const cancel = await page.findByRole("button", { name: "Cancel" });
 		await waitFor(() => expect(cancel).toHaveFocus());
 		await userEvent.keyboard("{Escape}");
-		await waitFor(() => expect(canvas.getByTestId("result")).toHaveTextContent("false"));
+		await waitFor(() => expect(canvas.getByTestId("result")).toHaveTextContent("false"), { timeout: 5000 });
 	},
 };

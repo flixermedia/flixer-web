@@ -1,9 +1,11 @@
 <script setup lang="ts">
+import { Button } from '@ui-sdk/vue/button'
 import { Field, FieldLabel } from '@ui-sdk/vue/field'
 import { Input } from '@ui-sdk/vue/input'
 import { computed, onMounted, reactive, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { RouterLink } from 'vue-router'
+import UiPasswordInput from '../ui/UiPasswordInput.vue'
 import AdminSkeleton from './AdminSkeleton.vue'
 import { getMailSettings, getMailStatus, listSettings, sendTestEmail, updateSetting, type MailSettings, type MailStatus, type ServerSetting, type SettingRequestValue } from '../../api'
 import { notify } from '../../composables/notify'
@@ -26,7 +28,7 @@ const builtInReady = computed(() => mailStatus.value?.outboundReady === true)
 const relayConfigured = computed(() => saved.value.host !== '')
 const canSend = computed(() => builtInReady.value || relayConfigured.value)
 const mailPage = { name: 'admin', query: { tab: 'mail', page: 'mailOverview' } }
-const inputClass = 'mt-1 w-full rounded border border-flixer-border bg-flixer-background px-3 py-2 text-sm text-flixer-text'
+const inputClass = 'mt-1 w-full h-11 rounded border border-flixer-border bg-flixer-surface/50 px-3.5 text-sm text-flixer-text outline-none placeholder:text-flixer-muted/70 focus:border-flixer-accent/60 disabled:opacity-60'
 const button = 'rounded bg-flixer-primary px-4 py-1.5 text-xs font-semibold text-white transition hover:bg-flixer-primary/80 disabled:opacity-60'
 
 function text(value: unknown): string {
@@ -117,8 +119,8 @@ onMounted(load)
 <template>
   <AdminSection :title="t('admin.general.emailTitle')" :description="t('admin.general.emailDescription')">
     <template #actions>
-      <button type="button" class="rounded bg-white/10 px-4 py-1.5 text-xs font-semibold transition hover:bg-white/15 disabled:opacity-60" :disabled="isLoading || isTesting || !canSend" @click="sendTest">{{ t('admin.general.sendTestEmail') }}</button>
-      <button type="button" :class="button" :disabled="isLoading || isSaving" @click="save">{{ t('common.save') }}</button>
+      <Button type="button" class="rounded bg-white/10 px-4 py-1.5 text-xs font-semibold transition hover:bg-white/15 disabled:opacity-60" :disabled="isLoading || isTesting || !canSend" @click="sendTest">{{ t('admin.general.sendTestEmail') }}</Button>
+      <Button type="button" :class="button" :disabled="isLoading || isSaving" @click="save">{{ t('common.save') }}</Button>
     </template>
     <AdminSkeleton v-if="isLoading" variant="fields" :rows="5" />
     <template v-else>
@@ -145,7 +147,10 @@ onMounted(load)
           <FieldLabel class="inline text-xs font-normal text-flixer-muted">{{ t('admin.general.smtpHost') }}</FieldLabel>
           <Input v-model="form.host" placeholder="smtp.yourdomain.com" autocomplete="off" :class="inputClass" class="h-auto" />
         </Field>
-        <label class="text-xs text-flixer-muted">{{ t('admin.general.smtpPort') }}<input v-model.number="form.port" type="number" min="1" max="65535" :class="inputClass" /></label>
+        <Field class="block text-xs text-flixer-muted">
+          <FieldLabel class="inline text-xs font-normal text-flixer-muted">{{ t('admin.general.smtpPort') }}</FieldLabel>
+          <Input :model-value="String(form.port)" type="number" min="1" max="65535" :class="inputClass" class="h-auto" @update:model-value="form.port = Number($event)" />
+        </Field>
         <Field class="block text-xs text-flixer-muted">
           <FieldLabel class="inline text-xs font-normal text-flixer-muted">{{ t('admin.general.fromAddress') }}</FieldLabel>
           <Input v-model="form.from" placeholder="Flixer &lt;no-reply@yourdomain.com&gt;" autocomplete="off" :class="inputClass" class="h-auto" />
@@ -154,10 +159,12 @@ onMounted(load)
           <FieldLabel class="inline text-xs font-normal text-flixer-muted">{{ t('admin.general.smtpUser') }}</FieldLabel>
           <Input v-model="form.user" autocomplete="off" :class="inputClass" class="h-auto" />
         </Field>
-        <label class="text-xs text-flixer-muted">
-          {{ t('admin.general.smtpPassword') }}
-          <input v-model="form.password" type="password" autocomplete="new-password" :placeholder="passwordSet ? t('admin.general.smtpPasswordSet') : ''" :class="inputClass" />
-        </label>
+        <UiPasswordInput
+          v-model="form.password"
+          :label="t('admin.general.smtpPassword')"
+          auto-complete="new-password"
+          :placeholder="passwordSet ? t('admin.general.smtpPasswordSet') : ''"
+        />
       </div>
       <div class="mt-3">
         <AdminToggle v-model="form.secure" :label="t('admin.general.smtpSecure')" />

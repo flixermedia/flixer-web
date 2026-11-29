@@ -23,22 +23,23 @@ type Story = StoryObj<typeof meta>;
 export const Default: Story = {};
 export const NativeFileLauncher: Story = {
 	play: async ({ canvas, canvasElement }) => {
-		const input = canvasElement.querySelector<HTMLInputElement>('input[type="file"]')!;
-		const click = spyOn(input, "click").mockImplementation(() => undefined);
+		const inputs = [...canvasElement.querySelectorAll<HTMLInputElement>('input[type="file"]')];
+		expect(inputs).toHaveLength(2);
+		const clicks = inputs.map((input) => spyOn(input, "click").mockImplementation(() => undefined));
 		const avatar = canvas.getByRole("button", { name: "Change profile picture" });
 		avatar.focus();
 		await userEvent.keyboard("{Enter}");
-		expect(click).toHaveBeenCalledTimes(1);
+		expect(clicks[0]).toHaveBeenCalledTimes(1);
 		await userEvent.click(canvas.getByRole("button", { name: "Upload Picture" }));
-		expect(click).toHaveBeenCalledTimes(2);
+		expect(clicks[1]).toHaveBeenCalledTimes(1);
 		expect(uploadAvatar).not.toHaveBeenCalled();
 		const file = new File(["image"], "avatar.png", { type: "image/png" });
 		const files = new DataTransfer();
 		files.items.add(file);
-		await fireEvent.change(input, { target: { files: files.files } });
+		await fireEvent.change(inputs[1], { target: { files: files.files } });
 		await waitFor(() => expect(uploadAvatar).toHaveBeenCalledWith(file));
-		expect(input.value).toBe("");
-		click.mockRestore();
+		expect(inputs[1].value).toBe("");
+		for (const click of clicks) click.mockRestore();
 	},
 };
 export const WithAvatar: Story = {

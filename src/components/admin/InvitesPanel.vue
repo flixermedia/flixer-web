@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { openModal } from "@kolirt/vue-modal";
 import { onMounted, ref } from "vue";
+import UiButton from "../ui/UiButton.vue";
 import { useI18n } from "vue-i18n";
 import AdminSection from "./AdminSection.vue";
 import AdminSkeleton from "./AdminSkeleton.vue";
@@ -224,9 +225,9 @@ async function removeServer(server: InviteServer) {
 
 	<AdminSection :title="t('admin.invites.title')" :description="t('admin.invites.description')">
 		<template #actions>
-			<button type="button" class="rounded bg-flixer-primary px-3 py-2 text-sm font-semibold text-white hover:brightness-110" @click="openCreateInvitation">
+			<UiButton type="button" variant="primary" size="sm" @click="openCreateInvitation">
 				{{ t("admin.invites.new") }}
-			</button>
+			</UiButton>
 		</template>
 
 		<AdminSkeleton v-if="isLoading" variant="toggles" :rows="4" />
@@ -251,29 +252,33 @@ async function removeServer(server: InviteServer) {
 									<div class="flex flex-col gap-1">
 										<div class="flex items-center gap-1.5">
 											<code class="font-mono text-xs font-semibold text-flixer-text">{{ invitation.code }}</code>
-											<button
+											<UiButton
 												type="button"
-												class="inline-flex items-center gap-1 rounded px-1 py-0.5 text-xs text-flixer-muted hover:bg-flixer-surface hover:text-flixer-text"
+												variant="ghost"
+												size="xs"
+												class="text-flixer-muted"
 												:title="t('admin.invites.copyCode')"
 												@click="copyCode(invitation)"
 											>
 												<Icon :icon="copiedCodeId === invitation.id ? 'lucide:check' : 'lucide:copy'" class="size-3" :class="{ 'text-emerald-400': copiedCodeId === invitation.id }" aria-hidden="true" />
 												<span class="sr-only">{{ t("admin.invites.copyCode") }}</span>
-											</button>
+											</UiButton>
 										</div>
 										<div class="flex items-center gap-1.5 text-xs text-flixer-muted">
 											<a :href="inviteLink(invitation)" target="_blank" rel="noopener noreferrer" class="max-w-[220px] truncate text-flixer-text/80 hover:text-flixer-accent hover:underline">
 												{{ inviteLink(invitation) }}
 											</a>
-											<button
+											<UiButton
 												type="button"
-												class="inline-flex items-center gap-1 rounded px-1.5 py-0.5 text-xs font-medium text-flixer-primary hover:bg-flixer-primary/10"
+												variant="ghost"
+												size="xs"
+												class="text-flixer-primary hover:bg-flixer-primary/10"
 												:title="t('admin.invites.copyLink')"
 												@click="copyLink(invitation)"
 											>
 												<Icon :icon="copiedLinkId === invitation.id ? 'lucide:check' : 'lucide:link'" class="size-3" :class="{ 'text-emerald-400': copiedLinkId === invitation.id }" aria-hidden="true" />
 												<span>{{ copiedLinkId === invitation.id ? t("admin.invites.copied") : t("admin.invites.copyLink") }}</span>
-											</button>
+											</UiButton>
 										</div>
 									</div>
 									<p v-if="invitation.label" class="mt-1 text-xs text-flixer-muted">{{ invitation.label }}</p>
@@ -290,14 +295,14 @@ async function removeServer(server: InviteServer) {
 								</td>
 								<td class="py-2">
 									<div class="flex flex-wrap gap-1.5" :class="{ 'pointer-events-none opacity-60': busyId === invitation.id }">
-										<button type="button" class="inline-flex items-center gap-1 rounded border border-flixer-border px-2 py-1 text-xs text-flixer-text hover:bg-flixer-border/40" @click="copyLink(invitation)">
+										<UiButton type="button" variant="outline" size="xs" @click="copyLink(invitation)">
 											<Icon :icon="copiedLinkId === invitation.id ? 'lucide:check' : 'lucide:link'" class="size-3" :class="{ 'text-emerald-400': copiedLinkId === invitation.id }" aria-hidden="true" />
 											{{ copiedLinkId === invitation.id ? t("admin.invites.copied") : t("admin.invites.copyLink") }}
-										</button>
-										<button type="button" class="rounded border border-flixer-border px-2 py-1 text-xs text-flixer-text hover:bg-flixer-border/40" @click="openEditInvitation(invitation)">{{ t("admin.invites.edit") }}</button>
-										<button type="button" class="rounded border border-flixer-border px-2 py-1 text-xs text-flixer-text hover:bg-flixer-border/40" @click="toggleUsages(invitation)">{{ t("admin.invites.usages") }}</button>
-										<button type="button" class="rounded border border-flixer-border px-2 py-1 text-xs text-flixer-text hover:bg-flixer-border/40" @click="toggleInvite(invitation)">{{ invitation.disabled ? t("admin.invites.enable") : t("admin.invites.disable") }}</button>
-										<button type="button" class="rounded border border-rose-500/40 px-2 py-1 text-xs text-rose-400 hover:bg-rose-500/10" @click="removeInvite(invitation)">{{ t("common.delete") }}</button>
+										</UiButton>
+										<UiButton type="button" variant="outline" size="xs" @click="openEditInvitation(invitation)">{{ t("admin.invites.edit") }}</UiButton>
+										<UiButton type="button" variant="outline" size="xs" @click="toggleUsages(invitation)">{{ t("admin.invites.usages") }}</UiButton>
+										<UiButton type="button" variant="outline" size="xs" @click="toggleInvite(invitation)">{{ invitation.disabled ? t("admin.invites.enable") : t("admin.invites.disable") }}</UiButton>
+										<UiButton type="button" variant="danger" size="xs" @click="removeInvite(invitation)">{{ t("common.delete") }}</UiButton>
 									</div>
 								</td>
 							</tr>
@@ -325,9 +330,9 @@ async function removeServer(server: InviteServer) {
 
 	<AdminSection :title="t('admin.invites.servers.title')" :description="t('admin.invites.servers.description')">
 		<template #actions>
-			<button type="button" class="rounded border border-flixer-border px-3 py-2 text-sm text-flixer-text hover:bg-flixer-border/40" @click="openServerModal()">
+			<UiButton type="button" variant="outline" size="sm" @click="openServerModal()">
 				{{ t("admin.invites.servers.add") }}
-			</button>
+			</UiButton>
 		</template>
 
 		<AdminSkeleton v-if="isLoading" variant="toggles" :rows="2" />
@@ -345,9 +350,9 @@ async function removeServer(server: InviteServer) {
 						<p v-if="server.externalUrl" class="truncate text-xs text-flixer-muted">{{ t("admin.invites.servers.externalUrlLabel", { url: server.externalUrl }) }}</p>
 					</div>
 					<div class="flex gap-1.5" :class="{ 'pointer-events-none opacity-60': busyId === server.id }">
-						<button v-if="server.type !== 'other'" type="button" class="rounded border border-flixer-border px-2 py-1 text-xs text-flixer-text hover:bg-flixer-border/40" @click="testServer(server)">{{ t("admin.invites.servers.test") }}</button>
-						<button type="button" class="rounded border border-flixer-border px-2 py-1 text-xs text-flixer-text hover:bg-flixer-border/40" @click="openServerModal(server)">{{ t("admin.invites.servers.edit") }}</button>
-						<button type="button" class="rounded border border-rose-500/40 px-2 py-1 text-xs text-rose-400 hover:bg-rose-500/10" @click="removeServer(server)">{{ t("common.delete") }}</button>
+						<UiButton v-if="server.type !== 'other'" type="button" variant="outline" size="xs" @click="testServer(server)">{{ t("admin.invites.servers.test") }}</UiButton>
+						<UiButton type="button" variant="outline" size="xs" @click="openServerModal(server)">{{ t("admin.invites.servers.edit") }}</UiButton>
+						<UiButton type="button" variant="danger" size="xs" @click="removeServer(server)">{{ t("common.delete") }}</UiButton>
 					</div>
 				</li>
 			</ul>

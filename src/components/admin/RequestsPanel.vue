@@ -2,10 +2,14 @@
 import { Input } from '@ui-sdk/vue/input'
 import { openModal } from '@kolirt/vue-modal'
 import { onMounted, reactive, ref } from 'vue'
+import InfiniteScrollSentinel from '../ui/InfiniteScrollSentinel.vue'
+import UiButton from '../ui/UiButton.vue'
+import UiSelect from '../ui/UiSelect.vue'
 import { useI18n } from 'vue-i18n'
 import { api, deleteRequestService, getRequestWebhookCredentials, getRequestsConfig, listMediaLibraries, listRequestServices, listRequestUsers, listSettings, rotateRequestWebhookCredentials, updateRequestUser, updateSetting, type MediaLibrary, type RequestServiceView, type RequestUserView, type RequestWebhookCredentials, type SettingRequestValue } from '../../api'
 import { notify } from '../../composables/notify'
 import { describeRequestError } from '../../composables/useProfile'
+import { useWindowedList } from '../../composables/useWindowedList'
 import { catchError } from '../../utils/catchError'
 import { copyToClipboard } from '../../utils/clipboard'
 import AdminSection from './AdminSection.vue'
@@ -21,9 +25,10 @@ const quotaDays = ref('7')
 const services = ref<RequestServiceView[]>([])
 const libraries = ref<MediaLibrary[]>([])
 const users = ref<RequestUserView[]>([])
+const { visibleItems: visibleUsers, hasMore: hasMoreUsers, setSentinel: setUsersSentinel } = useWindowedList(users, 30)
 const webhookCredentials = ref<RequestWebhookCredentials | null>(null)
 const overrides: Record<string, RequestUserView> = reactive({})
-const inputClass = 'mt-1 w-full rounded border border-flixer-border bg-flixer-background px-3 py-2 text-sm text-flixer-text'
+const inputClass = 'mt-1 w-full h-11 rounded border border-flixer-border bg-flixer-surface/50 px-3.5 text-sm text-flixer-text outline-none placeholder:text-flixer-muted/70 focus:border-flixer-accent/60 disabled:opacity-60'
 async function load() {
   // Each section fills in as its own call returns, so one slow upstream doesn't leave the whole panel empty.
   const section = <T,>(request: Promise<T>, apply: (value: T) => void) =>
@@ -152,7 +157,7 @@ onMounted(load)
 
     <AdminSection :title="t('admin.requests.servicesTitle')" :description="t('admin.requests.servicesDescription')">
       <template #actions
-        ><button type="button" class="inline-flex items-center gap-2 rounded bg-flixer-primary px-3.5 py-2 text-sm font-semibold text-white transition hover:bg-flixer-primary/80 focus-visible:outline focus-visible:outline-2 focus-visible:outline-flixer-accent" @click="openEditor()"><span aria-hidden="true">＋</span>{{ t('admin.requests.addService') }}</button></template
+        ><UiButton type="button" variant="primary" size="sm" @click="openEditor()"><span aria-hidden="true">＋</span>{{ t('admin.requests.addService') }}</UiButton></template
       >
       <ul v-if="services.length" class="grid gap-3 md:grid-cols-2">
         <li v-for="service in services" :key="service.id" class="rounded border border-flixer-border bg-flixer-background/40 p-4 transition hover:border-white/20">
@@ -179,23 +184,23 @@ onMounted(load)
                 <h4 class="text-xs font-semibold text-white">{{ t('admin.requests.webhookTitle') }}</h4>
                 <p class="mt-1 text-[11px] leading-5 text-flixer-muted">{{ t('admin.requests.webhookHint') }}</p>
               </div>
-              <button type="button" class="rounded px-2 py-1 text-xs font-semibold text-flixer-accent transition hover:bg-white/10 focus-visible:outline focus-visible:outline-2 focus-visible:outline-flixer-accent" @click="copyWebhookValue(webhookUrl(service))">{{ t('admin.requests.copyWebhookUrl') }}</button>
+              <UiButton type="button" variant="ghost" size="xs" class="text-flixer-accent" @click="copyWebhookValue(webhookUrl(service))">{{ t('admin.requests.copyWebhookUrl') }}</UiButton>
             </div>
-            <label class="mt-3 block text-[11px] font-medium text-flixer-muted">{{ t('admin.requests.webhookUrl') }}<input :value="webhookUrl(service)" readonly :class="inputClass" autocomplete="off" /></label>
+            <label class="mt-3 block text-[11px] font-medium text-flixer-muted">{{ t('admin.requests.webhookUrl') }}<Input :model-value="webhookUrl(service)" readonly :class="inputClass" autocomplete="off" /></label>
             <div class="mt-2 grid gap-2 sm:grid-cols-2">
-              <label class="text-[11px] font-medium text-flixer-muted">{{ t('admin.requests.webhookUsername') }}<input :value="webhookCredentials.username" readonly :class="inputClass" autocomplete="off" /></label>
-              <label class="text-[11px] font-medium text-flixer-muted">{{ t('admin.requests.webhookPassword') }}<input :value="webhookCredentials.password" readonly :class="inputClass" autocomplete="off" /></label>
+              <label class="text-[11px] font-medium text-flixer-muted">{{ t('admin.requests.webhookUsername') }}<Input :model-value="webhookCredentials.username" readonly :class="inputClass" autocomplete="off" /></label>
+              <label class="text-[11px] font-medium text-flixer-muted">{{ t('admin.requests.webhookPassword') }}<Input :model-value="webhookCredentials.password" readonly :class="inputClass" autocomplete="off" /></label>
             </div>
           </div>
           <div class="mt-4 flex justify-end gap-2 border-t border-flixer-border pt-3">
-            <button type="button" class="rounded px-3 py-1.5 text-xs font-semibold text-white transition hover:bg-white/10 focus-visible:outline focus-visible:outline-2 focus-visible:outline-flixer-accent" @click="openEditor(service)">{{ t('admin.requests.editService') }}</button><button type="button" class="rounded px-3 py-1.5 text-xs font-semibold text-red-200 transition hover:bg-red-400/10 focus-visible:outline focus-visible:outline-2 focus-visible:outline-flixer-accent" @click="removeService(service.id)">{{ t('admin.requests.removeService') }}</button>
+            <UiButton type="button" variant="ghost" size="xs" @click="openEditor(service)">{{ t('admin.requests.editService') }}</UiButton><UiButton type="button" variant="danger" size="xs" @click="removeService(service.id)">{{ t('admin.requests.removeService') }}</UiButton>
           </div>
         </li>
       </ul>
       <p v-else class="rounded border border-dashed border-flixer-border px-4 py-8 text-center text-sm text-flixer-muted">{{ t('admin.requests.noServices') }}</p>
       <div v-if="webhookCredentials" class="mt-4 flex flex-wrap items-center justify-between gap-3 rounded border border-amber-300/20 bg-amber-300/[0.05] p-3">
         <p class="max-w-3xl text-xs leading-5 text-amber-100/80">{{ t('admin.requests.webhookSecurity') }}</p>
-        <button type="button" class="rounded border border-white/15 px-3 py-2 text-xs font-semibold text-white transition hover:bg-white/10 focus-visible:outline focus-visible:outline-2 focus-visible:outline-flixer-accent" @click="rotateWebhook">{{ t('admin.requests.rotateWebhook') }}</button>
+        <UiButton type="button" variant="outline" size="xs" @click="rotateWebhook">{{ t('admin.requests.rotateWebhook') }}</UiButton>
       </div>
     </AdminSection>
 
@@ -216,34 +221,45 @@ onMounted(load)
               </tr>
             </thead>
             <tbody>
-              <tr v-for="user in users" :key="user.id" class="border-t border-flixer-border transition hover:bg-white/[0.025]">
+              <tr v-for="user in visibleUsers" :key="user.id" class="border-t border-flixer-border transition hover:bg-white/[0.025]">
                 <th scope="row" class="px-3 py-2.5 font-medium text-white">
                   <span class="block max-w-44 truncate">{{ user.displayName || user.username }}</span
                   ><span class="mt-0.5 block font-normal text-flixer-muted">{{ user.username }}</span>
                 </th>
                 <td class="px-2 py-2">
-                  <select v-model="overrides[user.id].canRequest" :aria-label="`${t('admin.requests.canRequest')}: ${user.username}`" :class="inputClass">
-                    <option :value="null">{{ t('admin.requests.inherit') }}</option>
-                    <option :value="true">{{ t('admin.requests.allow') }}</option>
-                    <option :value="false">{{ t('admin.requests.deny') }}</option>
-                  </select>
+                  <UiSelect
+                    :model-value="overrides[user.id].canRequest === null ? 'null' : String(overrides[user.id].canRequest)"
+                    :aria-label="`${t('admin.requests.canRequest')}: ${user.username}`"
+                    :options="[
+                      { value: 'null', label: t('admin.requests.inherit') },
+                      { value: 'true', label: t('admin.requests.allow') },
+                      { value: 'false', label: t('admin.requests.deny') },
+                    ]"
+                    @update:model-value="(v) => { overrides[user.id].canRequest = v === 'null' ? null : v === 'true' }"
+                  />
                 </td>
                 <td class="px-2 py-2">
-                  <select v-model="overrides[user.id].autoApprove" :aria-label="`${t('admin.requests.autoApprove')}: ${user.username}`" :class="inputClass">
-                    <option :value="null">{{ t('admin.requests.inherit') }}</option>
-                    <option :value="true">{{ t('admin.requests.allow') }}</option>
-                    <option :value="false">{{ t('admin.requests.deny') }}</option>
-                  </select>
+                  <UiSelect
+                    :model-value="overrides[user.id].autoApprove === null ? 'null' : String(overrides[user.id].autoApprove)"
+                    :aria-label="`${t('admin.requests.autoApprove')}: ${user.username}`"
+                    :options="[
+                      { value: 'null', label: t('admin.requests.inherit') },
+                      { value: 'true', label: t('admin.requests.allow') },
+                      { value: 'false', label: t('admin.requests.deny') },
+                    ]"
+                    @update:model-value="(v) => { overrides[user.id].autoApprove = v === 'null' ? null : v === 'true' }"
+                  />
                 </td>
-                <td class="px-2 py-2"><input :value="overrides[user.id].quotaLimit ?? ''" :aria-label="`${t('admin.requests.quotaLimit')}: ${user.username}`" type="number" min="0" :class="inputClass" @change="setUserNumber(user.id, 'quotaLimit', ($event.target as HTMLInputElement).value)" /></td>
-                <td class="px-2 py-2"><input :value="overrides[user.id].quotaDays ?? ''" :aria-label="`${t('admin.requests.quotaDays')}: ${user.username}`" type="number" min="1" max="365" :class="inputClass" @change="setUserNumber(user.id, 'quotaDays', ($event.target as HTMLInputElement).value)" /></td>
+                <td class="px-2 py-2"><Input :model-value="overrides[user.id].quotaLimit === null ? '' : String(overrides[user.id].quotaLimit)" :aria-label="`${t('admin.requests.quotaLimit')}: ${user.username}`" type="number" min="0" :class="inputClass" @update:model-value="setUserNumber(user.id, 'quotaLimit', String($event))" /></td>
+                <td class="px-2 py-2"><Input :model-value="overrides[user.id].quotaDays === null ? '' : String(overrides[user.id].quotaDays)" :aria-label="`${t('admin.requests.quotaDays')}: ${user.username}`" type="number" min="1" max="365" :class="inputClass" @update:model-value="setUserNumber(user.id, 'quotaDays', String($event))" /></td>
                 <td class="px-2 py-2">
-                  <button type="button" class="rounded bg-white/[0.08] px-3 py-2 font-semibold text-white transition hover:bg-white/15 focus-visible:outline focus-visible:outline-2 focus-visible:outline-flixer-accent" :aria-label="`${t('common.save')}: ${user.username}`" @click="saveUser(user.id)">{{ t('common.save') }}</button>
+                  <UiButton type="button" variant="secondary" size="xs" :aria-label="`${t('common.save')}: ${user.username}`" @click="saveUser(user.id)">{{ t('common.save') }}</UiButton>
                 </td>
               </tr>
             </tbody>
           </table>
         </div>
+        <InfiniteScrollSentinel :has-more="hasMoreUsers" :set-sentinel="setUsersSentinel" />
       </div>
       <p v-else class="rounded border border-dashed border-flixer-border px-4 py-8 text-center text-sm text-flixer-muted">{{ t('admin.requests.noUsers') }}</p>
     </AdminSection>

@@ -163,9 +163,9 @@ export const DiscardPairing: Story = {
     await userEvent.type(await canvas.findByLabelText('Deployment ID'), 'tenant')
     await userEvent.type(canvas.getByLabelText('One-time pairing token'), 'p'.repeat(43))
     await userEvent.click(canvas.getByRole('button', { name: 'Pair logger' }))
-    await userEvent.click(await canvas.findByRole('button', { name: 'Discard pending pairing' }))
-    await userEvent.click(await within(document.body).findByRole('button', { name: 'Discard pairing' }))
-    await canvas.findByText(/Pending pairing discarded/)
+    await userEvent.click(await canvas.findByRole('button', { name: 'Discard pending pairing' }, { timeout: 5000 }))
+    await userEvent.click(await within(document.body).findByRole('button', { name: 'Discard pairing' }, { timeout: 5000 }))
+    await canvas.findByText(/Pending pairing discarded/, {}, { timeout: 5000 })
     await expect(canvas.queryByRole('button', { name: 'Retry pairing setup' })).not.toBeInTheDocument()
     await expect(mocked(apiRequest)).toHaveBeenCalledWith(expect.objectContaining({ method: 'DELETE', url: '/admin/logger/pairing' }))
   },
@@ -179,7 +179,7 @@ export const OwnerPairingInvitation: Story = {
     await userEvent.type(await canvas.findByLabelText('Invitation deployment ID'), 'other-deployment')
     await userEvent.click(canvas.getByRole('button', { name: 'Create invitation' }))
     await userEvent.click(await within(document.body).findByRole('button', { name: 'Confirm invitation' }))
-    const invitation = await canvas.findByLabelText('Invitation token')
+    const invitation = await canvas.findByLabelText('Invitation token', {}, { timeout: 5000 })
     await expect(invitation).toHaveValue('p'.repeat(43))
     await expect(canvas.getByRole('button', { name: 'Create invitation' })).toBeDisabled()
     await userEvent.click(canvas.getByRole('button', { name: 'Dismiss token' }))
@@ -188,7 +188,7 @@ export const OwnerPairingInvitation: Story = {
     if (!invitationRow) throw new Error('Missing invitation row')
     await userEvent.click(within(invitationRow).getByRole('button', { name: 'Revoke' }))
     await userEvent.click(await within(document.body).findByRole('button', { name: 'Revoke' }))
-    await canvas.findByText('No pending invitations for this deployment.')
+    await canvas.findByText('No pending invitations for this deployment.', {}, { timeout: 5000 })
     await expect(mocked(apiRequest)).toHaveBeenCalledWith(expect.objectContaining({
       method: 'DELETE', url: `/admin/logger/owner/pairings/${'c'.repeat(32)}`, params: { deploymentId: 'other-deployment' },
     }))
@@ -220,7 +220,7 @@ export const OwnerCapacity: Story = {
     await userEvent.type(minimum, '500')
     await userEvent.click(canvas.getByRole('button', { name: 'Save global thresholds' }))
     await userEvent.click(await within(document.body).findByRole('button', { name: 'Cancel' }))
-    await waitFor(() => expect(canvas.getByRole('button', { name: 'Save global thresholds' })).toBeEnabled())
+    await waitFor(() => expect(canvas.getByRole('button', { name: 'Save global thresholds' })).toBeEnabled(), { timeout: 5000 })
     expect(mocked(apiRequest)).not.toHaveBeenCalledWith(expect.objectContaining({ method: 'PUT', url: '/admin/logger/owner/capacity-policy' }))
     await userEvent.click(canvas.getByRole('button', { name: 'Save global thresholds' }))
     await userEvent.click(await within(document.body).findByRole('button', { name: 'Apply global thresholds' }))
@@ -248,8 +248,20 @@ export const RetentionAndCorrelation: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement)
     const chooseOption = async (label: string, option: string) => {
-      await userEvent.click(canvas.getByRole('combobox', { name: label }))
-      await userEvent.click(await within(canvasElement.ownerDocument.body).findByRole('option', { name: option }))
+      await waitFor(() => expect(canvasElement.ownerDocument.body.querySelector('[role="listbox"]:not([data-closed])')).toBeNull(), { timeout: 5000 })
+      const trigger = canvas.getByRole('combobox', { name: label })
+      await userEvent.click(trigger)
+      try {
+        await waitFor(() => expect(trigger).toHaveAttribute('aria-expanded', 'true'), { timeout: 1000 })
+      } catch {
+        await userEvent.click(trigger)
+        await waitFor(() => expect(trigger).toHaveAttribute('aria-expanded', 'true'), { timeout: 5000 })
+      }
+      const findOption = () => Array.from(canvasElement.ownerDocument.body.querySelectorAll('[role="option"]'))
+        .find((el) => el.textContent?.trim() === option && !el.closest('[data-closed]')) as HTMLElement | undefined
+      await waitFor(() => expect(findOption()).toBeTruthy(), { timeout: 5000 })
+      await userEvent.click(findOption()!)
+      await waitFor(() => expect(canvasElement.ownerDocument.body.querySelector('[role="listbox"]:not([data-closed])')).toBeNull(), { timeout: 5000 })
     }
     await expect(await canvas.findByText('scanner')).toBeVisible()
     await expect(await canvas.findByText('All applications (legacy)')).toBeVisible()
@@ -275,7 +287,7 @@ export const RetentionAndCorrelation: Story = {
     await waitFor(() => expect(mocked(apiRequest)).toHaveBeenCalledWith(expect.objectContaining({
       method: 'PUT', url: '/admin/logger/ingestion-policy',
       data: { eventsPerSecond: 2000, burst: 5000, credentialEventsPerSecond: 10, credentialBurst: 1000, serviceEventsPerSecond: 20, serviceBurst: 1000 },
-    })))
+    })), { timeout: 5000 })
     const app = canvas.getByLabelText('App', { exact: true })
     await userEvent.type(app, 'flixer')
     await userEvent.type(canvas.getByLabelText('Filter name'), 'API errors')
@@ -285,25 +297,31 @@ export const RetentionAndCorrelation: Story = {
     await expect(app).toHaveValue('flixer')
     await userEvent.click(canvas.getByRole('button', { name: 'Delete filter' }))
     await expect(canvas.queryByRole('option', { name: 'API errors' })).not.toBeInTheDocument()
-    await userEvent.selectOptions(canvas.getByLabelText('Analytics window'), '168')
+    await chooseOption('Analytics window', '7d')
     await chooseOption('Time bucket', 'Day')
     await userEvent.click(canvas.getByRole('button', { name: 'Apply analytics window' }))
-    await waitFor(() => expect(LoggerClient.prototype.stats).toHaveBeenCalledTimes(2))
+    await waitFor(() => expect(LoggerClient.prototype.stats).toHaveBeenCalledTimes(2), { timeout: 5000 })
     const statsCall = mocked(LoggerClient.prototype.stats).mock.calls.at(-1)
     if (!statsCall) throw new Error('Missing analytics query')
     await expect(Date.parse(statsCall[1]) - Date.parse(statsCall[0])).toBe(168 * 60 * 60_000)
     await expect(Date.parse(statsCall[1]) % 60_000).toBe(0)
     await canvas.findByText('Showing 168 hours in Day buckets.')
-    await userEvent.selectOptions(canvas.getByLabelText('Analytics window'), '1')
+    await chooseOption('Analytics window', '1h')
     await chooseOption('Time bucket', 'Minute')
     let resolveOld: ((value: LoggerBucket[]) => void) | undefined
     mocked(LoggerClient.prototype.stats).mockImplementationOnce(() => new Promise((resolve) => { resolveOld = resolve }))
     await userEvent.click(canvas.getByRole('button', { name: 'Apply analytics window' }))
-    await userEvent.selectOptions(canvas.getByLabelText('Analytics window'), '720')
+    await chooseOption('Analytics window', '30d')
     const bucket = canvas.getByRole('combobox', { name: 'Time bucket' })
     await expect(bucket).toHaveTextContent(/hour/i)
     await userEvent.click(bucket)
-    await expect(await within(canvasElement.ownerDocument.body).findByRole('option', { name: 'Minute' })).toHaveAttribute('aria-disabled', 'true')
+    try {
+      await waitFor(() => expect(bucket).toHaveAttribute('aria-expanded', 'true'), { timeout: 1000 })
+    } catch {
+      await userEvent.click(bucket)
+      await waitFor(() => expect(bucket).toHaveAttribute('aria-expanded', 'true'), { timeout: 5000 })
+    }
+    await expect(await within(canvasElement.ownerDocument.body).findByRole('option', { name: 'Minute' }, { timeout: 5000 })).toHaveAttribute('aria-disabled', 'true')
     await userEvent.keyboard('{Escape}')
     await userEvent.click(canvas.getByRole('button', { name: 'Apply analytics window' }))
     await canvas.findByText('Showing 720 hours in Hour buckets.')
@@ -326,9 +344,8 @@ export const RetentionAndCorrelation: Story = {
     await waitFor(() => expect(canvas.getByText('Event 1')).toBeVisible())
     const timeline = canvas.getByText('Event 1').closest('ul')
     await expect(timeline?.textContent).toMatch(/Event 1.*Event 2.*Event 3/)
-    await userEvent.click(canvas.getByRole('combobox', { name: 'Text match' }))
-    await userEvent.keyboard('{ArrowDown}{ArrowDown}{ArrowDown}{Enter}')
-    await expect(canvas.getByText(/Go RE2 syntax/)).toBeVisible()
+    await chooseOption('Text match', 'Regular expression')
+    await expect(await canvas.findByText(/Go RE2 syntax/, {}, { timeout: 5000 })).toBeVisible()
     const textInput = canvas.getByLabelText('Message words')
     const searchForm = textInput.closest('form')
     if (!searchForm) throw new Error('Missing log search form')
@@ -347,7 +364,14 @@ export const SearchTextKeepsWhitespace: Story = {
   play: async ({ canvas }) => {
     const textMode = await canvas.findByRole('combobox', { name: /text match/i })
     await userEvent.click(textMode)
-    await userEvent.keyboard('{ArrowDown}{ArrowDown}{ArrowDown}{Enter}')
+    await waitFor(() => expect(textMode).toHaveAttribute('aria-expanded', 'true'), { timeout: 5000 })
+    const regexOption = await waitFor(() => {
+      const opt = Array.from(document.body.querySelectorAll('[role="option"]')).at(-1) as HTMLElement | undefined
+      expect(opt).toBeTruthy()
+      return opt!
+    }, { timeout: 5000 })
+    await userEvent.click(regexOption)
+    await expect(await canvas.findByText(/Go RE2 syntax/, {}, { timeout: 5000 })).toBeVisible()
     const text = await canvas.findByLabelText('Message words')
     await userEvent.type(text, '  ^playback  ')
     const form = text.closest('form')
@@ -355,6 +379,6 @@ export const SearchTextKeepsWhitespace: Story = {
     await userEvent.click(within(form).getByRole('button', { name: 'Search' }))
     await waitFor(() => expect(LoggerClient.prototype.search).toHaveBeenCalledWith(
       expect.objectContaining({ text_mode: 'regex', text: '  ^playback  ' }),
-    ))
+    ), { timeout: 5000 })
   },
 }

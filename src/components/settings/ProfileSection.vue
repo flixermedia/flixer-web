@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { Button } from '@ui-sdk/vue/button'
 import { ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import ListSkeleton from '../ui/ListSkeleton.vue'
@@ -20,8 +21,8 @@ const { profile, load, setProfile, clear } = useProfile()
 const isDeletingAccount = ref(false)
 const registrationFields = ref<RegistrationFieldValue[]>([])
 const linkedAccounts = ref<PublicLinkedAccount[]>([])
-void getRegistrationFields().then((fields) => { registrationFields.value = fields }).catch(() => undefined)
-void listMyLinkedAccounts().then((accounts) => { linkedAccounts.value = accounts }).catch(() => undefined)
+void getRegistrationFields().then((fields) => { registrationFields.value = fields ?? [] }).catch(() => undefined)
+void listMyLinkedAccounts().then((accounts) => { linkedAccounts.value = accounts ?? [] }).catch(() => undefined)
 
 async function confirmDeleteAccount() {
   if (isDeletingAccount.value) return
@@ -118,11 +119,11 @@ async function save() {
           autocomplete="email" autocapitalize="none"
           :hint="profile?.pendingEmail ? t('settings.profile.pendingEmailHint', { email: profile.pendingEmail }) : undefined" />
 
-        <button type="submit"
-          class="flex h-12 w-fit items-center justify-center rounded bg-gradient-to-r from-flixer-primary to-flixer-secondary px-8 text-sm font-semibold text-white shadow-lg shadow-flixer-primary/20 transition hover:brightness-110 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-flixer-accent disabled:cursor-wait disabled:opacity-60"
+        <Button type="submit"
+          class="flex h-12 w-fit items-center justify-center rounded border-0 bg-gradient-to-r from-flixer-primary to-flixer-secondary px-8 text-sm font-semibold text-white shadow-lg shadow-flixer-primary/20 transition hover:brightness-110 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-flixer-accent disabled:cursor-wait disabled:opacity-60"
           :disabled="isSaving">
           {{ isSaving ? t('settings.profile.saving') : t('common.save') }}
-        </button>
+        </Button>
       </form>
     </section>
 
@@ -165,10 +166,10 @@ async function save() {
       <h2 id="danger-heading" class="text-lg font-semibold text-rose-200">{{ t('settings.profile.deleteAccountTitle') }}
       </h2>
       <p class="mt-1 text-sm text-flixer-muted">{{ t('settings.profile.deleteAccountDescription') }}</p>
-      <button type="button"
-        class="mt-4 flex h-11 items-center justify-center rounded border border-rose-400/40 px-6 text-sm font-semibold text-rose-200 transition hover:bg-rose-400/10 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-rose-300 disabled:cursor-wait disabled:opacity-60"
+      <Button type="button"
+        class="mt-4 flex h-11 items-center justify-center rounded border border-rose-400/40 bg-transparent px-6 text-sm font-semibold text-rose-200 transition hover:bg-rose-400/10 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-rose-300 disabled:cursor-wait disabled:opacity-60"
         :disabled="isDeletingAccount" @click="confirmDeleteAccount">{{ t('settings.profile.deleteAccountButton')
-        }}</button>
+        }}</Button>
     </section>
   </div>
 </template>

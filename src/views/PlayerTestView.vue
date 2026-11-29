@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { Select, SelectContent, SelectItem, SelectItemIndicator, SelectTrigger, SelectValue } from '@ui-sdk/vue/select'
 import { computed, onMounted, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { getSamplePlaybackInfo, getStreamInfo, listSampleVideos, type PlaybackInfo, type SampleVideo, type StreamInfo } from '../api'
@@ -63,9 +64,18 @@ async function load() {
       <p class="mt-2 text-sm text-flixer-muted">{{ t('player.testDescription') }}</p>
 
       <div class="mt-6">
-        <select v-model="selectedId" class="min-w-72 rounded border border-flixer-border bg-flixer-surface px-3 py-2 text-sm" :disabled="loading" @change="load">
-          <option v-for="sample in samples" :key="sample.id" :value="sample.id">{{ sample.title }} ({{ sample.container }})</option>
-        </select>
+        <Select v-model:value="selectedId" virtual-focus :disabled="loading" @update:value="load">
+          <SelectTrigger class="inline-flex h-auto min-w-72 items-center justify-between gap-2 rounded border border-flixer-border bg-flixer-surface px-3 py-2 text-sm text-flixer-text shadow-none focus-visible:outline focus-visible:outline-2 focus-visible:outline-flixer-accent disabled:opacity-50">
+            <SelectValue />
+            <Icon icon="lucide:chevron-down" class="size-4 shrink-0" aria-hidden="true" />
+          </SelectTrigger>
+          <SelectContent class="z-50 max-h-60 min-w-[var(--anchor-width)] overflow-auto rounded border border-flixer-border bg-flixer-surface p-1 text-flixer-text shadow-xl">
+            <SelectItem v-for="sample in samples" :key="sample.id" :value="sample.id" class="flex cursor-default items-center justify-between gap-3 rounded px-2 py-1.5 text-sm outline-none data-highlighted:bg-white/10 data-selected:bg-white/10">
+              {{ sample.title }} ({{ sample.container }})
+              <SelectItemIndicator><Icon icon="lucide:check" class="size-4" aria-hidden="true" /></SelectItemIndicator>
+            </SelectItem>
+          </SelectContent>
+        </Select>
       </div>
 
       <p v-if="error" class="mt-4 text-sm text-red-400" role="alert">{{ error }}</p>

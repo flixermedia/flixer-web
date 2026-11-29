@@ -1,6 +1,11 @@
 <script setup lang="ts">
 import { openModal } from '@kolirt/vue-modal'
+import { Button } from '@ui-sdk/vue/button'
+import { Input } from '@ui-sdk/vue/input'
 import { computed, onMounted, ref } from 'vue'
+import UiButton from '../ui/UiButton.vue'
+import UiCheckbox from '../ui/UiCheckbox.vue'
+import UiSelect from '../ui/UiSelect.vue'
 import { useI18n } from 'vue-i18n'
 import AdminSkeleton from './AdminSkeleton.vue'
 import { deleteAdminUser, listAdminLinkedAccounts, listAdminUsers, listSettings, revokeAdminUserSessions, updateAdminUser, updateSetting, type AdminUser, type AdminUserChanges, type PublicLinkedAccount, type ServerSetting } from '../../api'
@@ -8,7 +13,9 @@ import { getMailStatus } from '../../api/mail'
 import { confirmAction } from '../../composables/confirm'
 import { notify } from '../../composables/notify'
 import { describeRequestError } from '../../composables/useProfile'
+import { useWindowedList } from '../../composables/useWindowedList'
 import { catchError } from '../../utils/catchError'
+import InfiniteScrollSentinel from '../ui/InfiniteScrollSentinel.vue'
 import UserAvatar from '../ui/UserAvatar.vue'
 import AdminSection from './AdminSection.vue'
 import AdminToggle from './AdminToggle.vue'
@@ -43,8 +50,6 @@ const verificationEnabled = ref(true)
 const quickConnectEnabled = ref(false)
 const isSavingQuickConnect = ref(false)
 
-const primaryButton = 'rounded bg-flixer-primary px-4 py-1.5 text-xs font-semibold text-white transition hover:bg-flixer-primary/80 disabled:opacity-60'
-const secondaryButton = 'rounded bg-white/10 px-4 py-1.5 text-xs font-semibold transition hover:bg-white/15 disabled:opacity-60'
 
 const filtered = computed(() => {
   const needle = query.value.trim().toLowerCase()
@@ -53,6 +58,7 @@ const filtered = computed(() => {
     return `${user.displayName} ${user.username} ${user.email ?? ''} ${origin}`.toLowerCase().includes(needle)
   })
 })
+const { visibleItems: visibleUsers, hasMore: hasMoreUsers, setSentinel: setUsersSentinel } = useWindowedList(filtered, 30)
 
 function accountServerLabel(user: AdminUser): string {
   const invite = user.invite
@@ -64,7 +70,6 @@ function accountServerLabel(user: AdminUser): string {
 const selectableVisible = computed(() => filtered.value.filter((user) => !user.current))
 const selectedUsers = computed(() => users.value.filter((user) => !user.current && selectedIds.value.includes(user.id)))
 const allVisibleSelected = computed(() => selectableVisible.value.length > 0 && selectableVisible.value.every((user) => selectedIds.value.includes(user.id)))
-const someVisibleSelected = computed(() => selectableVisible.value.some((user) => selectedIds.value.includes(user.id)))
 
 const bulkChanges = computed<Record<string, AdminUserChanges>>(() => ({
   makeAdmin: { role: 'admin' },
@@ -79,21 +84,21 @@ const bulkChanges = computed<Record<string, AdminUserChanges>>(() => ({
 }))
 const bulkActions = computed(() => [...Object.keys(bulkChanges.value), 'revokeSessions', 'delete'])
 
-function selectVisible(event: Event) {
+const lastShiftClick = ref(false)
+
+function selectVisible(checked: boolean) {
   selectionAnchor = null
-  const checked = (event.target as HTMLInputElement).checked
   const visible = new Set(selectableVisible.value.map((user) => user.id))
   selectedIds.value = checked
     ? [...new Set([...selectedIds.value, ...visible])]
     : selectedIds.value.filter((id) => !visible.has(id))
 }
 
-function selectUser(user: AdminUser, event: MouseEvent) {
-  const checked = (event.currentTarget as HTMLInputElement).checked
+function selectUser(user: AdminUser, checked: boolean, shiftKey = false) {
   const visible = selectableVisible.value
   const currentIndex = visible.findIndex((item) => item.id === user.id)
   const anchorIndex = visible.findIndex((item) => item.id === selectionAnchor)
-  const range = event.shiftKey && anchorIndex !== -1 && currentIndex !== -1
+  const range = shiftKey && anchorIndex !== -1 && currentIndex !== -1
     ? visible.slice(Math.min(anchorIndex, currentIndex), Math.max(anchorIndex, currentIndex) + 1)
     : [user]
   const selected = new Set(selectedIds.value)
@@ -173,7 +178,7 @@ async function load() {
       const [list, settings, mail, linked] = result
       users.value = list
       const grouped: Record<string, PublicLinkedAccount[]> = {}
-      for (const item of linked) {
+      for (const item of linked ?? []) {
         ;(grouped[item.userId] ??= []).push(item)
       }
       linkedByUser.value = grouped
@@ -281,42 +286,48 @@ onMounted(() => {
   <div class="flex flex-col gap-6">
     <AdminSection :title="t('admin.users.title')" :description="t('admin.users.description')">
       <template #actions>
-        <input v-model="query" type="search" :placeholder="t('admin.users.searchPlaceholder')" :disabled="bulkBusy" class="rounded border border-flixer-border bg-flixer-background px-3 py-1.5 text-sm" />
-        <button type="button" :class="primaryButton" :disabled="bulkBusy" @click="openCreate">{{ t('admin.users.addUser') }}</button>
+        <Input v-model="query" type="search" :placeholder="t('admin.users.searchPlaceholder')" :disabled="bulkBusy" class="rounded border border-flixer-border bg-flixer-background px-3 py-1.5 text-sm" />
+        <UiButton type="button" variant="primary" size="sm" :disabled="bulkBusy" @click="openCreate">{{ t('admin.users.addUser') }}</UiButton>
       </template>
 
       <p v-if="loadError" role="alert" class="mb-3 text-sm text-red-300">{{ loadError }}</p>
       <div v-if="selectedUsers.length" class="mb-3 flex flex-wrap items-center gap-2 border-b border-flixer-border pb-3">
         <span class="mr-2 text-sm font-semibold" aria-live="polite">{{ t('admin.users.bulk.selected', { count: selectedUsers.length }) }}</span>
-        <select v-model="bulkAction" :aria-label="t('admin.users.bulk.action')" :disabled="bulkBusy" class="rounded border border-flixer-border bg-flixer-background px-3 py-1.5 text-sm disabled:opacity-60">
-          <option value="">{{ t('admin.users.bulk.chooseAction') }}</option>
-          <option v-for="action in bulkActions" :key="action" :value="action">{{ t(`admin.users.bulk.actions.${action}`) }}</option>
-        </select>
-        <button type="button" :class="primaryButton" :disabled="bulkBusy || !bulkAction" @click="applyBulkAction">{{ bulkBusy ? t('admin.users.bulk.applying') : t('admin.users.bulk.apply') }}</button>
-        <button type="button" :class="secondaryButton" :disabled="bulkBusy" @click="clearSelection">{{ t('admin.users.bulk.clear') }}</button>
+        <UiSelect
+          v-model="bulkAction"
+          :aria-label="t('admin.users.bulk.action')"
+          :disabled="bulkBusy"
+          :options="[
+            { value: '', label: t('admin.users.bulk.chooseAction') },
+            ...bulkActions.map((action) => ({ value: action, label: t(`admin.users.bulk.actions.${action}`) })),
+          ]"
+        />
+        <UiButton type="button" variant="primary" size="sm" :disabled="bulkBusy || !bulkAction" @click="applyBulkAction">{{ bulkBusy ? t('admin.users.bulk.applying') : t('admin.users.bulk.apply') }}</UiButton>
+        <UiButton type="button" variant="secondary" size="sm" :disabled="bulkBusy" @click="clearSelection">{{ t('admin.users.bulk.clear') }}</UiButton>
       </div>
       <div v-if="bulkErrors.length" role="alert" class="mb-3 text-sm text-red-300">
         <p>{{ t('admin.users.bulk.failedUsers') }}</p>
         <ul class="mt-1 list-inside list-disc"><li v-for="failure in bulkErrors" :key="failure.name">{{ failure.name }}: {{ failure.message }}</li></ul>
       </div>
       <AdminSkeleton v-if="isLoading" variant="table" :rows="3" />
-      <div v-else class="overflow-x-auto">
-        <table class="w-full min-w-160 text-left text-sm">
-          <thead class="text-xs text-flixer-muted">
-            <tr>
-              <th class="w-10 pb-2"><input type="checkbox" :checked="allVisibleSelected" :indeterminate="someVisibleSelected && !allVisibleSelected" :disabled="bulkBusy || !selectableVisible.length" :aria-label="t('admin.users.bulk.selectVisible')" class="accent-flixer-accent" @change="selectVisible" /></th>
-              <th class="pb-2 font-medium">{{ t('admin.users.user') }}</th>
-              <th class="pb-2 font-medium">{{ t('admin.users.accountOrigin') }}</th>
-              <th class="pb-2 font-medium">{{ t('admin.users.role') }}</th>
-              <th class="pb-2 font-medium">{{ t('admin.users.status') }}</th>
-              <th class="pb-2 font-medium">{{ t('admin.users.passkeys') }}</th>
-              <th class="pb-2 font-medium">{{ t('admin.users.lastActive') }}</th>
-              <th class="pb-2"></th>
-            </tr>
-          </thead>
-          <tbody>
-            <tr v-for="user in filtered" :key="user.id" class="border-t border-flixer-border">
-              <td><input type="checkbox" :checked="selectedIds.includes(user.id)" :value="user.id" :disabled="bulkBusy || user.current" :aria-label="t('admin.users.bulk.selectUser', { name: user.username })" :title="user.current ? t('admin.users.bulk.currentAccount') : undefined" class="accent-flixer-accent" @click="selectUser(user, $event)" /></td>
+      <template v-else>
+        <div class="overflow-x-auto">
+          <table class="w-full min-w-160 text-left text-sm">
+            <thead class="text-xs text-flixer-muted">
+              <tr>
+                <th class="w-10 pb-2"><UiCheckbox :model-value="allVisibleSelected" :disabled="bulkBusy || !selectableVisible.length" :aria-label="t('admin.users.bulk.selectVisible')" @update:model-value="selectVisible" /></th>
+                <th class="pb-2 font-medium">{{ t('admin.users.user') }}</th>
+                <th class="pb-2 font-medium">{{ t('admin.users.accountOrigin') }}</th>
+                <th class="pb-2 font-medium">{{ t('admin.users.role') }}</th>
+                <th class="pb-2 font-medium">{{ t('admin.users.status') }}</th>
+                <th class="pb-2 font-medium">{{ t('admin.users.passkeys') }}</th>
+                <th class="pb-2 font-medium">{{ t('admin.users.lastActive') }}</th>
+                <th class="pb-2"></th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr v-for="user in visibleUsers" :key="user.id" class="border-t border-flixer-border">
+              <td @click.capture="(e: MouseEvent) => { lastShiftClick = e.shiftKey }"><UiCheckbox :model-value="selectedIds.includes(user.id)" :disabled="bulkBusy || user.current" :aria-label="t('admin.users.bulk.selectUser', { name: user.username })" :title="user.current ? t('admin.users.bulk.currentAccount') : undefined" @update:model-value="selectUser(user, $event, lastShiftClick)" /></td>
               <td class="py-3">
                 <div class="flex items-center gap-3">
                   <div class="size-8 shrink-0 overflow-hidden rounded text-xs"><UserAvatar :avatar-url="user.avatarUrl" :name="user.displayName" /></div>
@@ -354,9 +365,9 @@ onMounted(() => {
               <td class="text-flixer-muted">{{ relativeTime(user.lastActiveAt) }}</td>
               <td class="text-right">
                 <div class="flex justify-end gap-2">
-                  <button v-if="!props.standalone" type="button" :class="secondaryButton" :disabled="bulkBusy" class="inline-flex items-center gap-1.5" :aria-label="t('admin.access.manage', { name: user.displayName })" @click="openAccess(user)"><Icon icon="lucide:shield-check" class="size-3.5" aria-hidden="true" />{{ t('admin.access.manageShort') }}</button>
-                  <button v-if="payments.active.value" type="button" :class="secondaryButton" :disabled="bulkBusy" class="inline-flex items-center gap-1.5" :aria-label="t('payments.admin.userPayments.manage', { name: user.displayName || user.username })" @click="openPayments(user)"><Icon icon="lucide:credit-card" class="size-3.5" aria-hidden="true" />{{ t('payments.admin.userPayments.button') }}</button>
-                  <button type="button" :class="secondaryButton" :disabled="bulkBusy" @click="openEdit(user)">{{ t('admin.users.edit') }}</button>
+                  <UiButton v-if="!props.standalone" type="button" variant="secondary" size="xs" :disabled="bulkBusy" :aria-label="t('admin.access.manage', { name: user.displayName })" @click="openAccess(user)"><Icon icon="lucide:shield-check" class="size-3.5" aria-hidden="true" />{{ t('admin.access.manageShort') }}</UiButton>
+                  <UiButton v-if="payments.active.value" type="button" variant="secondary" size="xs" :disabled="bulkBusy" :aria-label="t('payments.admin.userPayments.manage', { name: user.displayName || user.username })" @click="openPayments(user)"><Icon icon="lucide:credit-card" class="size-3.5" aria-hidden="true" />{{ t('payments.admin.userPayments.button') }}</UiButton>
+                  <UiButton type="button" variant="secondary" size="xs" :disabled="bulkBusy" @click="openEdit(user)">{{ t('admin.users.edit') }}</UiButton>
                 </div>
               </td>
             </tr>
@@ -366,6 +377,8 @@ onMounted(() => {
           </tbody>
         </table>
       </div>
+      <InfiniteScrollSentinel :has-more="hasMoreUsers" :set-sentinel="setUsersSentinel" />
+      </template>
     </AdminSection>
 
     <LoginSecuritySection :settings="settingsValues" :loading="isLoading" />
@@ -383,19 +396,24 @@ onMounted(() => {
 
     <AdminSection v-if="!props.standalone" :title="t('admin.access.displayTitle')" :description="t('admin.access.displayDescription')">
       <div class="grid gap-2 sm:grid-cols-2">
-        <button v-for="mode in ['hidden', 'locked'] as const" :key="mode" type="button" class="flex items-start gap-3 rounded border p-3 text-left transition focus-visible:outline-2 focus-visible:outline-flixer-accent" :class="restrictedDisplay === mode ? 'border-flixer-primary bg-flixer-primary/10' : 'border-flixer-border hover:bg-white/5'" :aria-pressed="restrictedDisplay === mode" @click="setRestrictedDisplay(mode)">
+        <Button v-for="mode in ['hidden', 'locked'] as const" :key="mode" type="button" class="flex items-start gap-3 rounded border p-3 text-left transition focus-visible:outline-2 focus-visible:outline-flixer-accent" :class="restrictedDisplay === mode ? 'border-flixer-primary bg-flixer-primary/10' : 'border-flixer-border hover:bg-white/5'" :aria-pressed="restrictedDisplay === mode" @click="setRestrictedDisplay(mode)">
           <Icon :icon="mode === 'hidden' ? 'lucide:eye-off' : 'lucide:lock'" class="mt-0.5 size-5 shrink-0" :class="restrictedDisplay === mode ? 'text-flixer-accent' : 'text-flixer-muted'" aria-hidden="true" />
           <span><span class="block text-sm font-semibold">{{ t(`admin.access.display.${mode}`) }}</span><span class="mt-0.5 block text-xs text-flixer-muted">{{ t(`admin.access.display.${mode}Description`) }}</span></span>
-        </button>
+        </Button>
       </div>
     </AdminSection>
 
     <AdminSection v-if="!props.standalone" :title="t('admin.users.originalAccess')" :description="t('admin.users.originalAccessDescription')">
-      <select :value="originalAccess" class="w-full max-w-xs rounded border border-flixer-border bg-flixer-background px-3 py-2 text-sm" @change="setOriginalAccess(($event.target as HTMLSelectElement).value)">
-        <option value="admins">{{ t('admin.users.originalAccessAdmins') }}</option>
-        <option value="everyone">{{ t('admin.users.originalAccessEveryone') }}</option>
-        <option value="nobody">{{ t('admin.users.originalAccessNobody') }}</option>
-      </select>
+      <UiSelect
+        :model-value="originalAccess"
+        class="w-full max-w-xs"
+        :options="[
+          { value: 'admins', label: t('admin.users.originalAccessAdmins') },
+          { value: 'everyone', label: t('admin.users.originalAccessEveryone') },
+          { value: 'nobody', label: t('admin.users.originalAccessNobody') },
+        ]"
+        @update:model-value="setOriginalAccess"
+      />
     </AdminSection>
   </div>
 </template>

@@ -37,7 +37,7 @@ export const RenameWithKeyboard: Story = {
 		await expect(canvas.getByRole("button", { name: /save/i })).toBeDisabled();
 		await userEvent.type(name, "  New library  {Enter}");
 		await waitFor(() => expect(mocked(updateMediaLibrary)).toHaveBeenCalledWith(mediaLibrary.id, {
-			name: "New library", type: "movies", imageStorage: "cache", folders: [{ rootId: "root-media", path: "Movies" }],
+			name: "New library", type: "movies", imageStorage: "cache", ignoreLocalImages: false, folders: [{ rootId: "root-media", path: "Movies" }],
 		}));
 	},
 };
@@ -54,7 +54,7 @@ export const ChangeOptions: Story = {
 		await changeToOption("Artwork Storage", /alongside/i);
 		await userEvent.click(canvas.getByRole("button", { name: /save/i }));
 		await waitFor(() => expect(mocked(updateMediaLibrary)).toHaveBeenCalledWith(mediaLibrary.id, {
-			name: mediaLibrary.name, type: "tvshows", imageStorage: "alongside",
+			name: mediaLibrary.name, type: "tvshows", imageStorage: "alongside", ignoreLocalImages: false,
 			folders: [{ rootId: "root-media", path: "Movies" }],
 		}));
 	},

@@ -1,5 +1,11 @@
 <script setup lang="ts">
+import { Button } from '@ui-sdk/vue/button'
+import { Input } from '@ui-sdk/vue/input'
 import { onMounted, ref } from 'vue'
+import UiButton from '../ui/UiButton.vue'
+import UiCheckbox from '../ui/UiCheckbox.vue'
+import UiSelect from '../ui/UiSelect.vue'
+import UiTextarea from '../ui/UiTextarea.vue'
 import { useI18n } from 'vue-i18n'
 import { createOidcClient, deleteOidcClient, getOidcConfiguration, listOidcClients, setOidcResourceScopes, updateOidcConfiguration, type OidcClient } from '../../api/oidc'
 import { confirmAction } from '../../composables/confirm'
@@ -75,13 +81,10 @@ async function remove(client: OidcClient) {
   }
 }
 
-async function changeScope(client: OidcClient, scope: string, event: Event) {
-  const input = event.target as HTMLInputElement
-  if (changingClient.value) { input.checked = client.resourceScopes.includes(scope); return }
-  const enabled = input.checked
+async function changeScope(client: OidcClient, scope: string, enabled: boolean) {
+  if (changingClient.value) return
   changingClient.value = client.id
   if (!enabled && !(await confirmAction(t('oidc.admin.disableScopeConfirm', { name: client.name }), { danger: true }))) {
-    input.checked = true
     changingClient.value = ''
     return
   }
@@ -89,7 +92,6 @@ async function changeScope(client: OidcClient, scope: string, event: Event) {
   const [failure] = await catchError(setOidcResourceScopes(client.id, scopes))
   changingClient.value = ''
   if (failure) {
-    input.checked = !enabled
     notify.error(describeRequestError(failure, t('oidc.admin.scopeError')))
   } else {
     client.resourceScopes = scopes
@@ -104,9 +106,9 @@ onMounted(() => void load(true))
   <AdminSection :title="t('oidc.admin.title')" :description="t('oidc.admin.description')">
     <p v-if="error" class="mb-4 text-sm text-red-300" role="alert">{{ error }}</p>
     <form class="mb-5 grid gap-3" @submit.prevent="saveConfiguration">
-      <label class="text-sm">{{ t('oidc.admin.publicUrl') }}<input v-model="publicUrl" type="url" required maxlength="2048" class="mt-1 block w-full rounded border border-flixer-border bg-flixer-background px-3 py-2" /></label>
+      <label class="text-sm">{{ t('oidc.admin.publicUrl') }}<Input v-model="publicUrl" type="url" required maxlength="2048" class="mt-1 block w-full rounded border border-flixer-border bg-flixer-background px-3 py-2" /></label>
       <p class="text-xs text-flixer-muted">{{ t('oidc.admin.publicUrlHint') }}</p>
-      <button type="submit" class="w-fit rounded border border-flixer-border px-4 py-2 text-sm font-semibold disabled:opacity-50" :disabled="savingConfiguration || !configurationLoaded">{{ t('common.save') }}</button>
+      <UiButton type="submit" variant="outline" size="sm" class="w-fit" :disabled="savingConfiguration || !configurationLoaded">{{ t('common.save') }}</UiButton>
     </form>
     <p v-if="issuer" class="mb-4 break-all text-sm text-flixer-muted">{{ t('oidc.admin.issuer') }}: <code>{{ issuer }}</code></p>
     <div v-if="created" class="mb-5 rounded border border-flixer-accent/30 bg-flixer-primary/10 p-4 text-sm">
@@ -116,19 +118,19 @@ onMounted(() => void load(true))
         <p class="mt-2">{{ t('oidc.admin.secretWarning') }}</p>
         <p class="mt-2 break-all"><code>{{ created.secret }}</code></p>
       </template>
-      <button type="button" class="mt-3 underline" @click="created = null">{{ t('common.close') }}</button>
+      <Button type="button" class="mt-3 underline" @click="created = null">{{ t('common.close') }}</Button>
     </div>
     <form class="grid gap-3" @submit.prevent="create">
-      <label class="text-sm">{{ t('oidc.admin.name') }}<input v-model="name" required maxlength="100" class="mt-1 block w-full rounded border border-flixer-border bg-flixer-background px-3 py-2" /></label>
-      <label class="text-sm">{{ t('oidc.admin.redirectUris') }}<textarea v-model="redirects" required rows="3" class="mt-1 block w-full rounded border border-flixer-border bg-flixer-background px-3 py-2" /></label>
+      <label class="text-sm">{{ t('oidc.admin.name') }}<Input v-model="name" required maxlength="100" class="mt-1 block w-full rounded border border-flixer-border bg-flixer-background px-3 py-2" /></label>
+      <UiTextarea v-model="redirects" :label="t('oidc.admin.redirectUris')" required rows="3" />
       <p class="text-xs text-flixer-muted">{{ t('oidc.admin.redirectHint') }}</p>
-      <label class="text-sm">{{ t('oidc.admin.type') }}<select v-model="type" class="mt-1 block w-full rounded border border-flixer-border bg-flixer-background px-3 py-2"><option value="confidential">{{ t('oidc.admin.confidential') }}</option><option value="public">{{ t('oidc.admin.public') }}</option></select></label>
-      <button type="submit" class="w-fit rounded bg-flixer-primary px-4 py-2 text-sm font-semibold text-white disabled:opacity-50" :disabled="busy || !issuer">{{ t('oidc.admin.create') }}</button>
+      <label class="text-sm">{{ t('oidc.admin.type') }}<UiSelect v-model="type" class="mt-1 w-full" :options="[{ value: 'confidential', label: t('oidc.admin.confidential') }, { value: 'public', label: t('oidc.admin.public') }]" /></label>
+      <UiButton type="submit" variant="primary" size="sm" class="w-fit" :disabled="busy || !issuer">{{ t('oidc.admin.create') }}</UiButton>
     </form>
     <ul class="mt-6 divide-y divide-flixer-border">
       <li v-for="client in clients" :key="client.id" class="flex flex-wrap items-start justify-between gap-3 py-3 text-sm">
-        <div class="min-w-0"><p class="font-semibold">{{ client.name }}</p><p class="break-all font-mono text-xs text-flixer-muted">{{ client.id }}</p><p v-for="uri in client.redirectUris" :key="uri" class="break-all text-xs text-flixer-muted">{{ uri }}</p><fieldset class="mt-4"><legend class="font-semibold">{{ t('oidc.admin.resourcePermissions') }}</legend><p class="mt-1 text-xs text-flixer-muted">{{ t('oidc.admin.resourcePermissionsHint') }}</p><label v-for="scope in resourceScopes" :key="scope" class="mt-2 flex items-center gap-2"><input type="checkbox" :checked="client.resourceScopes.includes(scope)" :disabled="changingClient !== ''" @change="changeScope(client, scope, $event)" />{{ t(`oidc.scopes.${scope}`) }}</label></fieldset></div>
-        <button type="button" class="text-red-300 underline" @click="remove(client)">{{ t('oidc.admin.delete') }}</button>
+        <div class="min-w-0"><p class="font-semibold">{{ client.name }}</p><p class="break-all font-mono text-xs text-flixer-muted">{{ client.id }}</p><p v-for="uri in client.redirectUris" :key="uri" class="break-all text-xs text-flixer-muted">{{ uri }}</p><fieldset class="mt-4"><legend class="font-semibold">{{ t('oidc.admin.resourcePermissions') }}</legend><p class="mt-1 text-xs text-flixer-muted">{{ t('oidc.admin.resourcePermissionsHint') }}</p><UiCheckbox v-for="scope in resourceScopes" :key="scope" class="mt-2" :model-value="client.resourceScopes.includes(scope)" :label="t(`oidc.scopes.${scope}`)" :disabled="changingClient !== ''" @update:model-value="changeScope(client, scope, $event)" /></fieldset></div>
+        <Button type="button" class="text-red-300 underline" @click="remove(client)">{{ t('oidc.admin.delete') }}</Button>
       </li>
     </ul>
   </AdminSection>

@@ -7,6 +7,9 @@ import { notify } from "../../composables/notify";
 import { describeRequestError } from "../../composables/useProfile";
 import { catchError } from "../../utils/catchError";
 import TextInput from "../ui/TextInput.vue";
+import UiButton from "../ui/UiButton.vue";
+import UiSelect from "../ui/UiSelect.vue";
+import UiTextarea from "../ui/UiTextarea.vue";
 import AdminToggle from "./AdminToggle.vue";
 
 defineOptions({ modalGroup: "default" });
@@ -66,28 +69,33 @@ async function submit() {
 				<div class="flixer-modal-form-body gap-4">
 					<TextInput v-model="form.name" :label="t('admin.invites.servers.name')" name="name" required maxlength="100" autocomplete="off" autofocus />
 
-					<div class="flex min-w-0 flex-col gap-2">
-						<label for="invite-server-type" class="text-xs font-semibold text-flixer-muted">{{ t("admin.invites.servers.type") }}</label>
-						<select id="invite-server-type" v-model="form.type" :disabled="!!props.server" class="h-12 w-full rounded border border-flixer-border bg-flixer-surface/50 px-4 text-base text-flixer-text outline-none focus:border-flixer-accent/60 disabled:opacity-60 sm:text-sm">
-							<option v-for="type in SERVER_TYPES" :key="type" :value="type">{{ t(`admin.invites.types.${type}`) }}</option>
-						</select>
-					</div>
+					<UiSelect
+						id="invite-server-type"
+						v-model="form.type"
+						:label="t('admin.invites.servers.type')"
+						:disabled="!!props.server"
+						:options="SERVER_TYPES.map((type) => ({ value: type, label: t(`admin.invites.types.${type}`) }))"
+					/>
 
 					<TextInput v-model="form.url" :label="t('admin.invites.servers.url')" name="url" type="url" required maxlength="500" placeholder="https://" autocomplete="off" />
 					<TextInput v-model="form.externalUrl" :label="t('admin.invites.servers.externalUrl')" name="externalUrl" type="url" maxlength="500" placeholder="https://" :hint="t('admin.invites.servers.externalUrlHint')" autocomplete="off" />
 					<TextInput v-if="form.type !== 'other'" v-model="form.apiKey" :label="form.type === 'plex' ? t('admin.invites.servers.token') : t('admin.invites.servers.apiKey')" name="apiKey" type="password" maxlength="500" autocomplete="off" :placeholder="props.server ? t('admin.invites.servers.apiKeyKeep') : ''" />
 
-					<div class="flex min-w-0 flex-col gap-2">
-						<label for="invite-server-instructions" class="text-xs font-semibold text-flixer-muted">{{ t("admin.invites.servers.instructions") }}</label>
-						<textarea id="invite-server-instructions" v-model="form.instructions" rows="3" maxlength="2000" :placeholder="t('admin.invites.servers.instructionsPlaceholder')" class="w-full resize-y rounded border border-flixer-border bg-flixer-surface/50 px-4 py-3 text-base text-flixer-text outline-none placeholder:text-flixer-muted/70 focus:border-flixer-accent/60 sm:text-sm"></textarea>
-					</div>
+					<UiTextarea
+						id="invite-server-instructions"
+						v-model="form.instructions"
+						:label="t('admin.invites.servers.instructions')"
+						rows="3"
+						maxlength="2000"
+						:placeholder="t('admin.invites.servers.instructionsPlaceholder')"
+					/>
 
 					<AdminToggle v-model="form.enabled" :label="t('admin.invites.servers.enabled')" />
 				</div>
 
 				<div class="flixer-modal-actions flex flex-col-reverse gap-3 sm:flex-row sm:justify-end">
-					<button type="button" class="flex h-11 items-center justify-center rounded border border-flixer-border px-6 text-sm font-semibold text-flixer-text transition hover:bg-white/5 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-flixer-accent" :disabled="busy" @click="close()">{{ t("common.cancel") }}</button>
-					<button type="submit" class="flex h-11 items-center justify-center rounded bg-flixer-primary px-6 text-sm font-semibold text-white transition hover:brightness-110 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-flixer-accent disabled:opacity-60" :disabled="busy">{{ t("common.save") }}</button>
+					<UiButton type="button" variant="outline" size="lg" :disabled="busy" @click="close()">{{ t("common.cancel") }}</UiButton>
+					<UiButton type="submit" variant="primary" size="lg" :disabled="busy">{{ t("common.save") }}</UiButton>
 				</div>
 			</form>
 		</ModalContent>

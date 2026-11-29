@@ -1,5 +1,5 @@
 import { computed, ref } from 'vue'
-import { AUTH_TOKEN_CHANGED_EVENT, getAccessToken, getChatUnread, postChatCallSignal, postChatPresence, type ChatConversation, type ChatMessageWithSequence } from '../api'
+import { AUTH_TOKEN_CHANGED_EVENT, getAccessToken, getChatUnread, listSettings, postChatCallSignal, postChatPresence, type ChatConversation, type ChatMessageWithSequence } from '../api'
 import { buildApiWebSocketUrl } from '../platform/serverConnection'
 import { catchError } from '../utils/catchError'
 import { useNotificationPreferences } from './useNotificationPreferences'
@@ -28,6 +28,38 @@ export interface ChatCallError {
 export type PresenceStatus = 'online' | 'away' | 'offline'
 
 const unread = ref(0)
+const chatFeatureEnabled = ref(true)
+let chatFeaturePromise: Promise<void> | null = null
+
+export async function refreshChatFeatureEnabled(force = false): Promise<boolean> {
+  if (!getAccessToken()) return chatFeatureEnabled.value
+  if (chatFeaturePromise && !force) {
+    await chatFeaturePromise
+    return chatFeatureEnabled.value
+  }
+  chatFeaturePromise = (async () => {
+    const [error, settings] = await catchError(listSettings())
+    if (!error && settings) {
+      const entry = settings.find((s) => s.key === 'chat_enabled')
+      if (entry) chatFeatureEnabled.value = entry.value !== false
+    }
+  })().finally(() => {
+    chatFeaturePromise = null
+  })
+  await chatFeaturePromise
+  return chatFeatureEnabled.value
+}
+
+export function useChatFeature() {
+  const { profile } = useProfile()
+  return {
+    chatEnabled: computed(() => profile.value?.role === 'admin' || chatFeatureEnabled.value),
+    refresh: refreshChatFeatureEnabled,
+    set: (enabled: boolean) => {
+      chatFeatureEnabled.value = enabled
+    },
+  }
+}
 const presenceByUsername = ref<Record<string, PresenceStatus>>({})
 const chimedMessageIds = new Set<string>()
 /** Conversation currently open and visible in the chat page; its messages don't alert. */
@@ -191,17 +223,29 @@ export function playChime() {
   void fallbackChime.play().catch(() => undefined)
 }
 
-async function refreshUnread(notifyOnIncrease = false) {
-  const [error, count] = await catchError(getChatUnread())
-  if (error) return // Keep the last known count; the next event or reconnect refreshes it.
-  const prev = unread.value
-  unread.value = count
-  if (notifyOnIncrease && count > prev && !document.hidden) {
-    const { preferences } = useNotificationPreferences()
-    if (preferences.value.chatChime) playChime()
-    void useNotifications().refresh()
-    for (const handler of handlers) handler({ type: 'resync' })
-  }
+let lastUnreadRefreshAt = 0
+let unreadRefreshInFlight: Promise<void> | null = null
+
+async function refreshUnread(notifyOnIncrease = false, force = false) {
+  const now = Date.now()
+  if (!force && now - lastUnreadRefreshAt < 10_000) return
+  if (unreadRefreshInFlight) return unreadRefreshInFlight
+  lastUnreadRefreshAt = now
+  unreadRefreshInFlight = (async () => {
+    const [error, count] = await catchError(getChatUnread())
+    if (error) return // Keep the last known count; the next event or reconnect refreshes it.
+    const prev = unread.value
+    unread.value = count
+    if (notifyOnIncrease && count > prev && !document.hidden) {
+      const { preferences } = useNotificationPreferences()
+      if (preferences.value.chatChime) playChime()
+      void useNotifications().refresh()
+      for (const handler of handlers) handler({ type: 'resync' })
+    }
+  })().finally(() => {
+    unreadRefreshInFlight = null
+  })
+  return unreadRefreshInFlight
 }
 
 /** Plays the incoming message chime once per message ID when allowed by the user's notification preferences. */
@@ -231,11 +275,8 @@ function handle(event: ChatEvent) {
       if (!watching) {
         unread.value += 1
         void useNotifications().refresh()
-        void refreshUnread()
       }
     }
-  } else {
-    void refreshUnread()
   }
   for (const handler of handlers) handler(event)
 }
@@ -251,6 +292,7 @@ async function syncPresenceHttp(offline = false) {
 function sendPresence() {
   if (socket?.readyState === WebSocket.OPEN) {
     socket.send(JSON.stringify({ type: 'presence', active: !document.hidden }))
+    return
   }
   void syncPresenceHttp(false)
 }
@@ -262,7 +304,7 @@ function connect() {
   socket = ws
   ws.onopen = () => ws.send(JSON.stringify({ type: 'auth', token, active: !document.hidden }))
   ws.onmessage = (raw) => {
-    let message: { type?: string; presence?: Record<string, PresenceStatus>; username?: string; status?: PresenceStatus }
+    let message: { type?: string; presence?: Record<string, PresenceStatus>; username?: string; status?: PresenceStatus; unreadCount?: number; count?: number }
     try {
       message = JSON.parse(String(raw.data))
     } catch {
@@ -274,9 +316,12 @@ function connect() {
       for (const resolve of readyWaiters) resolve()
       readyWaiters.clear()
       if (message.presence) presenceByUsername.value = message.presence
-      void refreshUnread()
+      if (typeof message.unreadCount === 'number') unread.value = message.unreadCount
+      else void refreshUnread()
       if (connectedBefore) for (const handler of handlers) handler({ type: 'resync' })
       connectedBefore = true
+    } else if (message.type === 'unread' && typeof message.count === 'number') {
+      unread.value = message.count
     } else if (message.type === 'presence' && message.username && message.status) {
       presenceByUsername.value = { ...presenceByUsername.value, [message.username]: message.status }
     } else if (message.type === 'message' || message.type === 'changed' || message.type === 'deleted') {
@@ -291,11 +336,11 @@ function connect() {
     socketReady = false
     if (users === 0) return
     if (event.code === CLOSE_UNAUTHORIZED) {
-      // Access token may have expired; refreshUnread triggers the HTTP refresh interceptor.
+      // Access token may have expired; refreshUnread triggers the HTTP refresh interceptor with backoff.
       retryTimer = setTimeout(async () => {
-        await refreshUnread()
+        await refreshUnread(false, true)
         if (users > 0 && getAccessToken() && !socket) connect()
-      }, 2_000)
+      }, Math.min(30_000, 2_000 * 2 ** attempts++))
       return
     }
     retryTimer = setTimeout(connect, Math.min(MAX_BACKOFF_MS, 1000 * 2 ** attempts++))
@@ -351,22 +396,18 @@ export function useChatUnread() {
   function start() {
     users++
     if (users === 1) {
+      void refreshChatFeatureEnabled()
       void useNotificationPreferences().load()
       window.addEventListener('pointerdown', unlockAudio, { passive: true })
       window.addEventListener('keydown', unlockAudio)
       window.addEventListener(AUTH_TOKEN_CHANGED_EVENT, onTokenChanged)
       document.addEventListener('visibilitychange', sendPresence)
       connect()
-      void syncPresenceHttp(false)
       if (!pollTimer) {
         pollTimer = setInterval(() => {
           if (users === 0) return
           if (!socket && getAccessToken()) connect()
-          void syncPresenceHttp(false)
-          if (!document.hidden) {
-            void refreshUnread(true)
-          }
-        }, 4_000)
+        }, 15_000)
       }
     }
   }

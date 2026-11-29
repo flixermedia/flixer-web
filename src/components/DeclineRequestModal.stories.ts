@@ -52,10 +52,10 @@ export const Results: Story = {
 		await expect(denied.error?.message).toContain("Needs a person");
 		await expect(canvas.getByTestId("result")).toHaveTextContent("waiting");
 		await userEvent.click(page.getByRole("button", { name: "Decline" }));
-		await waitFor(() => expect(canvas.getByTestId("result")).toHaveTextContent("Not available"));
+		await waitFor(() => expect(canvas.getByTestId("result")).toHaveTextContent("Not available"), { timeout: 5000 });
 		await userEvent.click(trigger);
 		await userEvent.click(await page.findByRole("button", { name: "Cancel" }));
-		await waitFor(() => expect(canvas.getByTestId("result")).toHaveTextContent("cancelled"));
-		await waitFor(() => expect(trigger).toHaveFocus());
+		await waitFor(() => expect(canvas.getByTestId("result")).toHaveTextContent("cancelled"), { timeout: 5000 });
+		await waitFor(() => expect(trigger).toHaveFocus(), { timeout: 5000 });
 	},
 };

@@ -2,7 +2,8 @@
 import { Button } from '@ui-sdk/vue/button'
 import { Field, FieldLabel } from '@ui-sdk/vue/field'
 import { Input } from '@ui-sdk/vue/input'
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@ui-sdk/vue/select'
+import UiButton from '../ui/UiButton.vue'
+import UiSelect from '../ui/UiSelect.vue'
 import { ModalContent, ModalDescription, ModalRoot, ModalTitle, useModalContext } from '@kolirt/vue-modal'
 import { computed, reactive, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
@@ -102,14 +103,13 @@ async function save() {
           <div class="grid gap-4 sm:grid-cols-2">
           <Field :class="labelClass">
             <FieldLabel>{{ t('admin.requests.serviceKind') }}</FieldLabel>
-            <Select :value="draft.kind" :items="serviceKindOptions" @value-change="changeKind">
-              <SelectTrigger :class="[selectClass, 'h-auto text-left']"><SelectValue /></SelectTrigger>
-              <SelectContent class="max-h-64 rounded border border-flixer-border bg-flixer-surface p-1 text-sm text-flixer-text shadow-xl">
-                <SelectItem v-for="option in serviceKindOptions" :key="option.value" :value="option.value" class="cursor-pointer rounded px-3 py-2 outline-none data-highlighted:bg-white/10 data-selected:bg-white/10">
-                  {{ option.label }}
-                </SelectItem>
-              </SelectContent>
-            </Select>
+            <UiSelect
+              :model-value="draft.kind"
+              :aria-label="t('admin.requests.serviceKind')"
+              class="mt-1.5"
+              :options="serviceKindOptions"
+              @update:model-value="changeKind($event as RequestServiceInput['kind'])"
+            />
           </Field>
           <TextInput v-model="draft.name" :label="t('admin.requests.name')" name="serviceName" required maxlength="100" autocomplete="off" />
           <TextInput v-model="draft.url" :label="t('admin.requests.url')" type="url" name="serviceUrl" required autocomplete="off" />
@@ -118,12 +118,13 @@ async function save() {
 
           <label :class="labelClass"
             >{{ t('admin.requests.library') }}
-            <select v-model="draft.libraryId" required :disabled="compatibleLibraries.length === 0" :class="selectClass">
-              <option value="" disabled>{{ t('admin.requests.selectLibrary') }}</option>
-              <option v-for="library in compatibleLibraries" :key="library.id" :value="library.id">
-                {{ library.name }}<template v-if="library.type === 'mixed'"> · {{ t('admin.requests.mixedLibrary') }}</template>
-              </option>
-            </select>
+            <UiSelect
+              v-model="draft.libraryId"
+              class="mt-1 w-full"
+              :disabled="compatibleLibraries.length === 0"
+              :placeholder="t('admin.requests.selectLibrary')"
+              :options="compatibleLibraries.map((library) => ({ value: library.id, label: library.type === 'mixed' ? `${library.name} · ${t('admin.requests.mixedLibrary')}` : library.name }))"
+            />
             <span class="mt-1.5 block text-[11px]">{{ t('admin.requests.libraryHint') }}</span>
             <span v-if="compatibleLibraries.length === 0" class="mt-2 block rounded border border-amber-300/20 bg-amber-300/[0.06] p-2.5 text-xs leading-5 text-amber-200"
               >{{ t('admin.requests.noCompatibleLibrary') }}
@@ -134,37 +135,56 @@ async function save() {
           <div class="grid gap-4 sm:grid-cols-2">
             <label :class="labelClass"
               >{{ t('admin.requests.qualityProfile') }}
-              <select v-model.number="draft.qualityProfileId" :class="selectClass">
-                <option v-if="!testResult && draft.qualityProfileId" :value="draft.qualityProfileId">#{{ draft.qualityProfileId }}</option>
-                <option v-for="entry in testResult?.qualityProfiles ?? []" :key="entry.id" :value="entry.id">{{ entry.name }}</option>
-              </select>
+              <UiSelect
+                :model-value="String(draft.qualityProfileId ?? '')"
+                class="mt-1 w-full"
+                :options="[
+                  ...(!testResult && draft.qualityProfileId ? [{ value: String(draft.qualityProfileId), label: `#${draft.qualityProfileId}` }] : []),
+                  ...(testResult?.qualityProfiles ?? []).map((entry) => ({ value: String(entry.id), label: entry.name })),
+                ]"
+                @update:model-value="(v) => { draft.qualityProfileId = Number(v) }"
+              />
             </label>
             <label :class="labelClass"
               >{{ t('admin.requests.rootFolder') }}
-              <select v-if="testResult?.rootFolders.length" v-model="draft.rootFolder" :class="selectClass">
-                <option v-for="entry in testResult.rootFolders" :key="entry.path" :value="entry.path">{{ entry.path }}</option>
-              </select>
-              <Input v-else v-model="draft.rootFolder" :class="selectClass" class="h-auto" />
+              <UiSelect
+                v-if="testResult?.rootFolders.length"
+                v-model="draft.rootFolder"
+                class="mt-1 w-full"
+                :options="testResult.rootFolders.map((entry) => ({ value: entry.path, label: entry.path }))"
+              />
+              <Input v-else :model-value="draft.rootFolder ?? ''" :class="selectClass" class="h-auto" @update:model-value="draft.rootFolder = String($event)" />
             </label>
             <label v-if="draft.kind === 'lidarr'" :class="labelClass"
               >{{ t('admin.requests.metadataProfile') }}
-              <select v-model.number="draft.metadataProfileId" :class="selectClass">
-                <option v-for="entry in testResult?.metadataProfiles ?? []" :key="entry.id" :value="entry.id">{{ entry.name }}</option>
-              </select>
+              <UiSelect
+                :model-value="String(draft.metadataProfileId ?? '')"
+                class="mt-1 w-full"
+                :options="(testResult?.metadataProfiles ?? []).map((entry) => ({ value: String(entry.id), label: entry.name }))"
+                @update:model-value="(v) => { draft.metadataProfileId = Number(v) }"
+              />
             </label>
             <label v-if="draft.kind === 'sonarr' && testResult?.languageProfiles.length" :class="labelClass"
               >{{ t('admin.requests.languageProfile') }}
-              <select v-model.number="draft.languageProfileId" :class="selectClass">
-                <option v-for="entry in testResult.languageProfiles" :key="entry.id" :value="entry.id">{{ entry.name }}</option>
-              </select>
+              <UiSelect
+                :model-value="String(draft.languageProfileId ?? '')"
+                class="mt-1 w-full"
+                :options="(testResult?.languageProfiles ?? []).map((entry) => ({ value: String(entry.id), label: entry.name }))"
+                @update:model-value="(v) => { draft.languageProfileId = Number(v) }"
+              />
             </label>
             <label v-if="draft.kind === 'radarr'" :class="labelClass"
               >{{ t('admin.requests.minimumAvailability') }}
-              <select v-model="draft.minimumAvailability" :class="selectClass">
-                <option value="announced">announced</option>
-                <option value="inCinemas">inCinemas</option>
-                <option value="released">released</option>
-              </select>
+              <UiSelect
+                :model-value="draft.minimumAvailability ?? ''"
+                class="mt-1 w-full"
+                :options="[
+                  { value: 'announced', label: 'announced' },
+                  { value: 'inCinemas', label: 'inCinemas' },
+                  { value: 'released', label: 'released' },
+                ]"
+                @update:model-value="draft.minimumAvailability = $event || null"
+              />
             </label>
           </div>
 
@@ -178,9 +198,9 @@ async function save() {
 
         </div>
         <div class="flixer-modal-actions flex flex-col-reverse gap-3 sm:flex-row sm:justify-end">
-          <Button type="button" class="flex h-11 items-center justify-center rounded border border-flixer-border bg-transparent px-6 text-sm font-semibold text-flixer-text transition hover:bg-white/5 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-flixer-accent" :disabled="saving" @click="close()">{{ t('common.cancel') }}</Button>
-          <button type="button" class="flex h-11 items-center justify-center rounded border border-flixer-border px-6 text-sm font-semibold text-flixer-text transition hover:bg-white/5 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-flixer-accent disabled:opacity-60" :disabled="testing || !draft.url" @click="test">{{ testing ? t('common.loading') : t('admin.requests.testConnection') }}</button>
-          <button type="submit" class="flex h-11 items-center justify-center rounded bg-flixer-primary px-6 text-sm font-semibold text-white transition hover:brightness-110 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-flixer-accent disabled:opacity-60" :disabled="saving || !canSave">{{ t('common.save') }}</button>
+          <UiButton type="button" variant="outline" :disabled="saving" @click="close()">{{ t('common.cancel') }}</UiButton>
+          <UiButton type="button" variant="outline" :disabled="testing || !draft.url" @click="test">{{ testing ? t('common.loading') : t('admin.requests.testConnection') }}</UiButton>
+          <UiButton type="submit" variant="primary" :disabled="saving || !canSave">{{ t('common.save') }}</UiButton>
         </div>
       </form>
     </ModalContent>

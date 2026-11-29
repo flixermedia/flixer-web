@@ -29,6 +29,7 @@ export function getMobileTabs(): NavTab[] {
 		{ label: i18n.global.t("home.nav.tv"), to: "/shows", icon: "lucide:tv" },
 		{ label: i18n.global.t("home.nav.music"), to: "/music", icon: "lucide:music-2" },
 		{ label: i18n.global.t("collectionsPage.title"), to: "/collections", icon: "lucide:library" },
+		{ label: i18n.global.t("downloads.title"), to: "/downloads", icon: "lucide:download" },
 		{ label: i18n.global.t("chat.title"), to: "/chat", icon: "lucide:messages-square" },
 		{ label: i18n.global.t("home.nav.guide"), to: "/guide", icon: "lucide:calendar-days" },
 		{ label: i18n.global.t("home.nav.search"), to: "/search", icon: "lucide:search" },

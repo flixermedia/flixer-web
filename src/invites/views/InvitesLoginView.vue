@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { Button } from "@ui-sdk/vue/button";
 import { ref } from "vue";
 import { useI18n } from "vue-i18n";
 import { useRoute, useRouter } from "vue-router";
@@ -89,10 +90,10 @@ async function handleLogin() {
 					placeholder="••••••••"
 				/>
 
-				<button
+				<Button
 					type="submit"
 					:disabled="isSubmitting || !username.trim() || !password"
-					class="mt-2 flex h-11 w-full items-center justify-center rounded-lg bg-flixer-primary text-sm font-semibold text-white shadow-lg shadow-flixer-primary/25 transition hover:bg-flixer-primary/90 focus:outline-none focus:ring-2 focus:ring-flixer-primary focus:ring-offset-2 focus:ring-offset-flixer-surface disabled:cursor-not-allowed disabled:opacity-50"
+					class="mt-2 flex h-11 w-full items-center justify-center rounded-lg border-0 bg-flixer-primary text-sm font-semibold text-white shadow-lg shadow-flixer-primary/25 transition hover:bg-flixer-primary/90 focus:outline-none focus:ring-2 focus:ring-flixer-primary focus:ring-offset-2 focus:ring-offset-flixer-surface disabled:cursor-not-allowed disabled:opacity-50"
 				>
 					<span v-if="!isSubmitting">Sign In</span>
 					<span v-else class="flex items-center gap-2">
@@ -102,7 +103,7 @@ async function handleLogin() {
 						</svg>
 						Signing in…
 					</span>
-				</button>
+				</Button>
 			</form>
 		</div>
 	</div>

@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { Button } from '@ui-sdk/vue/button'
+import { Input } from '@ui-sdk/vue/input'
 import { ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import QrScanner from '../ui/QrScanner.vue'
@@ -51,7 +52,7 @@ function stopScanner() {
   <p v-if="scanError" class="mt-4 text-sm text-red-200" role="alert">{{ scanError }}</p>
   <form v-if="isEnabled === true" data-agent-hidden class="mt-6" @focusin="stopScanner" @pointerdown="stopScanner" @submit.prevent="decide('approve')">
     <label for="quick-connect-code" class="mb-2 block text-sm font-medium">{{ t('auth.quickConnectCodeLabel') }}</label>
-    <input
+    <Input
       id="quick-connect-code"
       v-model.trim="userCode"
       type="text"

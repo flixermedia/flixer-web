@@ -2,6 +2,7 @@
 import { ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { Button } from '@ui-sdk/vue/button'
+import UiSelect from '../ui/UiSelect.vue'
 import { acceptFriend, getFriends, getMySocialProfile, removeFriend, updateMySocialProfile, type FriendLists, type Profile } from '../../api'
 import { notify } from '../../composables/notify'
 import { catchError } from '../../utils/catchError'
@@ -30,8 +31,8 @@ async function loadFriends() {
 }
 void loadFriends()
 
-async function changeVisibility(event: Event) {
-  const next = (event.target as HTMLSelectElement).value as Profile['visibility']
+async function changeVisibility(value: string) {
+  const next = value as Profile['visibility']
   const previous = visibility.value
   visibility.value = next
   saving.value = true
@@ -67,15 +68,20 @@ async function updateFriend(username: string, accept: boolean) {
   <section aria-labelledby="privacy-heading">
     <h2 id="privacy-heading" class="text-lg font-semibold">{{ t('social.privacyTitle') }}</h2>
     <p class="mt-1 text-sm text-flixer-muted">{{ t('social.privacyDescription') }}</p>
-    <label class="mt-5 block max-w-sm text-sm font-medium text-white" :class="{ 'opacity-60': !ready }">
-      <span class="mb-2 block">{{ t('social.profileVisibility') }}</span>
-      <select :value="visibility" class="w-full rounded border border-flixer-border bg-flixer-background px-3 py-2.5 text-sm text-white focus-visible:outline-2 focus-visible:outline-flixer-accent" :disabled="!ready || saving" @change="changeVisibility">
-        <option value="public">{{ t('social.visibility.public') }}</option>
-        <option value="friends">{{ t('social.visibility.friends') }}</option>
-        <option value="hidden">{{ t('social.visibility.hidden') }}</option>
-      </select>
+    <div class="mt-5 block max-w-sm text-sm font-medium text-white" :class="{ 'opacity-60': !ready }">
+      <UiSelect
+        :model-value="visibility"
+        :label="t('social.profileVisibility')"
+        :disabled="!ready || saving"
+        :options="[
+          { value: 'public', label: t('social.visibility.public') },
+          { value: 'friends', label: t('social.visibility.friends') },
+          { value: 'hidden', label: t('social.visibility.hidden') },
+        ]"
+        @update:model-value="changeVisibility"
+      />
       <span class="mt-2 block text-xs text-flixer-muted">{{ t(`social.visibilityDescription.${visibility}`) }}</span>
-    </label>
+    </div>
 
     <div class="mt-8 space-y-6">
       <section v-if="friends.incoming.length" aria-labelledby="friend-requests-heading">

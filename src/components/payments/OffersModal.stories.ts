@@ -59,7 +59,7 @@ export const Default: Story = {
 		await expect(coupon).toHaveValue("");
 		await expect(await page.findByRole("button", { name: "Pay $14.99" })).toBeEnabled();
 		await userEvent.click(page.getByRole("button", { name: "Close" }));
-		await waitFor(() => expect(page.queryByRole("heading", { name: "Unlock this title" })).not.toBeInTheDocument());
+		await waitFor(() => expect(page.queryByRole("heading", { name: "Unlock this title" })).not.toBeInTheDocument(), { timeout: 3000 });
 		await expect(checkoutPayment).not.toHaveBeenCalled();
 	},
 };
@@ -93,7 +93,7 @@ export const CheckoutRetry: Story = {
 		await expect(close).toBeEnabled();
 		retry.focus();
 		await userEvent.keyboard("{Enter}");
-		await waitFor(() => expect(page.queryByRole("heading", { name: "Unlock this title" })).not.toBeInTheDocument());
+		await waitFor(() => expect(page.queryByRole("heading", { name: "Unlock this title" })).not.toBeInTheDocument(), { timeout: 3000 });
 		await expect(checkoutPayment).toHaveBeenCalledTimes(2);
 		await expect(confirmPaymentOrder).not.toHaveBeenCalled();
 	},
@@ -112,7 +112,7 @@ export const ProviderAuthentication: Story = {
 		await userEvent.click(await page.findByRole("button", { name: "Pay $14.99" }));
 		await waitFor(() => expect(confirmPaymentOrder).toHaveBeenCalledWith("ord_auth"));
 		await expect(confirmPaymentOrder).toHaveBeenCalledTimes(1);
-		await waitFor(() => expect(page.queryByRole("heading", { name: "Unlock this title" })).not.toBeInTheDocument());
+		await waitFor(() => expect(page.queryByRole("heading", { name: "Unlock this title" })).not.toBeInTheDocument(), { timeout: 3000 });
 	},
 };
 export const NoOffers: Story = {

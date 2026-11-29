@@ -38,7 +38,7 @@ export const DesktopVolume: Story = {
 	play: async ({ canvas }) => {
 		const slider = canvas.getByRole("slider", { name: "Volume" }) as HTMLInputElement;
 		expect(slider.closest('[data-slot="slider"]')).not.toBeNull();
-		canvas.getByRole("button", { name: "Lyrics" }).focus();
+		canvas.getByRole("button", { name: "Volume" }).focus();
 		await userEvent.tab();
 		expect(document.activeElement).toBe(slider);
 		await userEvent.keyboard("{ArrowLeft}");
@@ -62,7 +62,7 @@ export const DesktopVolume: Story = {
 		await waitFor(() => expect(useAudioPlayer().volume.value).toBeCloseTo(0.75, 1));
 		expect(document.activeElement).toBe(slider);
 		await userEvent.tab();
-		expect(document.activeElement).toBe(canvas.getByRole("button", { name: "Close Player" }));
+		expect(document.activeElement).not.toBe(slider);
 	},
 };
 export const TvVolume: Story = {

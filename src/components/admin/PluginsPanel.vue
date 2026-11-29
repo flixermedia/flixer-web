@@ -1,5 +1,10 @@
 <script setup lang="ts">
+import { Input } from '@ui-sdk/vue/input'
 import { onMounted, ref } from 'vue'
+import UiButton from '../ui/UiButton.vue'
+import UiCheckbox from '../ui/UiCheckbox.vue'
+import UiFileTrigger from '../ui/UiFileTrigger.vue'
+import UiSelect from '../ui/UiSelect.vue'
 import { useI18n } from 'vue-i18n'
 import { useRouter } from 'vue-router'
 import { addPluginRepository, disablePlugin, discoverPlugins, enablePlugin, importLocalPluginPackage, installPlugin as installPluginRequest, listPluginInstallations, listPluginRepositories, listPluginUpdateHistory, localPluginImportStatus, previewLocalPluginPackage, refreshPluginRepository, removePluginRepository, uninstallPlugin, type LocalPluginManifest, type PluginCatalogEntry, type PluginInstallation, type PluginRepository, type PluginUpdateHistoryEntry } from '../../api'
@@ -42,10 +47,7 @@ const localApprovedPermissions = ref<string[]>([])
 const localPreviewing = ref(false)
 const localImporting = ref(false)
 
-const inputClass = 'w-full rounded border border-flixer-border bg-flixer-background px-3 py-2 text-sm outline-none focus:border-flixer-accent'
-const versionSelectClass = 'max-w-full rounded border border-flixer-border bg-flixer-background px-3 py-2 text-sm outline-none focus:border-flixer-accent disabled:opacity-60'
-const buttonClass = 'rounded bg-flixer-primary px-4 py-2 text-sm font-semibold text-white transition hover:bg-flixer-primary/80 disabled:opacity-60'
-const quietButtonClass = 'rounded border border-flixer-border px-3 py-2 text-sm font-semibold transition hover:bg-white/5 disabled:opacity-60'
+const inputClass = 'w-full h-11 rounded border border-flixer-border bg-flixer-surface/50 px-3.5 text-sm text-flixer-text outline-none placeholder:text-flixer-muted/70 focus:border-flixer-accent/60 disabled:opacity-60'
 
 async function loadCatalog() {
   const request = ++catalogRequest
@@ -67,8 +69,8 @@ function selectedVersion(plugin: PluginCatalogEntry): string {
   return plugin.versions.some((release) => release.version === selected) ? selected! : plugin.versions[0]?.version ?? ''
 }
 
-function selectVersion(plugin: PluginCatalogEntry, event: Event) {
-  selectedVersions.value[catalogKey(plugin)] = (event.target as HTMLSelectElement).value
+function selectVersion(plugin: PluginCatalogEntry, version: string) {
+  selectedVersions.value[catalogKey(plugin)] = version
 }
 
 function installedPlugin(plugin: PluginCatalogEntry) {
@@ -106,11 +108,20 @@ async function load() {
   await catalogLoad
 }
 
-function selectLocalPackage(event: Event) {
-  const input = event.currentTarget as HTMLInputElement
-  localPackage.value = input.files?.[0] ?? null
+function selectLocalPackage(files: File[]) {
+  localPackage.value = files[0] ?? null
   localManifest.value = null
   localApprovedPermissions.value = []
+}
+
+function togglePermission(permission: string, checked: boolean) {
+  if (checked) {
+    if (!localApprovedPermissions.value.includes(permission)) {
+      localApprovedPermissions.value = [...localApprovedPermissions.value, permission]
+    }
+  } else {
+    localApprovedPermissions.value = localApprovedPermissions.value.filter((p) => p !== permission)
+  }
 }
 
 async function previewLocalPackage() {
@@ -338,7 +349,7 @@ onMounted(load)
     <AdminSection :title="t('admin.plugins.installed')" :description="t('admin.plugins.installedDescription')">
       <div v-if="loadError" class="flex flex-wrap items-center justify-between gap-3 text-sm text-red-300" role="alert">
         <span>{{ loadError }}</span>
-        <button :class="quietButtonClass" type="button" @click="load">{{ t('admin.plugins.retry') }}</button>
+        <UiButton variant="outline" size="sm" type="button" @click="load">{{ t('admin.plugins.retry') }}</UiButton>
       </div>
       <p v-else-if="isLoading && installations.length === 0" class="text-sm text-flixer-muted" role="status">
         {{ t('admin.plugins.loading') }}
@@ -374,30 +385,30 @@ onMounted(load)
           <div class="flex shrink-0 flex-wrap items-center gap-2">
             <span class="rounded border border-flixer-border px-2 py-1 text-xs capitalize"
               :data-status="plugin.status">{{ plugin.status }}</span>
-            <button v-if="plugin.activationSupported && !plugin.enabled" :class="quietButtonClass" type="button"
+            <UiButton v-if="plugin.activationSupported && !plugin.enabled" variant="outline" size="sm" type="button"
               @click="setEnabled(plugin, true)">
               {{ t('admin.plugins.enable') }}
-            </button>
-            <button v-if="plugin.enabled" :class="quietButtonClass" type="button" @click="setEnabled(plugin, false)">
+            </UiButton>
+            <UiButton v-if="plugin.enabled" variant="outline" size="sm" type="button" @click="setEnabled(plugin, false)">
               {{ t('admin.plugins.disable') }}
-            </button>
-            <button v-if="plugin.availableUpdate" :class="quietButtonClass" type="button"
+            </UiButton>
+            <UiButton v-if="plugin.availableUpdate" variant="outline" size="sm" type="button"
               :disabled="updating === plugin.id || plugin.enabled" @click="updateInstalled(plugin)">
               {{ updating === plugin.id ? t('admin.plugins.updating') : `${t('admin.plugins.update')}
               ${plugin.availableUpdate.version}` }}
-            </button>
-            <button v-if="plugin.manifest.settingsSchema" :class="quietButtonClass" type="button"
+            </UiButton>
+            <UiButton v-if="plugin.manifest.settingsSchema" variant="outline" size="sm" type="button"
               @click="openSettings(plugin)">
               {{ t('admin.plugins.settings') }}
-            </button>
-            <button :class="quietButtonClass" type="button" :aria-expanded="historyOpen.includes(plugin.id)"
+            </UiButton>
+            <UiButton variant="outline" size="sm" type="button" :aria-expanded="historyOpen.includes(plugin.id)"
               @click="toggleHistory(plugin)">
               {{ historyLoading === plugin.id ? t('admin.plugins.historyLoading') : t('admin.plugins.history') }}
-            </button>
-            <button v-if="!plugin.enabled" :class="quietButtonClass" type="button"
+            </UiButton>
+            <UiButton v-if="!plugin.enabled" variant="outline" size="sm" type="button"
               :disabled="uninstalling === plugin.id" @click="uninstall(plugin)">
               {{ t('admin.plugins.uninstall') }}
-            </button>
+            </UiButton>
           </div>
           <ol v-if="historyOpen.includes(plugin.id)" class="mt-4 w-full border-t border-flixer-border pt-3 text-sm">
             <li v-if="!updateHistory[plugin.id]?.length" class="text-flixer-muted">{{ t('admin.plugins.noHistory') }}
@@ -420,14 +431,17 @@ onMounted(load)
     <AdminSection v-if="localImportEnabled" :title="t('admin.plugins.localImport')"
       :description="t('admin.plugins.localImportDescription')">
       <form class="grid gap-3 sm:grid-cols-[minmax(16rem,1fr)_auto] sm:items-end" @submit.prevent="previewLocalPackage">
-        <label class="grid gap-1 text-sm">
+        <div class="grid gap-1 text-sm">
           <span>{{ t('admin.plugins.packageFile') }}</span>
-          <input :class="inputClass" type="file" accept=".tar.gz,.tgz,application/gzip" required
-            @change="selectLocalPackage" />
-        </label>
-        <button :class="buttonClass" type="submit" :disabled="localPreviewing || !localPackage">
+          <UiFileTrigger
+            accept=".tar.gz,.tgz,application/gzip"
+            :label="localPackage ? localPackage.name : t('admin.plugins.packageFile')"
+            @change="selectLocalPackage"
+          />
+        </div>
+        <UiButton variant="secondary" size="sm" type="submit" :disabled="localPreviewing || !localPackage">
           {{ localPreviewing ? t('admin.plugins.inspectingPackage') : t('admin.plugins.inspectPackage') }}
-        </button>
+        </UiButton>
       </form>
 
       <div v-if="localManifest" class="mt-5 border-t border-flixer-border pt-4">
@@ -438,19 +452,20 @@ onMounted(load)
           Object.keys(localManifest.targets).join(', ') }}</p>
         <fieldset v-if="localManifest.permissions.length" class="mt-4 grid gap-2">
           <legend class="mb-2 text-sm font-semibold">{{ t('admin.plugins.requestedPermissions') }}</legend>
-          <label v-for="permission in localManifest.permissions" :key="permission"
-            class="flex items-start gap-2 text-sm">
-            <input v-model="localApprovedPermissions" type="checkbox" :value="permission"
-              class="mt-1 accent-flixer-primary" />
-            <span class="break-all">{{ permission }}</span>
-          </label>
+          <UiCheckbox
+            v-for="permission in localManifest.permissions"
+            :key="permission"
+            :model-value="localApprovedPermissions.includes(permission)"
+            :label="permission"
+            @update:model-value="togglePermission(permission, $event)"
+          />
         </fieldset>
         <p v-else class="mt-4 text-sm text-flixer-muted">{{ t('admin.plugins.noPermissions') }}</p>
-        <button :class="buttonClass" type="button" class="mt-4"
+        <UiButton variant="secondary" size="sm" type="button" class="mt-4"
           :disabled="localImporting || localManifest.permissions.some((permission) => !localApprovedPermissions.includes(permission))"
           @click="importLocalPackage">
           {{ localImporting ? t('admin.plugins.importingPackage') : t('admin.plugins.importPackage') }}
-        </button>
+        </UiButton>
       </div>
     </AdminSection>
 
@@ -459,16 +474,16 @@ onMounted(load)
         @submit.prevent="addRepository">
         <label class="grid gap-1 text-sm">
           <span>{{ t('admin.plugins.repositoryName') }}</span>
-          <input v-model="name" :class="inputClass" maxlength="120" required autocomplete="off" />
+          <Input v-model="name" :class="inputClass" maxlength="120" required autocomplete="off" />
         </label>
         <label class="grid gap-1 text-sm">
           <span>{{ t('admin.plugins.repositoryUrl') }}</span>
-          <input v-model="url" :class="inputClass" type="url" maxlength="2048"
+          <Input v-model="url" :class="inputClass" type="url" maxlength="2048"
             placeholder="https://example.org/plugins/repository.json" required autocomplete="url" />
         </label>
-        <button :class="buttonClass" type="submit" :disabled="isSaving || !name.trim() || !url.trim()">
+        <UiButton variant="secondary" size="sm" type="submit" :disabled="isSaving || !name.trim() || !url.trim()">
           {{ isSaving ? t('admin.plugins.saving') : t('admin.plugins.addRepository') }}
-        </button>
+        </UiButton>
       </form>
 
       <p v-if="isLoading && repositories.length === 0" class="mt-5 text-sm text-flixer-muted" role="status">
@@ -493,14 +508,14 @@ onMounted(load)
             </p>
           </div>
           <div class="flex shrink-0 gap-2">
-            <button :class="quietButtonClass" type="button" :disabled="refreshing === repository.id"
+            <UiButton variant="outline" size="sm" type="button" :disabled="refreshing === repository.id"
               @click="refreshRepository(repository)">
               {{ refreshing === repository.id ? t('admin.plugins.refreshing') : t('admin.plugins.refresh') }}
-            </button>
-            <button v-if="!repository.isOfficial" :class="quietButtonClass" type="button"
+            </UiButton>
+            <UiButton v-if="!repository.isOfficial" variant="outline" size="sm" type="button"
               @click="removeRepository(repository)">
               {{ t('admin.plugins.removeRepository') }}
-            </button>
+            </UiButton>
           </div>
         </li>
       </ul>
@@ -510,24 +525,27 @@ onMounted(load)
       <form class="grid gap-3 sm:grid-cols-2 lg:grid-cols-4 lg:items-end" @submit.prevent="load">
         <label class="grid gap-1 text-sm">
           <span>{{ t('admin.plugins.search') }}</span>
-          <input v-model="query" :class="inputClass" type="search" maxlength="100" autocomplete="off" />
+          <Input v-model="query" :class="inputClass" type="search" maxlength="100" autocomplete="off" />
         </label>
         <label class="grid gap-1 text-sm">
           <span>{{ t('admin.plugins.target') }}</span>
-          <select v-model="target" :class="inputClass">
-            <option value="">{{ t('admin.plugins.allTargets') }}</option>
-            <option value="flixer">Flixer</option>
-            <option value="flixer-indexer">Indexer</option>
-            <option value="flixer-streamer">Streamer</option>
-            <option value="flixer-web">Web</option>
-          </select>
+          <UiSelect
+            v-model="target"
+            :options="[
+              { value: '', label: t('admin.plugins.allTargets') },
+              { value: 'flixer', label: 'Flixer' },
+              { value: 'flixer-indexer', label: 'Indexer' },
+              { value: 'flixer-streamer', label: 'Streamer' },
+              { value: 'flixer-web', label: 'Web' },
+            ]"
+          />
         </label>
         <label class="grid gap-1 text-sm">
           <span>{{ t('admin.plugins.capability') }}</span>
-          <input v-model="capability" :class="inputClass" maxlength="100" autocomplete="off" />
+          <Input v-model="capability" :class="inputClass" maxlength="100" autocomplete="off" />
         </label>
-        <button :class="quietButtonClass" type="submit" :disabled="catalogLoading">{{ t('admin.plugins.search')
-        }}</button>
+        <UiButton variant="outline" size="md" type="submit" :disabled="catalogLoading">{{ t('admin.plugins.search')
+        }}</UiButton>
       </form>
       <p v-if="catalog.length === 0" class="mt-5 text-sm text-flixer-muted">
         {{ catalogLoading ? t('admin.plugins.loading') : t('admin.plugins.noAvailable') }}
@@ -557,22 +575,21 @@ onMounted(load)
             </div>
             <div class="flex shrink-0 flex-wrap items-center gap-2">
               <template v-if="installationsReady">
-                <select :value="selectedVersion(plugin)"
-                  :aria-label="t('admin.plugins.versionFor', { name: plugin.name })" :class="versionSelectClass"
+                <UiSelect
+                  :model-value="selectedVersion(plugin)"
+                  :aria-label="t('admin.plugins.versionFor', { name: plugin.name })"
                   :disabled="Boolean(installing) || updating === plugin.id || uninstalling === plugin.id"
-                  @change="selectVersion(plugin, $event)">
-                  <option v-for="release in plugin.versions" :key="release.version" :value="release.version"
-                    :disabled="!isValidPluginVersion(release.version)">{{
-                      release.version }}</option>
-                </select>
-                <button :class="quietButtonClass" type="button"
+                  :options="plugin.versions.map((r) => ({ value: r.version, label: r.version, disabled: !isValidPluginVersion(r.version) }))"
+                  @update:model-value="selectVersion(plugin, $event)"
+                />
+                <UiButton variant="outline" size="sm" type="button"
                   :disabled="Boolean(installing) || updating === plugin.id || uninstalling === plugin.id || Boolean(installedPlugin(plugin)?.enabled) || !isValidPluginVersion(selectedVersion(plugin))"
                   :title="installedPlugin(plugin)?.enabled ? t(catalogAction(plugin) === 'uninstall' ? 'admin.plugins.disableBeforeUninstall' : 'admin.plugins.disableBeforeUpdate') : undefined"
                   @click="catalogAction(plugin) === 'uninstall' ? uninstallCatalog(plugin) : install(plugin, selectedVersion(plugin))">
                   {{ installing === `${plugin.id}:${selectedVersion(plugin)}` ? t(installedPlugin(plugin) ?
                     'admin.plugins.updating' : 'admin.plugins.installing') :
                   catalogActionLabel(plugin) }}
-                </button>
+                </UiButton>
               </template>
               <span v-else-if="isLoading" class="text-xs text-flixer-muted" role="status">{{ t('admin.plugins.loading')
                 }}</span>

@@ -1,13 +1,16 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
+import UiButton from '../components/ui/UiButton.vue'
 import { useI18n } from 'vue-i18n'
 import { RouterLink } from 'vue-router'
 import type { SocialItem } from 'flixer-api-client'
 import { clearRecommendationFeedback, clearVideoQueue, getDismissedRecommendations } from '../api/userMedia'
 import AuthImage from '../components/ui/AuthImage.vue'
+import InfiniteScrollSentinel from '../components/ui/InfiniteScrollSentinel.vue'
 import MobileTabBar from '../components/home/MobileTabBar.vue'
 import { confirmAction } from '../composables/confirm'
 import { getMobileTabs } from '../composables/homeNav'
+import { useWindowedList } from '../composables/useWindowedList'
 import { useVideoQueue } from '../composables/useVideoQueue'
 import { useVideoOverlay } from '../composables/useVideoOverlay'
 
@@ -18,6 +21,7 @@ const player = useVideoOverlay()
 const mobileTabs = computed(getMobileTabs)
 const saved = ref<SocialItem[]>([])
 const items = computed(() => props.kind === 'queue' ? queue.items.value : saved.value)
+const { visibleItems, hasMore, setSentinel } = useWindowedList(items, 36)
 const loading = ref(false)
 const busy = ref(false)
 const failed = ref(false)
@@ -88,23 +92,24 @@ watch(() => props.kind, () => void load(), { immediate: true })
     <component :is="embedded ? 'div' : 'main'" :class="embedded ? '' : 'page-gutter pt-28 sm:pt-32'">
       <header class="flex flex-wrap items-center justify-between gap-4 border-b border-flixer-border pb-5">
         <component :is="embedded ? 'h3' : 'h1'" :class="embedded ? 'text-lg font-semibold text-white' : 'text-3xl font-bold text-white'">{{ t(kind === 'queue' ? 'userMedia.queue' : 'recommendationReview.title') }}</component>
-        <button v-if="kind === 'queue' && items.length" type="button" class="inline-flex items-center gap-2 rounded border border-flixer-border px-3 py-2 text-sm hover:bg-white/10 disabled:opacity-50" :disabled="busy" @click="clear"><Icon icon="lucide:trash-2" class="size-4" aria-hidden="true" />{{ t('userMedia.clear') }}</button>
+        <UiButton v-if="kind === 'queue' && items.length" type="button" variant="outline" size="sm" :disabled="busy" @click="clear"><Icon icon="lucide:trash-2" class="size-4" aria-hidden="true" />{{ t('userMedia.clear') }}</UiButton>
       </header>
       <p v-if="failed" class="mt-5 text-sm text-red-400" role="alert">{{ t('userMedia.error') }}</p>
       <p v-if="loading" class="mt-5 text-sm text-flixer-muted" role="status">{{ t('common.loading') }}</p>
       <p v-else-if="!items.length && !failed" class="mt-5 text-sm text-flixer-muted">{{ t('userMedia.empty') }}</p>
       <ol v-else class="divide-y divide-flixer-border">
-        <li v-for="(item, index) in items" :key="item.id" class="flex min-w-0 items-center gap-2 py-3 sm:gap-4">
+        <li v-for="(item, index) in visibleItems" :key="item.id" class="flex min-w-0 items-center gap-2 py-3 sm:gap-4">
           <span class="grid size-14 shrink-0 place-items-center overflow-hidden rounded bg-flixer-surface text-flixer-muted">
             <AuthImage v-if="item.imageIndex !== null" scope="library" :item-id="item.imageItemId" :index="item.imageIndex" :version="item.imageUpdatedAt" :width="112" alt="" />
             <Icon v-else icon="lucide:film" class="size-6" aria-hidden="true" />
           </span>
           <RouterLink :to="{ name: 'media-item', params: { id: item.id } }" class="min-w-0 flex-1"><span class="block truncate font-semibold text-white hover:underline">{{ item.title }}</span><span v-if="item.subtitle" class="block truncate text-sm text-flixer-muted">{{ item.subtitle }}</span></RouterLink>
-          <div v-if="kind === 'queue'" class="flex shrink-0 flex-col"><button type="button" class="grid size-8 place-items-center rounded text-flixer-muted hover:bg-white/10 hover:text-white disabled:opacity-30" :disabled="busy || index === 0" :title="t('userMediaOrder.up')" :aria-label="t('userMediaOrder.up')" @click="move(index, -1)"><Icon icon="lucide:chevron-up" class="size-4" aria-hidden="true" /></button><button type="button" class="grid size-8 place-items-center rounded text-flixer-muted hover:bg-white/10 hover:text-white disabled:opacity-30" :disabled="busy || index === items.length - 1" :title="t('userMediaOrder.down')" :aria-label="t('userMediaOrder.down')" @click="move(index, 1)"><Icon icon="lucide:chevron-down" class="size-4" aria-hidden="true" /></button></div>
-          <button v-if="kind === 'queue'" type="button" class="grid size-10 shrink-0 place-items-center rounded text-flixer-muted hover:bg-white/10 hover:text-white disabled:opacity-50" :disabled="busy" :title="t('mediaItem.play')" :aria-label="t('mediaItem.play')" @click="play(item)"><Icon icon="lucide:play" class="size-5" aria-hidden="true" /></button>
-          <button type="button" class="grid size-10 shrink-0 place-items-center rounded text-flixer-muted hover:bg-white/10 hover:text-white disabled:opacity-50" :disabled="busy" :title="t(kind === 'dismissed' ? 'recommendationReview.restore' : 'userMedia.remove')" :aria-label="t(kind === 'dismissed' ? 'recommendationReview.restore' : 'userMedia.remove')" @click="remove(item)"><Icon :icon="kind === 'dismissed' ? 'lucide:rotate-ccw' : 'lucide:x'" class="size-5" aria-hidden="true" /></button>
+          <div v-if="kind === 'queue'" class="flex shrink-0 flex-col"><UiButton type="button" variant="ghost" size="icon-xs" class="text-flixer-muted hover:text-white" :disabled="busy || index === 0" :title="t('userMediaOrder.up')" :aria-label="t('userMediaOrder.up')" @click="move(index, -1)"><Icon icon="lucide:chevron-up" class="size-4" aria-hidden="true" /></UiButton><UiButton type="button" variant="ghost" size="icon-xs" class="text-flixer-muted hover:text-white" :disabled="busy || index === items.length - 1" :title="t('userMediaOrder.down')" :aria-label="t('userMediaOrder.down')" @click="move(index, 1)"><Icon icon="lucide:chevron-down" class="size-4" aria-hidden="true" /></UiButton></div>
+          <UiButton v-if="kind === 'queue'" type="button" variant="ghost" size="icon-md" class="shrink-0 text-flixer-muted hover:text-white" :disabled="busy" :title="t('mediaItem.play')" :aria-label="t('mediaItem.play')" @click="play(item)"><Icon icon="lucide:play" class="size-5" aria-hidden="true" /></UiButton>
+          <UiButton type="button" variant="ghost" size="icon-md" class="shrink-0 text-flixer-muted hover:text-white" :disabled="busy" :title="t(kind === 'dismissed' ? 'recommendationReview.restore' : 'userMedia.remove')" :aria-label="t(kind === 'dismissed' ? 'recommendationReview.restore' : 'userMedia.remove')" @click="remove(item)"><Icon :icon="kind === 'dismissed' ? 'lucide:rotate-ccw' : 'lucide:x'" class="size-5" aria-hidden="true" /></UiButton>
         </li>
       </ol>
+      <InfiniteScrollSentinel :has-more="hasMore" :set-sentinel="setSentinel" />
     </component>
     <MobileTabBar v-if="!embedded" :tabs="mobileTabs" />
   </div>

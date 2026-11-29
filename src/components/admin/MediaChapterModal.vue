@@ -1,7 +1,9 @@
 <script setup lang="ts">
+import { Button } from '@ui-sdk/vue/button'
 import { Input } from '@ui-sdk/vue/input'
 import { ModalContent, ModalDescription, ModalRoot, ModalTitle, useModalContext } from '@kolirt/vue-modal'
 import { computed, nextTick, onBeforeUnmount, ref, shallowRef } from 'vue'
+import UiButton from '../ui/UiButton.vue'
 import { useI18n } from 'vue-i18n'
 import { getItemDetail, getItemPlaybackInfo, getStreamInfo, getTrickplay, updateMediaItem, type Trickplay } from '../../api'
 import { buildHlsUrl, supportsNativeHls } from '../../api/playback'
@@ -355,19 +357,20 @@ onBeforeUnmount(() => {
 
           <div class="flex flex-wrap items-center justify-between gap-2">
             <div class="flex items-center gap-2">
-              <button
+              <UiButton
                 type="button"
+                variant="secondary"
+                size="icon-sm"
                 :disabled="previewMode === 'trickplay' ? !trickplay || durationMs <= 0 : !realPlaybackAvailable"
-                class="grid size-9 place-items-center rounded bg-white/10 text-white hover:bg-white/15 disabled:opacity-40"
                 :aria-label="playing ? t('mediaItem.chapterEditor.pause') : t('mediaItem.chapterEditor.play')"
                 @click="togglePreviewPlayback"
               >
                 <Icon :icon="playing ? 'lucide:pause' : 'lucide:play'" class="size-4" aria-hidden="true" />
-              </button>
+              </UiButton>
               <span class="font-mono text-xs text-flixer-muted">{{ formatTime(currentMs) }} / {{ formatTime(durationMs) }}</span>
             </div>
             <div class="flex items-center gap-2">
-              <button
+              <Button
                 type="button"
                 :disabled="!trickplay"
                 class="rounded px-3 py-1.5 text-xs font-semibold transition hover:bg-white/10 disabled:opacity-40"
@@ -375,8 +378,8 @@ onBeforeUnmount(() => {
                 @click="useTrickplay"
               >
                 {{ t('mediaItem.chapterEditor.useTrickplay') }}
-              </button>
-              <button
+              </Button>
+              <Button
                 type="button"
                 :disabled="!realPlaybackAvailable"
                 class="rounded px-3 py-1.5 text-xs font-semibold transition hover:bg-white/10 disabled:opacity-40"
@@ -384,7 +387,7 @@ onBeforeUnmount(() => {
                 @click="useRealPlayback"
               >
                 {{ t('mediaItem.chapterEditor.useVideo') }}
-              </button>
+              </Button>
             </div>
           </div>
           <p v-if="previewError" role="status" class="text-xs text-amber-200">{{ previewError }}</p>
@@ -429,15 +432,17 @@ onBeforeUnmount(() => {
           <div class="flex flex-wrap items-center justify-between gap-3">
             <p v-if="selectedRange" class="font-mono text-xs text-flixer-muted">{{ formatTime(selectedRange.startMs) }} – {{ formatTime(selectedRange.endMs) }}</p>
             <span v-else class="text-xs text-flixer-muted">{{ t('mediaItem.chapterEditor.clickTimeline') }}</span>
-            <button
+            <UiButton
               type="button"
+              variant="secondary"
+              size="xs"
               :disabled="durationMs <= 0"
-              class="ml-auto rounded bg-white/10 px-3 py-1.5 text-xs font-semibold text-white transition hover:bg-white/15 disabled:opacity-40"
+              class="ml-auto"
               @click="addChapter"
             >
               <Icon icon="lucide:plus" class="mr-1 inline size-3.5" aria-hidden="true" />
               {{ t('mediaItem.chapterEditor.add') }}
-            </button>
+            </UiButton>
           </div>
         </section>
 
@@ -454,17 +459,19 @@ onBeforeUnmount(() => {
               :class="selectedChapter === index ? 'border-flixer-accent/60 bg-flixer-accent/5' : 'border-flixer-border bg-flixer-background/40'"
             >
               <div class="mb-2 flex items-center gap-2">
-                <button type="button" class="min-w-0 flex-1 truncate text-left text-xs font-semibold text-white hover:text-flixer-accent" @click="selectChapter(index)">
+                <Button type="button" class="min-w-0 flex-1 truncate text-left text-xs font-semibold text-white hover:text-flixer-accent" @click="selectChapter(index)">
                   {{ formatTime(chapter.startSeconds * 1000) }} – {{ formatTime(chapter.endSeconds * 1000) }}
-                </button>
-                <button
+                </Button>
+                <UiButton
                   type="button"
-                  class="grid size-7 shrink-0 place-items-center rounded text-red-200/80 hover:bg-red-400/10 hover:text-red-200"
+                  variant="ghost"
+                  size="icon-xs"
+                  class="shrink-0 text-red-200/80 hover:bg-red-400/10 hover:text-red-200"
                   :aria-label="t('mediaItem.chapterEditor.remove')"
                   @click="removeChapter(index)"
                 >
                   <Icon icon="lucide:trash-2" class="size-4" aria-hidden="true" />
-                </button>
+                </UiButton>
               </div>
               <label class="sr-only" :for="`chapter-title-${index}`">{{ t('mediaItem.chapterEditor.chapterTitle') }}</label>
               <Input
@@ -478,24 +485,26 @@ onBeforeUnmount(() => {
               <div class="mt-2 grid grid-cols-2 gap-2">
                 <label class="flex flex-col gap-1 text-[10px] text-flixer-muted">
                   {{ t('mediaItem.chapterEditor.startSeconds') }}
-                  <input
-                    v-model.number="chapter.startSeconds"
+                  <Input
+                    :model-value="String(chapter.startSeconds)"
                     type="number"
                     min="0"
                     :max="durationSeconds || undefined"
                     step="0.001"
                     class="w-full rounded border border-flixer-border bg-flixer-background px-2 py-1 text-xs text-white"
+                    @update:model-value="chapter.startSeconds = Number($event)"
                   />
                 </label>
                 <label class="flex flex-col gap-1 text-[10px] text-flixer-muted">
                   {{ t('mediaItem.chapterEditor.endSeconds') }}
-                  <input
-                    v-model.number="chapter.endSeconds"
+                  <Input
+                    :model-value="String(chapter.endSeconds)"
                     type="number"
                     min="0"
                     :max="durationSeconds || undefined"
                     step="0.001"
                     class="w-full rounded border border-flixer-border bg-flixer-background px-2 py-1 text-xs text-white"
+                    @update:model-value="chapter.endSeconds = Number($event)"
                   />
                 </label>
               </div>
@@ -506,15 +515,16 @@ onBeforeUnmount(() => {
       </div>
 
       <footer class="flex shrink-0 justify-end gap-2 border-t border-flixer-border px-5 py-4">
-        <button type="button" class="rounded bg-white/10 px-4 py-2 text-xs font-semibold text-white transition hover:bg-white/15" @click="close()">{{ t('common.cancel') }}</button>
-        <button
+        <UiButton type="button" variant="secondary" size="sm" @click="close()">{{ t('common.cancel') }}</UiButton>
+        <UiButton
           type="button"
+          variant="primary"
+          size="sm"
           :disabled="saving || !hasChanges || !!validationError || loading"
-          class="rounded bg-flixer-primary px-4 py-2 text-xs font-semibold text-white transition hover:bg-flixer-primary/80 disabled:opacity-50"
           @click="save"
         >
           {{ t(saving ? 'mediaItem.chapterEditor.saving' : 'common.save') }}
-        </button>
+        </UiButton>
       </footer>
     </ModalContent>
   </ModalRoot>

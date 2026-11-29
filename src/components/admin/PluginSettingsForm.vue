@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { Button } from '@ui-sdk/vue/button'
 import { Checkbox, CheckboxIndicator } from '@ui-sdk/vue/checkbox'
+import { Field, FieldDescription, FieldLabel } from '@ui-sdk/vue/field'
 import { Input } from '@ui-sdk/vue/input'
 import { Textarea } from '@ui-sdk/vue/textarea'
 import { onMounted, ref } from 'vue'
@@ -9,6 +10,10 @@ import { getPluginSettings, updatePluginSettings, type PluginSettingsSchema } fr
 import { notify } from '../../composables/notify'
 import { describeRequestError } from '../../composables/useProfile'
 import { catchError } from '../../utils/catchError'
+import UiButton from '../ui/UiButton.vue'
+import UiCheckbox from '../ui/UiCheckbox.vue'
+import UiPasswordInput from '../ui/UiPasswordInput.vue'
+import UiSelect from '../ui/UiSelect.vue'
 import AdminSection from './AdminSection.vue'
 
 const props = defineProps<{ pluginId: string; title: string; description?: string; closable?: boolean }>()
@@ -22,8 +27,7 @@ const loading = ref(true)
 const saving = ref(false)
 const error = ref('')
 
-const inputClass = 'w-full rounded border border-flixer-border bg-flixer-background px-3 py-2 text-sm outline-none focus:border-flixer-accent'
-const buttonClass = 'rounded bg-flixer-primary px-4 py-2 text-sm font-semibold text-white transition hover:bg-flixer-primary/80 disabled:opacity-60'
+const inputClass = 'w-full h-11 rounded border border-flixer-border bg-flixer-surface/50 px-3.5 text-sm text-flixer-text outline-none placeholder:text-flixer-muted/70 focus:border-flixer-accent/60 disabled:opacity-60'
 const quietButtonClass = 'rounded border border-flixer-border px-3 py-2 text-sm font-semibold transition hover:bg-white/5 disabled:opacity-60'
 
 const isSecret = (property: { writeOnly?: boolean; 'x-flixer-secret'?: boolean }) => property.writeOnly === true || property['x-flixer-secret'] === true
@@ -95,24 +99,29 @@ onMounted(load)
     <p v-if="error" role="alert" class="text-sm text-red-300">{{ error }}</p>
     <p v-else-if="loading" class="text-sm text-flixer-muted">{{ t('common.loading') }}</p>
     <form v-else-if="schema" class="grid gap-4 md:grid-cols-2" @submit.prevent="save">
-      <label v-for="(property, name) in schema.properties" :key="name" class="grid content-start gap-1 text-sm">
-        <span>{{ property.title || name }}</span>
-        <span v-if="property.description" class="text-xs text-flixer-muted">{{ property.description }}</span>
-        <select v-if="property.enum" v-model="values[name]" :class="inputClass">
-          <option v-for="option in property.enum" :key="String(option)" :value="option">{{ option }}</option>
-        </select>
+      <Field v-for="(property, name) in schema.properties" :key="name" class="grid content-start gap-1 text-sm">
+        <FieldLabel class="text-sm font-normal text-flixer-text">{{ property.title || name }}</FieldLabel>
+        <FieldDescription v-if="property.description" class="text-xs text-flixer-muted">{{ property.description }}</FieldDescription>
+        <UiSelect
+          v-if="property.enum"
+          :model-value="values[name] == null ? '' : String(values[name])"
+          :options="property.enum.map((option) => ({ value: String(option), label: String(option) }))"
+          :aria-label="property.title || name"
+          @update:model-value="values[name] = property.enum.find((option) => String(option) === $event) ?? $event"
+        />
         <Checkbox v-else-if="property.type === 'boolean' && !isSecret(property)" :checked="!!values[name]" class="size-4 rounded-sm data-checked:border-flixer-accent data-checked:bg-flixer-accent" @update:checked="values[name] = $event === true">
           <CheckboxIndicator />
         </Checkbox>
-        <input v-else-if="property.type === 'boolean'" v-model="values[name]" type="checkbox" class="h-4 w-4 accent-flixer-accent" />
+        <UiCheckbox v-else-if="property.type === 'boolean'" :model-value="!!values[name]" :aria-label="property.title || name" @update:model-value="values[name] = $event" />
         <Textarea v-else-if="property.type === 'array' && !isSecret(property)" v-model="arrayText[name]" :class="inputClass" class="min-h-0 resize-y text-flixer-text" rows="2" :placeholder="t('admin.plugins.listPlaceholder')" />
-        <textarea v-else-if="property.type === 'array'" v-model="arrayText[name]" :class="inputClass" rows="2" :placeholder="t('admin.plugins.listPlaceholder')" />
+        <Textarea v-else-if="property.type === 'array'" v-model="arrayText[name]" :class="inputClass" class="min-h-0 resize-y text-flixer-text" rows="2" :placeholder="t('admin.plugins.listPlaceholder')" />
         <Input v-else-if="property.type === 'string' && !isSecret(property)" v-model="values[name] as string" :class="inputClass" class="h-auto text-flixer-text" :type="property.format === 'uri' ? 'url' : 'text'" autocomplete="off" />
         <Input v-else-if="!isSecret(property) && property.type !== 'integer' && property.type !== 'number'" v-model="values[name] as string" :class="inputClass" class="h-auto text-flixer-text" :type="property.format === 'uri' ? 'url' : 'text'" autocomplete="off" />
-        <input v-else v-model="values[name]" :class="inputClass" :type="isSecret(property) ? 'password' : 'number'" :autocomplete="isSecret(property) ? 'new-password' : 'off'" />
-      </label>
+        <UiPasswordInput v-else-if="isSecret(property)" :model-value="typeof values[name] === 'string' ? (values[name] as string) : ''" auto-complete="new-password" :aria-label="property.title || name" @update:model-value="values[name] = $event" />
+        <Input v-else :model-value="values[name] === null || values[name] === undefined ? '' : String(values[name])" :class="inputClass" class="h-auto text-flixer-text" type="number" autocomplete="off" @update:model-value="values[name] = $event === '' ? undefined : Number($event)" />
+      </Field>
       <div class="flex items-center gap-2 md:col-span-2">
-        <button :class="buttonClass" type="submit" :disabled="saving">{{ saving ? t('admin.plugins.savingSettings') : t('admin.plugins.saveSettings') }}</button>
+        <UiButton type="submit" variant="primary" size="md" :disabled="saving">{{ saving ? t('admin.plugins.savingSettings') : t('admin.plugins.saveSettings') }}</UiButton>
         <Button v-if="closable" :class="quietButtonClass" class="h-auto bg-transparent text-flixer-text" type="button" @click="emit('close')">{{ t('common.cancel') }}</Button>
       </div>
     </form>

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { Button } from '@ui-sdk/vue/button'
 import { onMounted, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useRouter } from 'vue-router'
@@ -31,9 +32,9 @@ onMounted(async () => {
 
 <template>
   <div class="flex flex-col gap-6">
-    <button type="button"
+    <Button type="button"
       class="w-fit text-sm text-flixer-muted transition hover:text-white focus-visible:outline-2 focus-visible:outline-flixer-accent"
-      @click="back">&larr; {{ t('admin.plugins.backToPlugins') }}</button>
+      @click="back">&larr; {{ t('admin.plugins.backToPlugins') }}</Button>
     <OAuthProvidersSettings v-if="hasOAuthProfiles" :plugin-id="pluginId"
       :title="t('admin.plugins.settingsTitle', { name: name || pluginId })" />
     <PluginSettingsForm v-else :plugin-id="pluginId"

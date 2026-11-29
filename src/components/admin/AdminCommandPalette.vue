@@ -1,7 +1,10 @@
 <script setup lang="ts">
-import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { Button } from '@ui-sdk/vue/button'
+import { Input } from '@ui-sdk/vue/input'
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch, type ComponentPublicInstance } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useRouter } from 'vue-router'
+import UiButton from '../ui/UiButton.vue'
 import {
   buildStaticAdminCommands,
   searchAdminCommands,
@@ -20,8 +23,13 @@ const { isOpen, liveItems, isLoadingLive, recentIds, close, toggle, loadLiveItem
 const query = ref('')
 const activeFilter = ref<AdminCommandFilter>('all')
 const selectedIndex = ref(0)
-const inputEl = ref<HTMLInputElement | null>(null)
+const inputEl = ref<ComponentPublicInstance | HTMLElement | null>(null)
 const listEl = ref<HTMLElement | null>(null)
+
+function focusInput() {
+  const target = inputEl.value instanceof HTMLElement ? inputEl.value : inputEl.value?.$el
+  if (target instanceof HTMLElement) target.focus()
+}
 
 const isMac = typeof navigator !== 'undefined' && /mac/i.test(navigator.platform || navigator.userAgent)
 const shortcutHint = computed(() => (isMac ? '⌘ Space' : 'Ctrl Space'))
@@ -118,7 +126,7 @@ watch(isOpen, (open) => {
     activeFilter.value = 'all'
     selectedIndex.value = 0
     void nextTick(() => {
-      inputEl.value?.focus()
+      focusInput()
     })
   }
 })
@@ -157,41 +165,43 @@ onBeforeUnmount(() => {
           <!-- Search input -->
           <div class="flex items-center gap-3 border-b border-flixer-border/60 px-4 py-3.5">
             <Icon icon="lucide:search" class="size-5 shrink-0 text-flixer-muted" aria-hidden="true" />
-            <input
+            <Input
               ref="inputEl"
               v-model="query"
               type="text"
               autocomplete="off"
               spellcheck="false"
-              class="min-w-0 flex-1 bg-transparent text-sm text-white placeholder:text-flixer-muted focus:outline-none"
+              class="min-w-0 flex-1 border-0 bg-transparent text-sm text-white shadow-none placeholder:text-flixer-muted focus:outline-none"
               :placeholder="t('admin.commandPalette.placeholder')"
               :aria-label="t('admin.commandPalette.placeholder')"
             />
-            <button
+            <UiButton
               v-if="query"
               type="button"
-              class="rounded p-1 text-flixer-muted transition hover:bg-white/10 hover:text-white"
+              variant="ghost"
+              size="icon-xs"
               :aria-label="t('admin.commandPalette.clear')"
-              @click="query = ''; inputEl?.focus()"
+              @click="query = ''; focusInput()"
             >
               <Icon icon="lucide:x" class="size-4" aria-hidden="true" />
-            </button>
-            <button
+            </UiButton>
+            <UiButton
               type="button"
-              class="rounded p-1 text-flixer-muted transition hover:bg-white/10 hover:text-white disabled:opacity-40"
+              variant="ghost"
+              size="icon-xs"
               :disabled="isLoadingLive"
               :title="t('admin.commandPalette.refreshIndex')"
               :aria-label="t('admin.commandPalette.refreshIndex')"
               @click="loadLiveItems(true)"
             >
               <Icon icon="lucide:refresh-cw" class="size-4" :class="isLoadingLive && 'animate-spin'" aria-hidden="true" />
-            </button>
+            </UiButton>
             <kbd class="hidden rounded border border-white/15 bg-white/5 px-2 py-0.5 font-mono text-[11px] text-flixer-muted sm:inline-block">Esc</kbd>
           </div>
 
           <!-- Filter pills -->
           <div class="flex items-center gap-1.5 overflow-x-auto border-b border-flixer-border/40 px-4 py-2">
-            <button
+            <Button
               v-for="filter in FILTERS"
               :key="filter"
               type="button"
@@ -200,7 +210,7 @@ onBeforeUnmount(() => {
               @click="activeFilter = filter"
             >
               {{ t(`admin.commandPalette.filters.${filter}`) }}
-            </button>
+            </Button>
             <span class="ml-auto shrink-0 text-[11px] text-flixer-muted">
               {{ t('admin.commandPalette.resultCount', { count: results.length }) }}
             </span>
@@ -214,7 +224,7 @@ onBeforeUnmount(() => {
               <p class="text-xs text-flixer-muted">{{ t('admin.commandPalette.emptyHint') }}</p>
             </div>
 
-            <button
+            <Button
               v-for="(item, index) in results"
               :key="item.id"
               :data-command-index="index"
@@ -248,7 +258,7 @@ onBeforeUnmount(() => {
                 </span>
                 <kbd v-if="selectedIndex === index" class="rounded border border-white/15 bg-white/10 px-1.5 py-0.5 font-mono text-[11px] text-white">↵</kbd>
               </span>
-            </button>
+            </Button>
           </div>
 
           <!-- Footer hints -->

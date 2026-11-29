@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { Button } from '@ui-sdk/vue/button'
+import { Input } from '@ui-sdk/vue/input'
 import { onMounted, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { listSettings, updateSetting, type ServerSetting } from '../../api'
@@ -95,26 +97,26 @@ onMounted(async () => {
       />
       <label class="block text-xs text-flixer-muted">
         {{ t('admin.drm.widevine.licenseServerUrl') }}
-        <input
+        <Input
           v-model="licenseUrl"
           type="url"
           maxlength="2048"
           autocomplete="url"
           spellcheck="false"
-          class="mt-1 w-full rounded border border-flixer-border bg-flixer-background px-3 py-2 font-mono text-sm text-flixer-text"
+          class="mt-1 h-auto w-full rounded border border-flixer-border bg-flixer-background px-3 py-2 font-mono text-sm text-flixer-text"
           :disabled="isSaving"
           :placeholder="t('admin.drm.widevine.licenseServerPlaceholder')"
         />
       </label>
       <p class="text-xs text-flixer-muted">{{ t('admin.drm.widevine.publicUrlWarning') }}</p>
-      <button
+      <Button
         type="button"
         class="rounded bg-flixer-primary px-4 py-1.5 text-xs font-semibold text-white transition hover:bg-flixer-primary/80 disabled:opacity-60"
         :disabled="isSaving"
         @click="save"
       >
         {{ t('common.save') }}
-      </button>
+      </Button>
     </div>
   </AdminSection>
 </template>

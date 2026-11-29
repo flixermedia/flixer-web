@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, reactive, ref } from 'vue'
 import { ModalContent, ModalDescription, ModalRoot, ModalTitle, useModalContext } from '@kolirt/vue-modal'
+import { Button } from '@ui-sdk/vue/button'
 import { Input } from '@ui-sdk/vue/input'
 import { useI18n } from 'vue-i18n'
 import { Icon } from '@iconify/vue'
@@ -12,6 +13,11 @@ import MonacoEditor from './MonacoEditor.vue'
 import AdminToggle from './AdminToggle.vue'
 import ThemeHistoryPanel from './ThemeHistoryPanel.vue'
 import ThemePreview from './ThemePreview.vue'
+import UiButton from '../ui/UiButton.vue'
+import UiColorPicker from '../ui/UiColorPicker.vue'
+import UiFileTrigger from '../ui/UiFileTrigger.vue'
+import UiSelect from '../ui/UiSelect.vue'
+import UiSlider from '../ui/UiSlider.vue'
 
 defineOptions({ modalGroup: 'default' })
 
@@ -63,10 +69,8 @@ function pickerValue(value: string): string {
   return HEX.test(value) ? value : '#000000'
 }
 
-async function readImage(event: Event, target: 'logo' | 'logoLight' | 'favicon' | 'loginBackground') {
-  const input = event.target as HTMLInputElement
-  const file = input.files?.[0]
-  input.value = ''
+async function readImage(files: File[], target: 'logo' | 'logoLight' | 'favicon' | 'loginBackground') {
+  const file = files[0]
   if (!file) return
   const limit = target === 'loginBackground' ? BACKGROUND_MAX_BYTES : IMAGE_MAX_BYTES
   if (file.size > limit) {
@@ -112,7 +116,7 @@ const isEditing = computed(() => !!props.theme && !props.theme.builtIn)
           <ModalTitle class="text-lg font-semibold">{{ isEditing ? t('admin.appearance.editor.editTitle') : t('admin.appearance.editor.newTitle') }}</ModalTitle>
           <ModalDescription class="mt-1 text-sm text-flixer-muted">{{ t('admin.appearance.editor.description') }}</ModalDescription>
         </div>
-        <button type="button" class="rounded p-2 text-flixer-muted hover:bg-white/10" :aria-label="t('admin.appearance.cancel')" @click="close()"><Icon icon="lucide:x" class="size-5" /></button>
+        <Button type="button" class="rounded p-2 text-flixer-muted hover:bg-white/10" :aria-label="t('admin.appearance.cancel')" @click="close()"><Icon icon="lucide:x" class="size-5" /></Button>
       </header>
 
       <div class="grid min-h-0 flex-1 lg:grid-cols-[1fr_22rem]">
@@ -122,27 +126,32 @@ const isEditing = computed(() => !!props.theme && !props.theme.builtIn)
             <label :class="label">{{ t('admin.appearance.editor.descriptionLabel') }}<Input v-model="form.description" :maxlength="THEME_DESCRIPTION_MAX" :class="field" /></label>
           </div>
           <nav class="flex gap-1 overflow-x-auto border-b border-flixer-border px-4 py-2" role="tablist">
-            <button v-for="id in visibleSections" :key="id" type="button" role="tab" :aria-selected="section === id" class="flex items-center gap-2 whitespace-nowrap rounded px-3 py-1.5 text-sm font-semibold transition" :class="section === id ? 'bg-flixer-primary text-white' : 'text-flixer-muted hover:bg-white/5'" @click="section = id">
-              <Icon :icon="sectionIcons[id]" class="size-4" />{{ t(`admin.appearance.sections.${id}`) }}
-            </button>
+            <UiButton v-for="id in visibleSections" :key="id" :variant="section === id ? 'primary' : 'ghost'" size="sm" :icon="sectionIcons[id]" role="tab" :aria-selected="section === id" class="whitespace-nowrap" @click="section = id">
+              {{ t(`admin.appearance.sections.${id}`) }}
+            </UiButton>
           </nav>
 
           <div class="min-h-0 flex-1 overflow-y-auto p-5">
             <div v-if="section === 'colors'" class="grid gap-4">
               <div class="flex flex-wrap items-center justify-between gap-2">
                 <div class="flex rounded bg-black/20 p-1">
-                  <button v-for="mode in ['dark', 'light'] as const" :key="mode" type="button" class="rounded px-3 py-1.5 text-xs font-semibold" :class="paletteMode === mode ? 'bg-white/10 text-white' : 'text-flixer-muted'" @click="((paletteMode = mode), (previewMode = mode))">{{ t(`admin.appearance.modes.${mode}`) }}</button>
+                  <UiButton v-for="mode in ['dark', 'light'] as const" :key="mode" :variant="paletteMode === mode ? 'secondary' : 'ghost'" size="xs" @click="((paletteMode = mode), (previewMode = mode))">{{ t(`admin.appearance.modes.${mode}`) }}</UiButton>
                 </div>
-                <button type="button" class="rounded border border-flixer-border px-3 py-1.5 text-xs font-semibold hover:bg-white/5" @click="copyPalette">{{ t('admin.appearance.editor.copyPalette', { from: t(`admin.appearance.modes.${paletteMode === 'dark' ? 'light' : 'dark'}`) }) }}</button>
+                <UiButton variant="outline" size="xs" @click="copyPalette">{{ t('admin.appearance.editor.copyPalette', { from: t(`admin.appearance.modes.${paletteMode === 'dark' ? 'light' : 'dark'}`) }) }}</UiButton>
               </div>
               <div class="grid gap-3 sm:grid-cols-2">
                 <div v-for="key in PALETTE_KEYS" :key="key" class="flex items-center gap-3 rounded border border-flixer-border bg-flixer-background/40 p-2">
-                  <input type="color" :value="pickerValue(palette[key])" class="size-9 shrink-0 cursor-pointer rounded border-0 bg-transparent p-0" :aria-label="t(`admin.appearance.colors.${key}`)" @input="setColor(key, ($event.target as HTMLInputElement).value)" />
+                  <div class="w-32 shrink-0">
+                    <UiColorPicker
+                      :model-value="pickerValue(palette[key])"
+                      :aria-label="t(`admin.appearance.colors.${key}`)"
+                      @update:model-value="setColor(key, $event)"
+                    />
+                  </div>
                   <div class="min-w-0 flex-1">
                     <p class="text-sm font-medium">{{ t(`admin.appearance.colors.${key}`) }}</p>
                     <p class="truncate text-[11px] text-flixer-muted">{{ t(`admin.appearance.colors.${key}Hint`) }}</p>
                   </div>
-                  <Input :value="palette[key]" maxlength="7" spellcheck="false" class="w-24 rounded border bg-flixer-background/60 px-2 py-1 font-mono text-xs" :class="HEX.test(palette[key]) ? 'border-flixer-border' : 'border-red-500'" @input="setColor(key, ($event.target as HTMLInputElement).value)" />
                 </div>
               </div>
               <ul class="grid gap-1 text-xs">
@@ -154,31 +163,37 @@ const isEditing = computed(() => !!props.theme && !props.theme.builtIn)
             </div>
 
             <div v-else-if="section === 'shape'" class="grid gap-5">
-              <label :class="label">
+              <div :class="label">
                 {{ t('admin.appearance.editor.radius', { value: config.shape.radius.toFixed(2) }) }}
-                <input v-model.number="config.shape.radius" type="range" min="0" :max="RADIUS_MAX" step="0.05" class="mt-2 w-full accent-flixer-primary" />
-              </label>
-              <label :class="label">{{ t('admin.appearance.editor.font') }}
-                <select v-model="config.typography.font" :class="field"><option v-for="font in THEME_FONTS" :key="font" :value="font">{{ t(`admin.appearance.options.${font}`) }}</option></select>
-              </label>
-              <label :class="label">{{ t('admin.appearance.editor.defaultMode') }}
-                <select v-model="config.defaultMode" :class="field"><option v-for="mode in DEFAULT_MODES" :key="mode" :value="mode">{{ t(`admin.appearance.modes.${mode}`) }}</option></select>
-                <span class="mt-1 block">{{ t('admin.appearance.editor.defaultModeHint') }}</span>
-              </label>
+                <UiSlider v-model="config.shape.radius" :min="0" :max="RADIUS_MAX" :step="0.05" :aria-label="t('admin.appearance.editor.radius', { value: config.shape.radius.toFixed(2) })" class="mt-2" />
+              </div>
+              <UiSelect
+                v-model="config.typography.font"
+                :label="t('admin.appearance.editor.font')"
+                :options="THEME_FONTS.map((font) => ({ value: font, label: t(`admin.appearance.options.${font}`) }))"
+              />
+              <div>
+                <UiSelect
+                  v-model="config.defaultMode"
+                  :label="t('admin.appearance.editor.defaultMode')"
+                  :options="DEFAULT_MODES.map((mode) => ({ value: mode, label: t(`admin.appearance.modes.${mode}`) }))"
+                />
+                <span class="mt-1 block text-xs text-flixer-muted">{{ t('admin.appearance.editor.defaultModeHint') }}</span>
+              </div>
             </div>
 
             <div v-else-if="section === 'layout'" class="grid gap-4 sm:grid-cols-2">
-              <label :class="label">{{ t('admin.appearance.editor.contentWidth') }}<select v-model="config.layout.contentWidth" :class="field"><option v-for="v in CONTENT_WIDTHS" :key="v" :value="v">{{ t(`admin.appearance.options.${v}`) }}</option></select></label>
-              <label :class="label">{{ t('admin.appearance.editor.density') }}<select v-model="config.layout.density" :class="field"><option v-for="v in DENSITIES" :key="v" :value="v">{{ t(`admin.appearance.options.${v}`) }}</option></select></label>
-              <label :class="label">{{ t('admin.appearance.editor.cardStyle') }}<select v-model="config.layout.cardStyle" :class="field"><option v-for="v in CARD_STYLES" :key="v" :value="v">{{ t(`admin.appearance.options.${v}`) }}</option></select></label>
-              <label :class="label">{{ t('admin.appearance.editor.buttonStyle') }}<select v-model="config.layout.buttonStyle" :class="field"><option v-for="v in BUTTON_STYLES" :key="v" :value="v">{{ t(`admin.appearance.options.${v}`) }}</option></select></label>
+              <UiSelect v-model="config.layout.contentWidth" :label="t('admin.appearance.editor.contentWidth')" :options="CONTENT_WIDTHS.map((v) => ({ value: v, label: t(`admin.appearance.options.${v}`) }))" />
+              <UiSelect v-model="config.layout.density" :label="t('admin.appearance.editor.density')" :options="DENSITIES.map((v) => ({ value: v, label: t(`admin.appearance.options.${v}`) }))" />
+              <UiSelect v-model="config.layout.cardStyle" :label="t('admin.appearance.editor.cardStyle')" :options="CARD_STYLES.map((v) => ({ value: v, label: t(`admin.appearance.options.${v}`) }))" />
+              <UiSelect v-model="config.layout.buttonStyle" :label="t('admin.appearance.editor.buttonStyle')" :options="BUTTON_STYLES.map((v) => ({ value: v, label: t(`admin.appearance.options.${v}`) }))" />
               <div class="sm:col-span-2"><AdminToggle v-model="config.layout.artworkAccent" :label="t('admin.appearance.editor.artworkAccent')" :description="t('admin.appearance.editor.artworkAccentHint')" /></div>
             </div>
 
             <div v-else-if="section === 'header'" class="grid gap-4 sm:grid-cols-2">
-              <label :class="label">{{ t('admin.appearance.editor.headerStyle') }}<select v-model="config.header.style" :class="field"><option v-for="v in HEADER_STYLES" :key="v" :value="v">{{ t(`admin.appearance.options.${v}`) }}</option></select></label>
-              <label :class="label">{{ t('admin.appearance.editor.headerHeight') }}<select v-model="config.header.height" :class="field"><option v-for="v in HEADER_HEIGHTS" :key="v" :value="v">{{ t(`admin.appearance.options.${v}`) }}</option></select></label>
-              <label :class="label">{{ t('admin.appearance.editor.navAlign') }}<select v-model="config.header.navAlign" :class="field"><option v-for="v in NAV_ALIGNMENTS" :key="v" :value="v">{{ t(`admin.appearance.options.${v}`) }}</option></select></label>
+              <UiSelect v-model="config.header.style" :label="t('admin.appearance.editor.headerStyle')" :options="HEADER_STYLES.map((v) => ({ value: v, label: t(`admin.appearance.options.${v}`) }))" />
+              <UiSelect v-model="config.header.height" :label="t('admin.appearance.editor.headerHeight')" :options="HEADER_HEIGHTS.map((v) => ({ value: v, label: t(`admin.appearance.options.${v}`) }))" />
+              <UiSelect v-model="config.header.navAlign" :label="t('admin.appearance.editor.navAlign')" :options="NAV_ALIGNMENTS.map((v) => ({ value: v, label: t(`admin.appearance.options.${v}`) }))" />
               <div class="sm:col-span-2"><AdminToggle v-model="config.header.showName" :label="t('admin.appearance.editor.showName')" :description="t('admin.appearance.editor.showNameHint')" /></div>
             </div>
 
@@ -196,11 +211,12 @@ const isEditing = computed(() => !!props.theme && !props.theme.builtIn)
                   <p class="text-sm font-medium">{{ t(`admin.appearance.editor.${target}`) }}</p>
                   <p class="text-xs text-flixer-muted">{{ t(`admin.appearance.editor.${target}Hint`, { size: Math.round((target === 'loginBackground' ? BACKGROUND_MAX_BYTES : IMAGE_MAX_BYTES) / 1024) }) }}</p>
                 </div>
-                <label class="cursor-pointer rounded border border-flixer-border px-3 py-1.5 text-xs font-semibold hover:bg-white/5">
-                  {{ t('admin.appearance.editor.upload') }}
-                  <input type="file" :accept="target === 'loginBackground' ? 'image/png,image/jpeg,image/webp' : 'image/png,image/jpeg,image/webp,image/gif,image/svg+xml,image/x-icon'" class="sr-only" @change="readImage($event, target)" />
-                </label>
-                <button v-if="config.branding[target]" type="button" class="rounded p-2 text-flixer-muted hover:bg-white/10" :aria-label="t('admin.appearance.editor.remove')" @click="config.branding[target] = null"><Icon icon="lucide:trash-2" class="size-4" /></button>
+                <UiFileTrigger
+                  :accept="target === 'loginBackground' ? 'image/png,image/jpeg,image/webp' : 'image/png,image/jpeg,image/webp,image/gif,image/svg+xml,image/x-icon'"
+                  :label="t('admin.appearance.editor.upload')"
+                  @change="readImage($event, target)"
+                />
+                <UiButton v-if="config.branding[target]" variant="ghost" size="icon-sm" icon="lucide:trash-2" :aria-label="t('admin.appearance.editor.remove')" @click="config.branding[target] = null" />
               </div>
             </div>
 
@@ -218,7 +234,7 @@ const isEditing = computed(() => !!props.theme && !props.theme.builtIn)
           <div class="flex items-center justify-between">
             <h3 class="text-sm font-semibold">{{ t('admin.appearance.editor.preview') }}</h3>
             <div class="flex rounded bg-black/20 p-1">
-              <button v-for="mode in ['dark', 'light'] as const" :key="mode" type="button" class="rounded px-2 py-1 text-xs" :class="previewMode === mode ? 'bg-white/10 text-white' : 'text-flixer-muted'" @click="previewMode = mode">{{ t(`admin.appearance.modes.${mode}`) }}</button>
+              <UiButton v-for="mode in ['dark', 'light'] as const" :key="mode" :variant="previewMode === mode ? 'secondary' : 'ghost'" size="xs" @click="previewMode = mode">{{ t(`admin.appearance.modes.${mode}`) }}</UiButton>
             </div>
           </div>
           <ThemePreview :config="previewConfig" :mode="previewMode" />
@@ -229,8 +245,8 @@ const isEditing = computed(() => !!props.theme && !props.theme.builtIn)
       <footer class="flex flex-wrap items-center justify-between gap-3 border-t border-flixer-border p-4">
         <p class="text-xs text-red-400" role="alert">{{ error }}</p>
         <div class="flex gap-2">
-          <button type="button" class="rounded border border-flixer-border px-4 py-2 text-sm font-semibold hover:bg-white/5" @click="close()">{{ t('admin.appearance.cancel') }}</button>
-          <button type="button" :disabled="!valid || saving" class="rounded bg-flixer-primary px-4 py-2 text-sm font-semibold text-white hover:bg-flixer-primary/80 disabled:cursor-not-allowed disabled:opacity-50" @click="save">{{ saving ? t('admin.appearance.saving') : t('admin.appearance.editor.save') }}</button>
+          <UiButton variant="outline" @click="close()">{{ t('admin.appearance.cancel') }}</UiButton>
+          <UiButton variant="primary" :disabled="!valid || saving" @click="save">{{ saving ? t('admin.appearance.saving') : t('admin.appearance.editor.save') }}</UiButton>
         </div>
       </footer>
     </ModalContent>

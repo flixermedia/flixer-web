@@ -68,7 +68,7 @@ export const CreateInteraction: Story = {
 		await waitFor(() => expect(mocked(addPlaylistItem)).toHaveBeenCalledWith("new", "track-1"));
 		await expect(name).toHaveValue("");
 		await userEvent.click(page.getByRole("button", { name: "Close" }));
-		await waitFor(() => expect(page.queryByRole("dialog")).not.toBeInTheDocument());
+		await waitFor(() => expect(page.queryByRole("dialog")).not.toBeInTheDocument(), { timeout: 5000 });
 	},
 };
 

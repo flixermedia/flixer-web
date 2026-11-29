@@ -9,7 +9,7 @@ import BlurhashCanvas from './BlurhashCanvas.vue'
 
 // Images need the signed-in user's token, so they are fetched as blobs instead of used as plain img sources.
 // "admin" reads through the admin media endpoint (which can see every image); "library" is for regular users.
-const props = withDefaults(defineProps<{ itemId: string; index: number; alt: string; version?: string; blurhash?: string | null; scope?: 'admin' | 'library'; imgClass?: string; width?: number }>(), { scope: 'admin', imgClass: 'size-full object-cover' })
+const props = withDefaults(defineProps<{ itemId: string; index: number; alt: string; version?: string; blurhash?: string | null; scope?: 'admin' | 'library'; imgClass?: string; width?: number; loading?: 'lazy' | 'eager'; fetchpriority?: 'high' | 'low' | 'auto' }>(), { scope: 'admin', imgClass: 'size-full object-cover', loading: 'lazy', fetchpriority: 'auto' })
 const hasBlurhash = computed(() => isValidBlurhash(props.blurhash))
 
 /** The server scales to the width asked for, so request what the element needs (in CSS px) plus room for high-density screens. */
@@ -62,7 +62,7 @@ async function load() {
 
 // Fetching only once the element is near the viewport keeps off-screen artwork from queueing ahead of what the user can see.
 const el = ref<HTMLElement | null>(null)
-const visible = ref(typeof IntersectionObserver === 'undefined')
+const visible = ref(props.loading === 'eager' || typeof IntersectionObserver === 'undefined')
 let observer: IntersectionObserver | undefined
 
 onMounted(() => {
@@ -114,7 +114,9 @@ onBeforeUnmount(() => {
       v-if="src"
       :src="src"
       :alt="alt"
-      loading="lazy"
+      :loading="loading"
+      :fetchpriority="fetchpriority"
+      decoding="async"
       :class="[imgClass, 'transition-opacity duration-500 motion-reduce:transition-none', loaded ? 'opacity-100' : 'opacity-0']"
       @load="loaded = true"
     />

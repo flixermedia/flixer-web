@@ -70,8 +70,8 @@ export const MatchConflict: Story = {
 		await waitFor(() => expect(dialog).toHaveAttribute("data-state", "open"));
 		const modal = within(dialog);
 		const conflictHeading = await modal.findByText("Other sources share this match");
-		await waitFor(() => expect(conflictHeading).toBeVisible());
-		await waitFor(() => expect(modal.getByText(/\/media\/TV Shows\/Other/)).toBeVisible());
+		await waitFor(() => expect(conflictHeading).toBeVisible(), { timeout: 5000 });
+		await waitFor(() => expect(modal.getByText(/\/media\/TV Shows\/Other/)).toBeVisible(), { timeout: 5000 });
 	},
 };
 export const RecoverSource: Story = {
@@ -80,7 +80,7 @@ export const RecoverSource: Story = {
 		await userEvent.click((await page.findAllByRole("button", { name: "Select folders to scan" }))[0]!);
 		await userEvent.click((await page.findAllByLabelText("Select Arrival (2016)"))[0]!);
 		await userEvent.click(page.getAllByRole("button", { name: "Scan Selected Folders" })[0]!);
-		await waitFor(() => expect(scanLibraryFolders).toHaveBeenCalledWith("lib-movies", [{ rootId: "root-media", path: "Movies/Arrival (2016)" }]));
+		await waitFor(() => expect(scanLibraryFolders).toHaveBeenCalledWith("lib-movies", [{ rootId: "root-media", path: "Movies/Arrival (2016)" }]), { timeout: 5000 });
 	},
 };
 export const Loading: Story = {

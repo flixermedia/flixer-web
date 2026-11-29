@@ -5,6 +5,7 @@ import { Share } from '@capacitor/share'
 import { Button } from '@ui-sdk/vue/button'
 import { Input } from '@ui-sdk/vue/input'
 import { Radio, RadioGroup } from '@ui-sdk/vue/radio'
+import { Select, SelectContent, SelectItem, SelectItemIndicator, SelectTrigger, SelectValue } from '@ui-sdk/vue/select'
 import { computed, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useRouter } from 'vue-router'
@@ -93,11 +94,23 @@ async function shareLink() {
               </span>
             </Radio>
             <span class="mt-3 flex items-center gap-2 pl-6">
-              <input v-model.number="duration" type="number" min="1" :max="durationUnit === 'days' ? 365 : 8760" class="w-24 rounded border border-flixer-border bg-flixer-background px-3 py-2 text-sm text-white focus:outline-none focus:ring-2 focus:ring-flixer-accent" :aria-label="t('social.friendInvite.duration')" :disabled="mode !== 'expires'" />
-              <select v-model="durationUnit" class="rounded border border-flixer-border bg-flixer-background px-3 py-2 text-sm text-white focus:outline-none focus:ring-2 focus:ring-flixer-accent" :aria-label="t('social.friendInvite.durationUnit')" :disabled="mode !== 'expires'">
-                <option value="hours">{{ t('social.friendInvite.hours') }}</option>
-                <option value="days">{{ t('social.friendInvite.days') }}</option>
-              </select>
+              <Input :model-value="String(duration)" type="number" min="1" :max="durationUnit === 'days' ? 365 : 8760" class="h-auto w-24 rounded border border-flixer-border bg-flixer-background px-3 py-2 text-sm text-white focus:outline-none focus:ring-2 focus:ring-flixer-accent" :aria-label="t('social.friendInvite.duration')" :disabled="mode !== 'expires'" @update:model-value="duration = Number($event)" />
+              <Select v-model:value="durationUnit" virtual-focus :disabled="mode !== 'expires'">
+                <SelectTrigger class="inline-flex h-auto items-center justify-between gap-2 rounded border border-flixer-border bg-flixer-background px-3 py-2 text-sm text-white shadow-none focus:outline-none focus:ring-2 focus:ring-flixer-accent disabled:opacity-50" :aria-label="t('social.friendInvite.durationUnit')">
+                  <SelectValue />
+                  <Icon icon="lucide:chevron-down" class="size-4 shrink-0" aria-hidden="true" />
+                </SelectTrigger>
+                <SelectContent class="z-50 max-h-60 min-w-[var(--anchor-width)] overflow-auto rounded border border-flixer-border bg-flixer-background p-1 text-white shadow-xl">
+                  <SelectItem value="hours" class="flex cursor-default items-center justify-between gap-3 rounded px-2 py-1.5 text-sm outline-none data-highlighted:bg-white/10 data-selected:bg-white/10">
+                    {{ t('social.friendInvite.hours') }}
+                    <SelectItemIndicator><Icon icon="lucide:check" class="size-4" aria-hidden="true" /></SelectItemIndicator>
+                  </SelectItem>
+                  <SelectItem value="days" class="flex cursor-default items-center justify-between gap-3 rounded px-2 py-1.5 text-sm outline-none data-highlighted:bg-white/10 data-selected:bg-white/10">
+                    {{ t('social.friendInvite.days') }}
+                    <SelectItemIndicator><Icon icon="lucide:check" class="size-4" aria-hidden="true" /></SelectItemIndicator>
+                  </SelectItem>
+                </SelectContent>
+              </Select>
             </span>
           </div>
         </RadioGroup>

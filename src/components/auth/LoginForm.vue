@@ -1,8 +1,11 @@
 <script setup lang="ts">
+import { Button } from '@ui-sdk/vue/button'
+import { Input } from '@ui-sdk/vue/input'
 import { computed, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { browserSupportsWebAuthn } from '@simplewebauthn/browser'
 import { isNativeApp } from '../../platform/serverConnection'
+import UiCheckbox from '../ui/UiCheckbox.vue'
 import AuthField from './AuthField.vue'
 
 const passkeysSupported = isNativeApp() || browserSupportsWebAuthn()
@@ -84,7 +87,7 @@ function handleSubmit() {
         <template #icon>
           <Icon icon="lucide:user-round" class="ml-3.5 size-4 shrink-0 text-flixer-muted" aria-hidden="true" />
         </template>
-        <input
+        <Input
           v-model.trim="username"
           type="text"
           name="username"
@@ -97,7 +100,7 @@ function handleSubmit() {
           minlength="3"
           maxlength="64"
           pattern="[a-zA-Z0-9_.\-]+"
-          class="h-full min-w-0 flex-1 bg-transparent px-3 text-sm text-flixer-text outline-none placeholder:text-flixer-muted/60"
+          class="h-full min-w-0 flex-1 border-0 bg-transparent px-3 text-sm text-flixer-text outline-none placeholder:text-flixer-muted/60"
           required
         />
       </AuthField>
@@ -106,7 +109,7 @@ function handleSubmit() {
         <template #icon>
           <Icon icon="lucide:lock-keyhole" class="ml-3.5 size-4 shrink-0 text-flixer-muted" aria-hidden="true" />
         </template>
-        <input
+        <Input
           v-model="password"
           :type="isPasswordVisible ? 'text' : 'password'"
           name="password"
@@ -114,46 +117,43 @@ function handleSubmit() {
           :placeholder="t('auth.passwordPlaceholder')"
           autocomplete="current-password"
           maxlength="128"
-          class="h-full min-w-0 flex-1 bg-transparent px-3 text-sm text-flixer-text outline-none placeholder:text-flixer-muted/60"
+          class="h-full min-w-0 flex-1 border-0 bg-transparent px-3 text-sm text-flixer-text outline-none placeholder:text-flixer-muted/60"
           required
         />
         <template #trailing>
-          <button
-            class="grid size-10 shrink-0 place-items-center rounded-r text-flixer-muted transition-colors hover:text-flixer-accent focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-flixer-accent disabled:cursor-not-allowed"
+          <Button
+            class="grid size-10 shrink-0 place-items-center rounded-r border-0 bg-transparent p-0 text-flixer-muted transition-colors hover:bg-transparent hover:text-flixer-accent focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-flixer-accent disabled:cursor-not-allowed"
             type="button"
             :aria-label="isPasswordVisible ? t('auth.hidePassword') : t('auth.showPassword')"
             @click="isPasswordVisible = !isPasswordVisible"
           >
             <Icon :icon="isPasswordVisible ? 'lucide:eye-off' : 'lucide:eye'" class="size-4" aria-hidden="true" />
-          </button>
+          </Button>
         </template>
       </AuthField>
 
       <div v-if="canResend" class="text-xs">
-        <button
+        <Button
           type="button"
-          class="font-semibold text-flixer-accent underline-offset-4 hover:underline disabled:cursor-wait disabled:opacity-60"
+          class="h-auto border-0 bg-transparent p-0 font-semibold text-flixer-accent underline-offset-4 hover:bg-transparent hover:underline disabled:cursor-wait disabled:opacity-60"
           :disabled="isResending"
           @click="emit('resend')"
         >
           {{ isResending ? t('auth.sending') : t('auth.resendVerification') }}
-        </button>
+        </Button>
       </div>
 
-      <label v-if="biometricAvailable" class="flex cursor-pointer items-center gap-2.5 text-xs text-flixer-muted">
-        <input v-model="rememberBiometric" type="checkbox" class="size-4 rounded accent-flixer-accent" />
-        <span>{{ t('auth.enableBiometricLogin') }}</span>
-      </label>
+      <UiCheckbox v-if="biometricAvailable" v-model="rememberBiometric" :label="t('auth.enableBiometricLogin')" />
 
-      <button
-        class="mt-1 flex h-11 w-full items-center justify-center gap-2 rounded bg-gradient-to-r from-flixer-primary to-flixer-secondary text-sm font-semibold text-white shadow-sm transition hover:brightness-110 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-flixer-accent disabled:cursor-wait disabled:opacity-60"
+      <Button
+        class="mt-1 flex h-11 w-full items-center justify-center gap-2 rounded border-0 bg-gradient-to-r from-flixer-primary to-flixer-secondary text-sm font-semibold text-white shadow-sm transition hover:brightness-110 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-flixer-accent disabled:cursor-wait disabled:opacity-60"
         type="submit"
         :disabled="isSubmitting"
       >
         <span>{{ isSubmitting ? t('auth.signingIn') : t('auth.signInToFlixer') }}</span>
         <Icon v-if="!isSubmitting" icon="lucide:arrow-right" class="size-4" aria-hidden="true" />
         <span v-else class="size-4 animate-spin rounded-full border-2 border-white/40 border-t-white" aria-hidden="true"></span>
-      </button>
+      </Button>
     </form>
 
     <div v-if="hasSecondaryMethods" class="mt-5">
@@ -164,7 +164,7 @@ function handleSubmit() {
       </div>
 
       <div class="grid grid-cols-1 gap-2 sm:grid-cols-2">
-        <button
+        <Button
           v-if="biometricLoginAvailable"
           class="flex h-10 items-center justify-center gap-2 rounded border border-flixer-accent/40 bg-flixer-primary/10 px-3 text-xs font-medium text-flixer-text transition hover:bg-flixer-primary/20 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-flixer-accent disabled:cursor-wait disabled:opacity-60"
           type="button"
@@ -173,9 +173,9 @@ function handleSubmit() {
         >
           <Icon icon="lucide:fingerprint" class="size-4 shrink-0 text-flixer-accent" aria-hidden="true" />
           <span class="truncate">{{ t('auth.signInWithBiometrics') }}</span>
-        </button>
+        </Button>
 
-        <button
+        <Button
           v-if="passkeysSupported"
           class="flex h-10 items-center justify-center gap-2 rounded border border-flixer-border bg-flixer-background/60 px-3 text-xs font-medium text-flixer-text transition hover:border-flixer-accent/50 hover:bg-flixer-surface focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-flixer-accent disabled:cursor-wait disabled:opacity-60"
           type="button"
@@ -184,9 +184,9 @@ function handleSubmit() {
         >
           <Icon icon="lucide:key-round" class="size-4 shrink-0 text-flixer-muted" aria-hidden="true" />
           <span class="truncate">{{ t('auth.signInWithPasskey') }}</span>
-        </button>
+        </Button>
 
-        <button
+        <Button
           v-if="quickConnectEnabled && !oauthSignIn"
           class="flex h-10 items-center justify-center gap-2 rounded border border-flixer-border bg-flixer-background/60 px-3 text-xs font-medium text-flixer-text transition hover:border-flixer-accent/50 hover:bg-flixer-surface focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-flixer-accent disabled:cursor-wait disabled:opacity-60"
           type="button"
@@ -195,30 +195,30 @@ function handleSubmit() {
         >
           <Icon icon="lucide:monitor-smartphone" class="size-4 shrink-0 text-flixer-muted" aria-hidden="true" />
           <span class="truncate">{{ t('auth.quickConnectMenu') }}</span>
-        </button>
+        </Button>
       </div>
 
-      <button
+      <Button
         v-if="biometricLoginAvailable"
-        class="mt-2.5 block w-full text-center text-xs text-flixer-muted underline underline-offset-4 hover:text-flixer-text"
+        class="mt-2.5 flex h-auto w-full justify-center border-0 bg-transparent p-0 text-center text-xs font-normal text-flixer-muted underline underline-offset-4 hover:bg-transparent hover:text-flixer-text"
         type="button"
         :disabled="isSubmitting"
         @click="emit('forgetBiometric')"
       >
         {{ t('auth.forgetBiometricLogin') }}
-      </button>
+      </Button>
     </div>
 
     <div v-if="!oauthSignIn && !hideModeSwitch" class="mt-5 border-t border-flixer-border/70 pt-4 text-center text-xs text-flixer-muted">
       <span>{{ t('auth.newToFlixer') }}</span>
-      <button
-        class="ml-1.5 font-semibold text-flixer-accent underline-offset-4 hover:underline disabled:cursor-not-allowed disabled:opacity-50"
+      <Button
+        class="ml-1.5 inline-flex h-auto border-0 bg-transparent p-0 font-semibold text-flixer-accent underline-offset-4 hover:bg-transparent hover:underline disabled:cursor-not-allowed disabled:opacity-50"
         type="button"
         :disabled="registrationEnabled !== true"
         @click="emit('switchMode')"
       >
         {{ t('auth.createYourAccount') }}
-      </button>
+      </Button>
     </div>
 
     <output v-if="!oauthSignIn && !registrationStatusError && registrationEnabled === false" class="mt-3 block text-center text-xs leading-5 text-flixer-muted">

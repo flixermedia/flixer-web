@@ -1,3 +1,4 @@
+import { closeModalsByGroup } from '@kolirt/vue-modal'
 import type { Meta, StoryObj } from '@storybook/vue3-vite'
 import { createAgent } from '@ui-sdk/vue/agent'
 import { expect, mocked, userEvent, waitFor, within } from 'storybook/test'
@@ -12,6 +13,7 @@ const meta = {
     mocked(getUserWebhooks).mockResolvedValue({ available: true, hooks: [hook] })
     mocked(saveUserWebhook).mockImplementation(async (value, id) => ({ ...value, id: id ?? 'two' }))
     mocked(deleteUserWebhook).mockResolvedValue(undefined)
+    return async () => { await closeModalsByGroup('default', { ignoreGuard: true, instantExit: true }) }
   },
 } satisfies Meta<typeof UserWebhooksSection>
 export default meta
@@ -31,7 +33,7 @@ export const Manage: Story = {
     await userEvent.click(dialog.getByRole('button', { name: 'Save' }))
     await waitFor(() => expect(saveUserWebhook).toHaveBeenCalledWith({ name: 'Cinema', url: hook.url, enabled: true }, 'one'))
     await canvas.findByText('Cinema')
-    await waitFor(() => expect(body.queryByRole('dialog')).not.toBeInTheDocument())
+    await waitFor(() => expect(body.queryByRole('dialog')).not.toBeInTheDocument(), { timeout: 3000 })
     await userEvent.click(canvas.getByRole('button', { name: 'Delete: Cinema' }))
     const agent = createAgent()
     const denied = await agent.act({ steps: [{ ref: 'Confirm delete: Cinema', action: 'press' }] })
@@ -50,7 +52,7 @@ export const CreateAndCancel: Story = {
     let dialog = within(await body.findByRole('dialog', { name: 'Edit webhook' }))
     await userEvent.clear(dialog.getByLabelText('Name'))
     await userEvent.click(dialog.getByRole('button', { name: 'Cancel' }))
-    await waitFor(() => expect(body.queryByRole('dialog')).not.toBeInTheDocument())
+    await waitFor(() => expect(body.queryByRole('dialog')).not.toBeInTheDocument(), { timeout: 3000 })
     expect(canvas.getByText('Living room')).toBeVisible()
     expect(saveUserWebhook).not.toHaveBeenCalled()
 
@@ -64,7 +66,7 @@ export const CreateAndCancel: Story = {
     await userEvent.click(dialog.getByRole('button', { name: 'Create webhook' }))
     await waitFor(() => expect(saveUserWebhook).toHaveBeenCalledWith({ name: 'Lights', url: 'https://example.com/lights', enabled: true }, undefined))
     await canvas.findByText('Lights')
-    await waitFor(() => expect(body.queryByRole('dialog')).not.toBeInTheDocument())
+    await waitFor(() => expect(body.queryByRole('dialog')).not.toBeInTheDocument(), { timeout: 3000 })
   },
 }
 
@@ -79,12 +81,12 @@ export const SavingAndError: Story = {
     await userEvent.click(dialog.getByRole('button', { name: 'Save' }))
     await waitFor(() => expect(dialog.getByRole('button', { name: 'Cancel' })).toBeDisabled())
     await userEvent.keyboard('{Escape}')
-    expect(body.getByRole('dialog', { name: 'Edit webhook' })).toBeVisible()
+    await waitFor(() => expect(body.getByRole('dialog', { name: 'Edit webhook' })).toBeVisible())
     rejectSave(new Error('Save failed'))
     await waitFor(() => expect(dialog.getByRole('button', { name: 'Save' })).toBeEnabled())
     expect(dialog.getByLabelText('Name')).toHaveValue('Living room')
     await userEvent.click(dialog.getByRole('button', { name: 'Cancel' }))
-    await waitFor(() => expect(body.queryByRole('dialog')).not.toBeInTheDocument())
+    await waitFor(() => expect(body.queryByRole('dialog')).not.toBeInTheDocument(), { timeout: 3000 })
   },
 }
 

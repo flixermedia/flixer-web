@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { Button } from '@ui-sdk/vue/button'
 import { onMounted, ref } from 'vue'
 import {
   disconnectCloud,
@@ -102,16 +103,16 @@ onMounted(load)
   >
     <template #actions>
       <template v-if="status?.connected">
-        <button type="button" :class="secondaryButton" :disabled="isLoading || isBusy" @click="syncNow">
+        <Button type="button" :class="secondaryButton" :disabled="isLoading || isBusy" @click="syncNow">
           Sync now
-        </button>
-        <button type="button" :class="dangerButton" :disabled="isLoading || isBusy" @click="disconnect">
+        </Button>
+        <Button type="button" :class="dangerButton" :disabled="isLoading || isBusy" @click="disconnect">
           Disconnect
-        </button>
+        </Button>
       </template>
-      <button v-else type="button" :class="primaryButton" :disabled="isLoading || isBusy" @click="connect">
+      <Button v-else type="button" :class="primaryButton" :disabled="isLoading || isBusy" @click="connect">
         Connect flixer.dev Account
-      </button>
+      </Button>
     </template>
 
     <AdminSkeleton v-if="isLoading" variant="fields" :rows="2" />

@@ -56,7 +56,8 @@ export const FormInteraction: Story = {
 		await expect(entries.some((entry) => entry.label === "Connect and Save" || entry.label === "Password")).toBe(false);
 
 		await userEvent.type(name, "  Archive  ");
-		await userEvent.selectOptions(form.getByRole("combobox", { name: "Protocol" }), "nfs");
+		await userEvent.click(form.getByRole("combobox", { name: "Protocol" }));
+		await userEvent.click(await page.findByRole("option", { name: "NFS" }));
 		await expect(form.queryByRole("checkbox")).not.toBeInTheDocument();
 		await userEvent.type(form.getByRole("textbox", { name: "Server" }), "nas.local");
 		await userEvent.type(form.getByRole("textbox", { name: "NFS export path" }), "/exports/archive{Enter}");

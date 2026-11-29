@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { Button } from "@ui-sdk/vue/button";
 import { computed, ref, watch } from "vue";
 import { useI18n } from "vue-i18n";
 import { useRoute, useRouter } from "vue-router";
@@ -81,40 +82,40 @@ const playbackPages = [
 						<p class="mt-1 text-sm text-flixer-muted">{{ t("settings.subtitle") }}</p>
 					</div>
 				</div>
-				<button v-if="isNativeApp()" type="button" class="inline-flex items-center gap-2 rounded border border-flixer-border bg-white/5 px-4 py-2.5 text-sm font-medium text-flixer-text transition hover:border-white/20 hover:bg-white/10 focus-visible:outline focus-visible:outline-2 focus-visible:outline-flixer-accent" @click="router.push({ name: 'connect' })">
+				<Button v-if="isNativeApp()" type="button" class="inline-flex h-auto items-center gap-2 rounded border border-flixer-border bg-white/5 px-4 py-2.5 text-sm font-medium text-flixer-text transition hover:border-white/20 hover:bg-white/10 focus-visible:outline focus-visible:outline-2 focus-visible:outline-flixer-accent" @click="router.push({ name: 'connect' })">
 					<Icon icon="lucide:server" class="size-4" aria-hidden="true" />
 					{{ t("native.changeServer") }}
-				</button>
+				</Button>
 			</header>
 
 			<div class="grid min-w-0 gap-5 lg:grid-cols-[15rem_minmax(0,1fr)] lg:items-start">
 				<nav class="admin-card min-w-0 p-2 lg:sticky lg:top-20" :aria-label="t('settings.title')">
 					<div class="lg:hidden">
 						<div class="flex gap-1 overflow-x-auto" role="tablist" :aria-label="t('settings.title')">
-							<button v-for="tab in tabs" :key="tab.id" type="button" role="tab" class="flex h-11 shrink-0 items-center gap-2 rounded px-3 text-sm font-medium focus-visible:outline focus-visible:outline-2 focus-visible:outline-flixer-accent" :class="activeTab === tab.id ? 'bg-flixer-primary/20 text-white' : 'text-flixer-text/70'" :aria-selected="activeTab === tab.id" aria-controls="settings-panel" @click="tab.id === 'defaultPlayback' ? playbackTab = 'options' : selectTab(tab.id)">
+							<Button v-for="tab in tabs" :key="tab.id" type="button" role="tab" class="flex h-11 shrink-0 items-center gap-2 rounded border-0 bg-transparent px-3 text-sm font-medium hover:bg-white/5 focus-visible:outline focus-visible:outline-2 focus-visible:outline-flixer-accent" :class="activeTab === tab.id ? 'bg-flixer-primary/20 text-white hover:bg-flixer-primary/20' : 'text-flixer-text/70'" :aria-selected="activeTab === tab.id" aria-controls="settings-panel" @click="tab.id === 'defaultPlayback' ? playbackTab = 'options' : selectTab(tab.id)">
 								<Icon :icon="tabIcons[tab.id] ?? 'lucide:settings-2'" class="size-4 shrink-0" aria-hidden="true" /><span class="whitespace-nowrap">{{ tab.label }}</span>
-							</button>
+							</Button>
 						</div>
 						<div v-if="activeTab === 'defaultPlayback'" class="mt-1 flex gap-1 overflow-x-auto border-t border-flixer-border/20 pt-1" :aria-label="t('playbackTabs.title')">
-							<button v-for="entry in playbackPages" :key="entry.id" type="button" class="flex h-8 shrink-0 items-center gap-2 rounded border px-3 text-xs focus-visible:outline focus-visible:outline-2 focus-visible:outline-flixer-accent" :class="playbackTab === entry.id ? 'border-flixer-accent/25 bg-flixer-primary/20 text-white' : 'border-transparent text-flixer-text/70'" :aria-current="playbackTab === entry.id ? 'page' : undefined" @click="playbackTab = entry.id"><Icon :icon="entry.icon" class="size-3.5 shrink-0" aria-hidden="true" />{{ t(`playbackTabs.${entry.id}`) }}</button>
+							<Button v-for="entry in playbackPages" :key="entry.id" type="button" class="flex h-8 shrink-0 items-center gap-2 rounded border bg-transparent px-3 text-xs font-normal hover:bg-white/5 focus-visible:outline focus-visible:outline-2 focus-visible:outline-flixer-accent" :class="playbackTab === entry.id ? 'border-flixer-accent/25 bg-flixer-primary/20 text-white' : 'border-transparent text-flixer-text/70'" :aria-current="playbackTab === entry.id ? 'page' : undefined" @click="playbackTab = entry.id"><Icon :icon="entry.icon" class="size-3.5 shrink-0" aria-hidden="true" />{{ t(`playbackTabs.${entry.id}`) }}</Button>
 						</div>
 					</div>
 					<div class="hidden space-y-1 lg:block">
 						<div v-for="tab in tabs" :key="tab.id">
-							<button v-if="tab.id === 'defaultPlayback'" type="button" class="group flex min-h-11 w-full items-center gap-3 rounded px-3 py-2.5 text-left text-sm font-medium text-flixer-text/70 hover:bg-white/5 hover:text-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-flixer-accent" :class="activeTab === tab.id ? 'text-white' : ''" :aria-expanded="playbackOpen" aria-controls="settings-playback-pages" @click="playbackOpen = !playbackOpen">
+							<Button v-if="tab.id === 'defaultPlayback'" type="button" class="group flex h-auto min-h-11 w-full justify-start gap-3 rounded border-0 bg-transparent px-3 py-2.5 text-left text-sm font-medium text-flixer-text/70 hover:bg-white/5 hover:text-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-flixer-accent" :class="activeTab === tab.id ? 'text-white' : ''" :aria-expanded="playbackOpen" aria-controls="settings-playback-pages" @click="playbackOpen = !playbackOpen">
 								<span class="grid size-8 shrink-0 place-items-center rounded" :class="activeTab === tab.id ? 'bg-flixer-primary/30 text-flixer-accent' : 'text-flixer-muted group-hover:text-white'"><Icon :icon="tabIcons[tab.id]" class="size-4" aria-hidden="true" /></span>
 								<span class="min-w-0 flex-1 truncate">{{ tab.label }}</span><Icon icon="lucide:chevron-down" class="size-4 shrink-0 transition-transform motion-reduce:transition-none" :class="playbackOpen ? 'rotate-180' : ''" aria-hidden="true" />
-							</button>
+							</Button>
 							<Transition name="settings-subnav">
 								<div v-if="tab.id === 'defaultPlayback' && playbackOpen" id="settings-playback-pages" class="overflow-hidden">
 									<ul class="ml-5 mt-1 grid gap-1 border-l border-flixer-border/50 pl-3">
-										<li v-for="entry in playbackPages" :key="entry.id"><button type="button" class="flex h-9 w-full items-center gap-2.5 rounded border px-3 text-left text-sm focus-visible:outline focus-visible:outline-2 focus-visible:outline-flixer-accent" :class="activeTab === 'defaultPlayback' && playbackTab === entry.id ? 'border-flixer-accent/25 bg-flixer-primary/20 text-white' : 'border-transparent text-flixer-text/70 hover:bg-white/5 hover:text-white'" :aria-current="activeTab === 'defaultPlayback' && playbackTab === entry.id ? 'page' : undefined" @click="playbackTab = entry.id"><Icon :icon="entry.icon" class="size-4 shrink-0 opacity-80" aria-hidden="true" /><span class="truncate">{{ t(`playbackTabs.${entry.id}`) }}</span></button></li>
+										<li v-for="entry in playbackPages" :key="entry.id"><Button type="button" class="flex h-9 w-full justify-start gap-2.5 rounded border bg-transparent px-3 text-left text-sm font-normal focus-visible:outline focus-visible:outline-2 focus-visible:outline-flixer-accent" :class="activeTab === 'defaultPlayback' && playbackTab === entry.id ? 'border-flixer-accent/25 bg-flixer-primary/20 text-white hover:bg-flixer-primary/20' : 'border-transparent text-flixer-text/70 hover:bg-white/5 hover:text-white'" :aria-current="activeTab === 'defaultPlayback' && playbackTab === entry.id ? 'page' : undefined" @click="playbackTab = entry.id"><Icon :icon="entry.icon" class="size-4 shrink-0 opacity-80" aria-hidden="true" /><span class="truncate">{{ t(`playbackTabs.${entry.id}`) }}</span></Button></li>
 									</ul>
 								</div>
 							</Transition>
-							<button v-if="tab.id !== 'defaultPlayback'" type="button" class="group flex min-h-11 w-full items-center gap-3 rounded px-3 py-2.5 text-left text-sm font-medium transition focus-visible:outline focus-visible:outline-2 focus-visible:outline-flixer-accent" :class="activeTab === tab.id ? 'bg-flixer-primary/20 text-white shadow-inner shadow-white/5' : 'text-flixer-text/70 hover:bg-white/5 hover:text-white'" :aria-current="activeTab === tab.id ? 'page' : undefined" @click="selectTab(tab.id)">
+							<Button v-if="tab.id !== 'defaultPlayback'" type="button" class="group flex h-auto min-h-11 w-full justify-start gap-3 rounded border-0 bg-transparent px-3 py-2.5 text-left text-sm font-medium transition focus-visible:outline focus-visible:outline-2 focus-visible:outline-flixer-accent" :class="activeTab === tab.id ? 'bg-flixer-primary/20 text-white shadow-inner shadow-white/5 hover:bg-flixer-primary/20' : 'text-flixer-text/70 hover:bg-white/5 hover:text-white'" :aria-current="activeTab === tab.id ? 'page' : undefined" @click="selectTab(tab.id)">
 								<span class="grid size-8 shrink-0 place-items-center rounded" :class="activeTab === tab.id ? 'bg-flixer-primary/30 text-flixer-accent' : 'text-flixer-muted transition group-hover:text-white'"><Icon :icon="tabIcons[tab.id] ?? 'lucide:settings-2'" class="size-4" aria-hidden="true" /></span><span class="min-w-0 flex-1 truncate">{{ tab.label }}</span><Icon v-if="activeTab === tab.id" icon="lucide:chevron-right" class="size-4" aria-hidden="true" />
-							</button>
+							</Button>
 						</div>
 					</div>
 				</nav>
