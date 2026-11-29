@@ -31,7 +31,7 @@ const domain = ref(props.share?.domain ?? '')
 const region = ref(props.share?.region ?? 'us-east-1')
 const password = ref('')
 const readOnly = ref(props.share?.readOnly ?? true)
-const inputClass = 'h-auto rounded border border-flixer-border bg-flixer-background px-3 py-1.5 text-sm text-flixer-text'
+const inputClass = 'h-11 w-full rounded border border-flixer-border bg-flixer-surface/50 px-3.5 text-sm text-flixer-text outline-none placeholder:text-flixer-muted/70 focus:border-flixer-accent/60'
 
 const protocols: Array<{ value: NetworkShareProtocol; label: string }> = [
   { value: 'smb', label: 'SMB' },
@@ -88,24 +88,24 @@ async function save() {
       <form class="flixer-modal-form mt-5" @submit.prevent="save">
         <div class="flixer-modal-form-body gap-4">
           <div class="grid gap-3 sm:grid-cols-2">
-            <Field class="flex flex-col gap-1 text-xs text-flixer-muted">
-              <FieldLabel class="text-xs font-normal text-flixer-muted">{{ t('admin.networkShares.name') }}</FieldLabel>
+            <Field class="flex flex-col gap-2 text-xs text-flixer-muted">
+              <FieldLabel class="text-xs font-semibold text-flixer-muted">{{ t('admin.networkShares.name') }}</FieldLabel>
               <Input v-model="name" maxlength="100" required :placeholder="t('admin.networkShares.namePlaceholder')" :class="inputClass" />
             </Field>
-            <Field class="flex flex-col gap-1 text-xs text-flixer-muted">
-              <FieldLabel class="text-xs font-normal text-flixer-muted">{{ t('admin.networkShares.protocol') }}</FieldLabel>
+            <Field class="flex flex-col gap-2 text-xs text-flixer-muted">
+              <FieldLabel class="text-xs font-semibold text-flixer-muted">{{ t('admin.networkShares.protocol') }}</FieldLabel>
               <UiSelect v-model="protocol" :options="protocols" :aria-label="t('admin.networkShares.protocol')" @update:model-value="onProtocolChange" />
             </Field>
-            <Field class="flex flex-col gap-1 text-xs text-flixer-muted">
-              <FieldLabel class="text-xs font-normal text-flixer-muted">{{ protocol === 'webdav' || protocol === 's3' ? t('admin.networkShares.endpoint') : t('admin.networkShares.host') }}</FieldLabel>
+            <Field class="flex flex-col gap-2 text-xs text-flixer-muted">
+              <FieldLabel class="text-xs font-semibold text-flixer-muted">{{ protocol === 'webdav' || protocol === 's3' ? t('admin.networkShares.endpoint') : t('admin.networkShares.host') }}</FieldLabel>
               <Input v-model="host" maxlength="255" required autocapitalize="none" :placeholder="protocol === 'smb' ? t('admin.networkShares.hostPlaceholder') : protocol === 'nfs' ? 'nas.local' : protocol === 'webdav' ? 'https://dav.example.com' : 'http://minio.local:9000'" :class="inputClass" />
             </Field>
-            <Field class="flex flex-col gap-1 text-xs text-flixer-muted">
-              <FieldLabel class="text-xs font-normal text-flixer-muted">{{ protocol === 'nfs' ? t('admin.networkShares.nfsExport') : protocol === 'webdav' ? t('admin.networkShares.remotePath') : protocol === 's3' ? t('admin.networkShares.bucketPath') : t('admin.networkShares.share') }}</FieldLabel>
+            <Field class="flex flex-col gap-2 text-xs text-flixer-muted">
+              <FieldLabel class="text-xs font-semibold text-flixer-muted">{{ protocol === 'nfs' ? t('admin.networkShares.nfsExport') : protocol === 'webdav' ? t('admin.networkShares.remotePath') : protocol === 's3' ? t('admin.networkShares.bucketPath') : t('admin.networkShares.share') }}</FieldLabel>
               <Input v-model="shareName" maxlength="255" required autocapitalize="none" :placeholder="protocol === 'nfs' ? '/exports/media' : protocol === 'webdav' ? '/remote.php/dav/files/user' : protocol === 's3' ? 'movies/library' : t('admin.networkShares.sharePlaceholder')" :class="inputClass" />
             </Field>
-            <Field v-if="protocol !== 'nfs'" class="flex flex-col gap-1 text-xs text-flixer-muted">
-              <FieldLabel class="text-xs font-normal text-flixer-muted">{{ protocol === 's3' ? t('admin.networkShares.accessKey') : t('admin.networkShares.username') }}</FieldLabel>
+            <Field v-if="protocol !== 'nfs'" class="flex flex-col gap-2 text-xs text-flixer-muted">
+              <FieldLabel class="text-xs font-semibold text-flixer-muted">{{ protocol === 's3' ? t('admin.networkShares.accessKey') : t('admin.networkShares.username') }}</FieldLabel>
               <Input v-model="username" maxlength="255" autocomplete="off" autocapitalize="none" :required="protocol === 's3'" :class="inputClass" />
               <FieldDescription v-if="protocol === 'smb'" class="text-xs text-flixer-muted">{{ t('admin.networkShares.usernameHint') }}</FieldDescription>
             </Field>
@@ -119,12 +119,12 @@ async function save() {
               :required="protocol === 's3' && (!share || share.protocol !== 's3' || !share.hasPassword)"
               :placeholder="share?.hasPassword && share.protocol === protocol ? t('admin.networkShares.passwordKeep') : ''"
             />
-            <Field v-if="protocol === 'smb'" class="flex flex-col gap-1 text-xs text-flixer-muted">
-              <FieldLabel class="text-xs font-normal text-flixer-muted">{{ t('admin.networkShares.domain') }}</FieldLabel>
+            <Field v-if="protocol === 'smb'" class="flex flex-col gap-2 text-xs text-flixer-muted">
+              <FieldLabel class="text-xs font-semibold text-flixer-muted">{{ t('admin.networkShares.domain') }}</FieldLabel>
               <Input v-model="domain" maxlength="64" autocomplete="off" autocapitalize="none" :class="inputClass" />
             </Field>
-            <Field v-if="protocol === 's3'" class="flex flex-col gap-1 text-xs text-flixer-muted">
-              <FieldLabel class="text-xs font-normal text-flixer-muted">{{ t('admin.networkShares.region') }}</FieldLabel>
+            <Field v-if="protocol === 's3'" class="flex flex-col gap-2 text-xs text-flixer-muted">
+              <FieldLabel class="text-xs font-semibold text-flixer-muted">{{ t('admin.networkShares.region') }}</FieldLabel>
               <Input v-model="region" maxlength="64" autocapitalize="none" placeholder="us-east-1" :class="inputClass" />
             </Field>
           </div>
