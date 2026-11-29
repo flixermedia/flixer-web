@@ -45,6 +45,8 @@ const config = ref<Record<string, ConfigField>>({})
 const loaded = reactive<Record<string, string>>({})
 const values = reactive<Record<Field, string>>({ databaseUrl: '', redisUrl: '', indexerUrl: '', streamerInternalUrl: '', streamerPublicUrl: '', meilisearchUrl: '', aiUrl: '' })
 const busy = ref<Target | null>(null)
+const resyncingAll = ref(false)
+const statuses = reactive<Record<Target, 'checking' | 'online' | 'offline' | null>>({ database: null, redis: null, indexer: null, streamer: null, meilisearch: null, ai: null })
 const results = reactive<Record<Target, { ok: boolean; text: string } | null>>({ database: null, redis: null, indexer: null, streamer: null, meilisearch: null, ai: null })
 const transfer = ref<DatabaseTransferStatus | null>(null)
 let transferTimer: ReturnType<typeof setTimeout> | undefined
@@ -67,8 +69,70 @@ async function load() {
   }
 }
 
-onMounted(load)
-onMounted(() => void refreshTransfer())
+async function checkTarget(target: { id: Target; entries: Entry[] }) {
+  if (target.id === 'database') {
+    statuses.database = 'checking'
+    const [err] = await catchError(getDatabaseTransferStatus())
+    statuses.database = err ? 'offline' : 'online'
+    return
+  }
+  const hasAddress = target.entries.some((entry) => !entry.optional && (values[entry.field].trim() !== '' || config.value[entry.field]?.set))
+  if (!hasAddress) {
+    statuses[target.id] = null
+    return
+  }
+  if (!ready(target)) {
+    statuses[target.id] = config.value[target.entries[0]!.field]?.set ? 'online' : null
+    return
+  }
+  statuses[target.id] = 'checking'
+  const [testError, tested] = await catchError(testStep(target.id, body(target.entries)))
+  if (testError || !tested.ok) {
+    statuses[target.id] = 'offline'
+    results[target.id] = {
+      ok: false,
+      text: testError ? describeFailure(testError, t('admin.connections.failed')).message : (tested.message || t('setup.connectionFailed')),
+    }
+    return
+  }
+  statuses[target.id] = 'online'
+}
+
+async function resyncAll() {
+  if (resyncingAll.value) return
+  resyncingAll.value = true
+  try {
+    await load()
+    await refreshTransfer()
+    await Promise.all(targets.map((target) => checkTarget(target)))
+  } finally {
+    resyncingAll.value = false
+  }
+}
+
+async function resyncTarget(target: { id: Target; entries: Entry[] }) {
+  if (busy.value !== null) return
+  busy.value = target.id
+  results[target.id] = null
+  try {
+    await load()
+    if (target.id === 'database') {
+      await refreshTransfer()
+    }
+    await checkTarget(target)
+    if (statuses[target.id] === 'online') {
+      results[target.id] = { ok: true, text: t('setup.connectionOk') }
+    }
+  } finally {
+    busy.value = null
+  }
+}
+
+onMounted(async () => {
+  await load()
+  await refreshTransfer()
+  await Promise.all(targets.map((target) => checkTarget(target)))
+})
 onBeforeUnmount(() => clearTimeout(transferTimer))
 
 async function refreshTransfer() {
@@ -118,13 +182,16 @@ async function run(target: { id: Target; entries: Entry[] }, save: boolean) {
     const [testError, tested] = await catchError(testStep(target.id, payload))
     if (testError) {
       const failure = describeFailure(testError, t('admin.connections.failed'))
+      statuses[target.id] = 'offline'
       results[target.id] = { ok: false, text: target.entries.map((entry) => failure.fields[entry.field]).find(Boolean) || failure.message }
       return
     }
     if (!tested.ok) {
+      statuses[target.id] = 'offline'
       results[target.id] = { ok: false, text: tested.message || t('setup.connectionFailed') }
       return
     }
+    statuses[target.id] = 'online'
     if (!save) {
       results[target.id] = { ok: true, text: t('setup.connectionOk') }
       return
@@ -180,14 +247,44 @@ async function restoreWrites() {
 
 <template>
   <div class="grid gap-6">
+    <div class="flex items-center justify-end">
+      <UiButton type="button" variant="outline" size="xs" :disabled="resyncingAll || busy !== null" @click="resyncAll">
+        {{ resyncingAll ? t('admin.connections.resyncing') : t('admin.connections.resyncAll') }}
+      </UiButton>
+    </div>
     <AdminSection v-for="target in targets" :key="target.id" :title="t(`admin.connections.panels.${target.id}.title`)" :description="t(`admin.connections.panels.${target.id}.description`)">
+      <template #actions>
+        <div class="flex items-center gap-2">
+          <span
+            v-if="statuses[target.id]"
+            class="inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-xs font-medium"
+            :class="statuses[target.id] === 'online' ? 'bg-emerald-500/15 text-emerald-300' : statuses[target.id] === 'offline' ? 'bg-red-500/15 text-red-300' : 'bg-white/10 text-flixer-muted'"
+          >
+            <span
+              class="h-1.5 w-1.5 rounded-full"
+              :class="statuses[target.id] === 'online' ? 'bg-emerald-400' : statuses[target.id] === 'offline' ? 'bg-red-400' : 'bg-flixer-muted'"
+            />
+            {{ t(`admin.connections.${statuses[target.id]}`) }}
+          </span>
+          <UiButton
+            v-if="statuses[target.id] === 'offline'"
+            type="button"
+            variant="outline"
+            size="xs"
+            :disabled="busy !== null || resyncingAll"
+            @click="resyncTarget(target)"
+          >
+            {{ busy === target.id ? t('admin.connections.resyncing') : t('admin.connections.resync') }}
+          </UiButton>
+        </div>
+      </template>
       <label v-for="entry in target.entries" :key="entry.field" class="mt-2 block text-xs text-flixer-muted first:mt-0">
         {{ t(entry.label) }}
         <Input v-model.trim="values[entry.field]" type="text" autocomplete="off" spellcheck="false" :placeholder="placeholder(entry)" :disabled="locked(target) || busy !== null" :class="inputClass" />
         <span class="mt-1 block">{{ hint(entry) }}</span>
       </label>
       <div class="mt-2 flex flex-wrap items-center gap-2">
-        <UiButton type="button" variant="outline" size="xs" :disabled="!ready(target) || locked(target) || busy !== null" @click="run(target, false)">{{ t('admin.connections.test') }}</UiButton>
+        <UiButton type="button" variant="outline" size="xs" :disabled="(!ready(target) && !locked(target)) || busy !== null" @click="resyncTarget(target)">{{ t('admin.connections.test') }}</UiButton>
         <UiButton type="button" variant="primary" size="xs" :disabled="!ready(target) || locked(target) || busy !== null || (target.id === 'database' && (transfer?.sourceLocked || ['running', 'interrupted', 'completed'].includes(transfer?.state ?? 'idle')))" @click="run(target, true)">{{ t('admin.connections.save') }}</UiButton>
         <span v-if="results[target.id]" class="text-xs" :class="results[target.id]!.ok ? 'text-emerald-300' : 'text-red-300'">{{ results[target.id]!.text }}</span>
       </div>
