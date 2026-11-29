@@ -1,6 +1,7 @@
 import { computed, readonly, ref } from "vue";
 import { AUTH_TOKEN_CHANGED_EVENT, getAccessToken } from "../api";
 import { buildApiWebSocketUrl } from "../platform/serverConnection";
+import { randomUuid } from "../utils/randomUuid";
 
 export interface RemotePlaybackState {
 	kind: "audio" | "video";
@@ -48,17 +49,6 @@ let reconnectTimer: ReturnType<typeof setTimeout> | undefined;
 let attempts = 0;
 let started = false;
 let desiredState: RemotePlaybackState | null = null;
-
-function randomUuid(): string {
-	if (typeof crypto !== "undefined" && typeof crypto.randomUUID === "function") {
-		return crypto.randomUUID();
-	}
-	const bytes = crypto.getRandomValues(new Uint8Array(16));
-	bytes[6] = (bytes[6]! & 0x0f) | 0x40;
-	bytes[8] = (bytes[8]! & 0x3f) | 0x80;
-	const hex = Array.from(bytes, (b) => b.toString(16).padStart(2, "0")).join("");
-	return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20)}`;
-}
 
 function getClientId(): string {
 	const key = "flixer.remoteClientId";

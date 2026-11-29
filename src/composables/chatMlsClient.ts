@@ -1,3 +1,4 @@
+import { randomUuid } from "../utils/randomUuid";
 import axios from "axios";
 import {
 	acknowledgeChatMlsWelcome,
@@ -99,7 +100,7 @@ export interface ChatMlsDecryptionResult {
 }
 
 function randomId(): string {
-	return crypto.randomUUID();
+	return randomUuid();
 }
 
 function parseLocalDevice(serialized: string): LocalDeviceRecord {

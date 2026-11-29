@@ -1,3 +1,4 @@
+import { randomUuid } from "../utils/randomUuid";
 import { computed, effectScope, ref, shallowRef, watch } from 'vue'
 import axios from 'axios'
 import { claimPartyCallKeyPackage, getPartyCallIce, getPartyCallKeyPackages, type ChatCallIceConfig } from '../api'
@@ -200,7 +201,7 @@ async function connectTo(peerId: string): Promise<void> {
       return
     }
     const link: Link = {
-      id: crypto.randomUUID(),
+      id: randomUuid(),
       peerId,
       initiator: true,
       group,

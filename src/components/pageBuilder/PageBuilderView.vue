@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { randomUuid } from "../../utils/randomUuid";
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { onBeforeRouteLeave, useRoute, useRouter } from 'vue-router'
@@ -441,7 +442,7 @@ function buildBlock(type: Exclude<PageBlockType, 'auth'>, droppedPos?: PagePosit
     const desktop = droppedPos && preview.value === 'desktop' ? droppedPos : defaultPagePosition(blocks, index, 'desktop')
     const mobile = droppedPos && preview.value === 'mobile' ? droppedPos : defaultPagePosition(blocks, index, 'mobile')
     if (type === 'hero' || type === 'media-row') desktop.width = droppedPos ? desktop.width : 100
-    const block: PageBlock = { id: crypto.randomUUID(), type, text: '', image: null, position: { desktop, mobile } }
+    const block: PageBlock = { id: randomUuid(), type, text: '', image: null, position: { desktop, mobile } }
     if (type === 'columns') block.columns = [[], []]
     if (type === 'button' || type === 'card' || type === 'video' || type === 'hero') block.href = ''
     if (type === 'card' || type === 'hero') block.description = ''
@@ -467,7 +468,7 @@ function createCustomForm() {
     const fields: AuthField[] = ['username', 'password', 'email', 'displayName', 'submit', 'switch', 'passkey', 'quickConnect', 'providers', 'resend']
     const startY = Math.min(4200, blocks[index]?.position?.desktop.y ?? index * 180)
     const mobileY = Math.min(4200, blocks[index]?.position?.mobile.y ?? index * 180)
-    const elements: PageBlock[] = fields.map((field, fieldIndex) => ({ id: crypto.randomUUID(), type: 'auth-field', field, text: '', image: null, position: { desktop: { x: 25, y: startY + fieldIndex * 85, width: 50 }, mobile: { x: 5, y: mobileY + fieldIndex * 85, width: 90 } } }))
+    const elements: PageBlock[] = fields.map((field, fieldIndex) => ({ id: randomUuid(), type: 'auth-field', field, text: '', image: null, position: { desktop: { x: 25, y: startY + fieldIndex * 85, width: 50 }, mobile: { x: 5, y: mobileY + fieldIndex * 85, width: 90 } } }))
     blocks.splice(index, 1, ...elements)
     page.value.draft.layout = 'free'
     selectedBlock.value = elements[0]!.id
@@ -475,7 +476,7 @@ function createCustomForm() {
 function addAuthField(field: AuthField) {
     if (!page.value || page.value.draft.blocks.length >= 20 || page.value.draft.blocks.some((block) => block.type === 'auth-field' && block.field === field)) return
     const index = page.value.draft.blocks.length
-    const block: PageBlock = { id: crypto.randomUUID(), type: 'auth-field', field, text: '', image: null, position: { desktop: defaultPagePosition(page.value.draft.blocks, index, 'desktop'), mobile: defaultPagePosition(page.value.draft.blocks, index, 'mobile') } }
+    const block: PageBlock = { id: randomUuid(), type: 'auth-field', field, text: '', image: null, position: { desktop: defaultPagePosition(page.value.draft.blocks, index, 'desktop'), mobile: defaultPagePosition(page.value.draft.blocks, index, 'mobile') } }
     page.value.draft.blocks.push(block)
     selectedBlock.value = block.id
 }
@@ -503,7 +504,7 @@ function duplicateBlock(id: string) {
     const index = blocks?.findIndex((block) => block.id === id) ?? -1
     if (!blocks || index < 0 || blocks[index]?.type === 'auth') return
     const copy = JSON.parse(JSON.stringify(blocks[index])) as PageBlock
-    const assignIds = (block: PageBlock) => { block.id = crypto.randomUUID(); block.columns?.flat().forEach(assignIds) }
+    const assignIds = (block: PageBlock) => { block.id = randomUuid(); block.columns?.flat().forEach(assignIds) }
     assignIds(copy)
     if (copy.position) {
         copy.position.desktop.y = Math.min(5000, copy.position.desktop.y + 32)
@@ -523,7 +524,7 @@ function insertTemplate() {
     const template = templates.value.find((entry) => entry.id === selectedTemplate.value)
     if (!page.value || !template || page.value.draft.blocks.length >= 20) return
     const copy = JSON.parse(JSON.stringify(template.block)) as PageBlock
-    const assignIds = (block: PageBlock) => { block.id = crypto.randomUUID(); block.columns?.flat().forEach(assignIds) }
+    const assignIds = (block: PageBlock) => { block.id = randomUuid(); block.columns?.flat().forEach(assignIds) }
     assignIds(copy)
     const index = page.value.draft.blocks.length
     copy.position = { desktop: defaultPagePosition(page.value.draft.blocks, index, 'desktop'), mobile: defaultPagePosition(page.value.draft.blocks, index, 'mobile') }

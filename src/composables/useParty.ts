@@ -1,3 +1,4 @@
+import { randomUuid } from "../utils/randomUuid";
 import { computed, ref, shallowRef, watch } from 'vue'
 import { openModal } from '@kolirt/vue-modal'
 import { createParty, endParty, getAccessToken, type PartyChatMessage, type PartySnapshot, type SocialItem } from '../api'
@@ -337,7 +338,7 @@ function sendCommand(action: PartyAudioCommand['action'], values: { itemId?: str
     notify.info(t('party.reconnecting'))
     return false
   }
-  send({ type: 'command', commandId: crypto.randomUUID(), action, ...values })
+  send({ type: 'command', commandId: randomUuid(), action, ...values })
   return true
 }
 

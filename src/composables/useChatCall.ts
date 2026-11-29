@@ -1,3 +1,4 @@
+import { randomUuid } from "../utils/randomUuid";
 import { computed, ref, shallowRef, watch } from 'vue'
 import { getChatCallIce, getChatConversation, postChatCallLog, type ChatCallIceConfig } from '../api'
 import { decryptChatMlsMessage, encryptChatMlsMessage, type ChatMlsGroup } from './chatMls'
@@ -92,7 +93,7 @@ function notifyOtherTabsCallHandled(callId: string): void {
   }
 }
 
-const TAB_ID = typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function' ? crypto.randomUUID() : Math.random().toString(36).slice(2)
+const TAB_ID = typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function' ? randomUuid() : Math.random().toString(36).slice(2)
 const RING_LOCK_KEY = 'flixer:call-ring-owner'
 const RING_LOCK_TTL_MS = 4_500
 
@@ -553,7 +554,7 @@ async function startCall(conversationId: string, video: boolean, label: string):
     withVideo.value = media.video
     const { group, invite, deviceId } = await createChatCallGroup(userId, conversationId)
     const call: Call = {
-      id: crypto.randomUUID(),
+      id: randomUuid(),
       conversationId,
       role: 'caller',
       group,
