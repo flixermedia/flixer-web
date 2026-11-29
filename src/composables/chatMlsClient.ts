@@ -1,4 +1,5 @@
 import { randomUuid } from "../utils/randomUuid";
+import { isWebCryptoAvailable } from "../utils/webCrypto";
 import axios from "axios";
 import {
 	acknowledgeChatMlsWelcome,
@@ -307,6 +308,7 @@ function startPackageReserveWatcher(userId: string) {
 }
 
 export async function initializeChatMlsDevice(userId: string): Promise<LocalDeviceRecord | null> {
+	if (!isWebCryptoAvailable()) return null;
 	if (!encryptionStatus || Date.now() - encryptionStatusCheckedAt > 60_000) {
 		encryptionStatusCheckedAt = Date.now();
 		encryptionStatus = getChatEncryptionStatus().catch((error: unknown) => {

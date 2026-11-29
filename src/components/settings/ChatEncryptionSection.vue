@@ -8,6 +8,7 @@ import { getChatEncryptionStatus, getChatMlsDevices, revokeChatMlsDevice, type C
 import { ChatMlsDeviceUnavailableError, exportChatMlsHistory, importChatMlsHistory, initializeChatMlsDevice, syncChatMlsHistoryBackup } from '../../composables/chatMlsClient'
 import { confirmAction } from '../../composables/confirm'
 import { describeRequestError, useProfile } from '../../composables/useProfile'
+import { isWebCryptoAvailable } from '../../utils/webCrypto'
 
 const { t } = useI18n()
 const { profile, load: loadProfile } = useProfile()
@@ -35,9 +36,10 @@ async function load() {
   error.value = ''
   try {
     const status = await getChatEncryptionStatus()
-    enabled.value = status.supported
+    const supported = status.supported && isWebCryptoAvailable()
+    enabled.value = supported
     encryptionRequired.value = status.enabled
-    if (!status.supported) return
+    if (!supported) return
     await loadProfile()
     if (!profile.value?.id) throw new Error(t('settings.chatEncryption.accountUnavailable'))
     const device = await initializeChatMlsDevice(profile.value.id)

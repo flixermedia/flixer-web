@@ -32,6 +32,8 @@ import { runOptimistic } from '../utils/optimistic'
 const props = defineProps<{ id?: string }>()
 type ChatPreviewMessage = NonNullable<ChatConversation['lastMessage']> & { encrypted?: boolean }
 type SupportChatConversation = Omit<ChatConversation, 'lastMessage'> & { lastMessage: ChatPreviewMessage | null; supportChatOpen?: boolean | null }
+import { isWebCryptoAvailable } from '../utils/webCrypto'
+
 const { t } = useI18n()
 const router = useRouter()
 const route = useRoute()
@@ -285,8 +287,9 @@ async function configureEncryption() {
     const userId = profile.value?.id
     if (!userId) throw new Error('Your account profile is unavailable.')
     const status = await getChatEncryptionStatus()
+    const supported = status.supported && isWebCryptoAvailable()
     allowUserDowngrade.value = status.allowUserDowngrade
-    const device = status.supported ? await initializeChatMlsDevice(userId) : null
+    const device = supported ? await initializeChatMlsDevice(userId) : null
     canUseEncryptedChat.value = device?.status === 'active'
     if (canUseEncryptedChat.value) void refreshChatCallAvailability()
     const conversationIsEncrypted = active.value?.encryptionMode === 'encrypted'
