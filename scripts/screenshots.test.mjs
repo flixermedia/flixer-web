@@ -14,6 +14,8 @@ test('options validate credentials, origins and viewport', () => {
   assert.deepEqual(options.viewport, { width: 1280, height: 720 })
   assert.equal(options.maxPerType, 0)
   assert.deepEqual(parseOptions(['--mask-selector', '.private', '--mask-selector', '#secret'], credentials).maskSelectors, ['.private', '#secret'])
+  assert.equal(parseOptions([], credentials).mask, true)
+  assert.equal(parseOptions(['--no-mask'], credentials).mask, false)
   assert.throws(() => parseOptions(['--mask-selector'], credentials), /requires a value/)
   assert.throws(() => parseOptions([], {}), /credentials/)
   assert.throws(() => parseOptions(['--url', 'https://user:pass@example.com'], credentials), /origin/)
@@ -21,9 +23,9 @@ test('options validate credentials, origins and viewport', () => {
   assert.throws(() => parseOptions(['--viewport', '0x720'], credentials), /Viewport/)
 })
 
-test('admin pages and settings tabs are included without duplicate names', () => {
+test('user-facing pages and settings tabs are included without admin routes or duplicate names', () => {
   const pages = builtInPages()
-  assert.ok(pages.some((page) => page.path === '/admin?tab=analytics&page=analyticsVideo'))
+  assert.ok(!pages.some((page) => page.path.startsWith('/admin')))
   assert.ok(pages.some((page) => page.path === '/settings?tab=webhooks'))
   assert.equal(new Set(pages.map((page) => page.name)).size, pages.length)
 })
@@ -115,13 +117,14 @@ before(async () => {
   url = `http://127.0.0.1:${server.address().port}`
 })
 
-test('rejects a signed-in non-admin account before taking screenshots', async () => {
+test('allows a signed-in non-admin account to capture user-facing pages', async () => {
   const output = join(directory, 'non-admin')
-  const options = parseOptions(['--url', url, '--output', output, '--settle-ms', '0'], {
-    FLIXER_ADMIN_USERNAME: 'viewer', FLIXER_ADMIN_PASSWORD: 'test-password',
+  const options = parseOptions(['--url', url, '--output', output, '--settle-ms', '0', '--max-per-type', '0'], {
+    FLIXER_USERNAME: 'viewer', FLIXER_PASSWORD: 'test-password',
   })
   options.pages = [{ name: 'home', path: '/' }]
-  await assert.rejects(capture(options), /cannot access the admin dashboard/)
+  const results = await capture(options)
+  assert.deepEqual(results.map((item) => item.status), ['captured', 'captured', 'captured', 'captured', 'captured', 'captured'])
 })
 
 test('invalid masking selector fails before any screenshot is saved', async () => {
@@ -174,6 +177,19 @@ test('admin content and private pages are masked without hiding admin navigation
       return [...context.getImageData(50, 50, 1, 1).data]
     }, privateScreenshot.toString('base64'))
     assert.deepEqual(privatePixel, [36, 36, 49, 255])
+    const unmaskedScreenshot = await maskedScreenshot(page, { fullPage: false, mask: false, maskSelectors: [] })
+    const unmaskedPixel = await page.evaluate(async (data) => {
+      const image = new Image()
+      image.src = `data:image/png;base64,${data}`
+      await image.decode()
+      const canvas = document.createElement('canvas')
+      canvas.width = image.width
+      canvas.height = image.height
+      const context = canvas.getContext('2d')
+      context.drawImage(image, 0, 0)
+      return [...context.getImageData(50, 50, 1, 1).data]
+    }, unmaskedScreenshot.toString('base64'))
+    assert.deepEqual(unmaskedPixel, [200, 20, 20, 255])
   } finally {
     await browser.close()
   }
@@ -195,11 +211,17 @@ test('captures pages, discovers media and records failed navigation without leak
   const previousExitCode = process.exitCode
   try {
     const results = await capture(options)
-    assert.deepEqual(results.map((item) => item.status), ['captured', 'captured', 'captured', 'skipped', 'failed', 'captured'])
+    const perMode = ['captured', 'captured', 'captured', 'skipped', 'failed', 'captured']
+    assert.deepEqual(results.map((item) => item.status), [...perMode, ...perMode, ...perMode])
     assert.equal(process.exitCode, 1)
     const run = join(output, (await readdir(output))[0])
-    assert.equal((await readFile(join(run, 'home.png'))).subarray(1, 4).toString(), 'PNG')
-    assert.equal((await readFile(join(run, 'login.png'))).subarray(1, 4).toString(), 'PNG')
+    for (const mode of ['web', 'tv', 'mobile']) {
+      assert.equal((await readFile(join(run, mode, 'home.png'))).subarray(1, 4).toString(), 'PNG')
+      assert.equal((await readFile(join(run, mode, 'login.png'))).subarray(1, 4).toString(), 'PNG')
+    }
+    const mobilePng = await readFile(join(run, 'mobile', 'home.png'))
+    assert.equal(mobilePng.readUInt32BE(16), 390)
+    assert.equal(mobilePng.readUInt32BE(20), 844)
     const manifest = await readFile(join(run, 'manifest.json'), 'utf8')
     assert.ok(manifest.includes('"media-1"'))
     assert.ok(!manifest.includes(credentials.FLIXER_ADMIN_PASSWORD))

@@ -191,7 +191,7 @@ export default defineConfig({
 	// Preview serves on the dev port too; host, https and the proxy are inherited from `server`.
 	preview: {
 		host: "0.0.0.0",
-		port: 5175,
+		port: 5173,
 		strictPort: true,
 		allowedHosts: true,
 		...(hasOriginCert ? { https: { cert: readFileSync(certPath), key: readFileSync(keyPath) } } : {}),

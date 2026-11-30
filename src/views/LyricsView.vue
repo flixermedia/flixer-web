@@ -143,7 +143,7 @@ onBeforeUnmount(() => {
 						:class="width" />
 				</div>
 				<SyncedLyrics v-else-if="displayLyrics?.synced" :key="current.id" :lyrics="displayLyrics"
-					:current-time="currentTime" :duration="duration" :paused="!isPlaying || isLoading" @seek="player.seek" />
+					:current-time="currentTime" :duration="duration" :paused="!isPlaying || isLoading" @seek="(time) => player.seek(time, true)" />
 				<div v-else-if="lyrics" class="h-full overflow-y-auto pb-8">
 					<p class="mb-4 text-sm text-flixer-muted">{{ t("music.plainLyrics") }}</p>
 					<ul class="space-y-3 md:space-y-5">

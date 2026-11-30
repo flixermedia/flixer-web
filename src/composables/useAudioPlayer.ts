@@ -340,12 +340,13 @@ function streamUrlAt(offset: number, base = streamBase): string {
 
 function restartAt(targetPos: number) {
 	const audio = activeAudio();
-	if (!audio || !streamBase) return;
+	if (!audio) return;
 	if (directPlay || hlsPlay) {
 		audio.currentTime = targetPos;
 		currentTime.value = audio.currentTime;
 		return;
 	}
+	if (!streamBase) return;
 	const resume = !audio.paused;
 	streamOffset = Math.max(0, targetPos);
 	currentTime.value = streamOffset;
@@ -960,14 +961,21 @@ function applyRemoteCommand(command: RemoteAudioCommand): boolean {
 	return true;
 }
 
-function seek(seconds: number) {
+function seek(seconds: number, immediate = false) {
 	const audio = activeAudio();
 	if (!audio || !Number.isFinite(seconds)) return;
 	const targetPos = Math.max(0, Math.min(seconds, duration.value || seconds));
 	if (requestPartyControl({ action: "seek", position: targetPos })) return;
 	currentTime.value = targetPos;
 	clearTimeout(seekTimer);
+	seekTimer = undefined;
+	if (immediate) {
+		restartAt(targetPos);
+		scheduleStateSync();
+		return;
+	}
 	seekTimer = setTimeout(() => {
+		seekTimer = undefined;
 		restartAt(targetPos);
 		scheduleStateSync();
 	}, 200);
@@ -1127,7 +1135,7 @@ function attachDeckListeners(deckId: "A" | "B") {
 	audio.addEventListener("timeupdate", () => {
 		if (graph.activeDeckId !== deckId) return;
 		const pos = playbackPosition();
-		currentTime.value = pos;
+		if (seekTimer === undefined) currentTime.value = pos;
 		const total = duration.value;
 		if (total > 0 && !inMusicParty && repeat.value !== "one") {
 			const remaining = total - pos;
