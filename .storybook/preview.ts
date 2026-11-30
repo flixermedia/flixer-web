@@ -5,6 +5,8 @@ import { setup } from "@storybook/vue3-vite";
 import { mocked } from "storybook/test";
 import { MINIMAL_VIEWPORTS } from "storybook/viewport";
 import { getNotificationConfig, getPaymentStatus, listNotifications } from "../src/api";
+import { setActivePinia } from "pinia";
+import { createAppPinia } from "../src/stores/pinia";
 import { createModal, ModalOverlay, ModalTarget } from "@kolirt/vue-modal";
 import Vue3Toastify from "vue3-toastify";
 import { toastContainerOptions } from "../src/composables/notify";
@@ -63,6 +65,7 @@ const router = createRouter({
 });
 
 setup((app) => {
+	app.use(createAppPinia());
 	app.use(i18n);
 	app.use(router);
 	app.use(createModal({ groups: { default: {} } }));
@@ -73,6 +76,7 @@ setup((app) => {
 const preview: Preview = {
 	// Safe defaults for calls the shared composables make on mount; stories override them as needed.
 	beforeEach: () => {
+		setActivePinia(createAppPinia());
 		mocked(getPaymentStatus).mockResolvedValue({ enabled: false });
 		mocked(getNotificationConfig).mockResolvedValue({ enabled: false } as Awaited<ReturnType<typeof getNotificationConfig>>);
 		mocked(listNotifications).mockResolvedValue({ items: [] } as unknown as Awaited<ReturnType<typeof listNotifications>>);

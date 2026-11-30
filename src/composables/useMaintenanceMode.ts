@@ -1,24 +1,16 @@
-import { ref } from 'vue'
-
-const maintenanceActive = ref(false)
-const maintenancePreview = ref(false)
+import { storeToRefs } from "pinia";
+import { ensurePinia } from "../stores/pinia";
+import { useMaintenanceModeStore } from "../stores/maintenanceMode";
 
 /** Tracks whether the server/proxy has signaled an active update maintenance window. */
 export function useMaintenanceMode() {
-  function enterMaintenance(preview = false) {
-    maintenanceActive.value = true
-    maintenancePreview.value = preview
-  }
+	const store = useMaintenanceModeStore(ensurePinia());
+	const { maintenanceActive, maintenancePreview } = storeToRefs(store);
 
-  function exitMaintenance() {
-    maintenanceActive.value = false
-    maintenancePreview.value = false
-  }
-
-  return {
-    maintenanceActive,
-    maintenancePreview,
-    enterMaintenance,
-    exitMaintenance,
-  }
+	return {
+		maintenanceActive,
+		maintenancePreview,
+		enterMaintenance: store.enterMaintenance,
+		exitMaintenance: store.exitMaintenance,
+	};
 }

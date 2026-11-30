@@ -6,6 +6,7 @@ import { initAppearance } from "../composables/useAppearance";
 import { initTheme } from "../composables/useTheme";
 import { i18n, initLocale } from "../i18n";
 import AppIcon from "../components/ui/AppIcon.vue";
+import { createAppPinia } from "../stores/pinia";
 import router from "./router";
 import App from "./App.vue";
 import { prefetchSetupGate } from "../setup/setupGate";
@@ -26,6 +27,7 @@ app.component("Icon", AppIcon);
 initTheme();
 initAppearance();
 
+app.use(createAppPinia());
 app.use(i18n);
 app.use(router);
 app.use(Vue3Toastify, toastContainerOptions);

@@ -22,6 +22,7 @@ import { isTvFrame } from "./platform/tvFrame";
 import { i18n, initLocale, syncLocaleFromAccount } from "./i18n";
 import { initMonitoring } from "./monitoring";
 import { initBrowserLogging } from "./browserLogging";
+import { createAppPinia } from "./stores/pinia";
 import router from "./router/index.ts";
 import { oauthInteractionPath, signInForRoute } from "./router/oauthSignIn";
 import { getNativeServerUrl } from "./platform/serverConnection";
@@ -56,7 +57,9 @@ setTvMode(isTvMode.value);
 initializeTvZoomControls();
 initializeTvNavigation();
 if (isTvFrame()) {
-	const updateTitle = () => { window.parent.document.title = document.title; };
+	const updateTitle = () => {
+		window.parent.document.title = document.title;
+	};
 	const title = document.querySelector("title");
 	if (title) new MutationObserver(updateTitle).observe(title, { childList: true, subtree: true, characterData: true });
 	updateTitle();
@@ -85,6 +88,7 @@ window.addEventListener(AUTH_INVALID_EVENT, () => {
 	}
 });
 
+app.use(createAppPinia());
 app.use(i18n);
 router.afterEach((to, _from, failure) => {
 	if (failure) return;
