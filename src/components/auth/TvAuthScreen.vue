@@ -64,10 +64,10 @@ function submit() {
           <template v-else-if="!registration">
             <form class="mt-7 max-w-md space-y-4" @submit.prevent="submit">
               <label class="block text-base font-semibold">{{ t('auth.username') }}
-                <Input v-model.trim="username" type="text" autocomplete="username" autocapitalize="none" autocorrect="off" spellcheck="false" minlength="3" maxlength="64" pattern="[a-zA-Z0-9_.\-]+" required class="mt-2 h-12 w-full rounded border border-flixer-border bg-flixer-background/80 px-4 font-normal outline-none focus:border-flixer-accent focus-visible:outline-2 focus-visible:outline-flixer-accent" />
+                <Input v-model.trim="username" type="text" name="username" autocomplete="username" autocapitalize="none" autocorrect="off" spellcheck="false" minlength="3" maxlength="64" pattern="[a-zA-Z0-9_.\-]+" required class="mt-2 h-12 w-full rounded border border-flixer-border bg-flixer-background/80 px-4 font-normal outline-none focus:border-flixer-accent focus-visible:outline-2 focus-visible:outline-flixer-accent" />
               </label>
               <label class="block text-base font-semibold">{{ t('auth.password') }}
-                <UiPasswordInput v-model="password" autocomplete="current-password" required class="mt-2" />
+                <UiPasswordInput v-model="password" name="password" autocomplete="current-password" required class="mt-2" />
               </label>
               <UiButton type="submit" variant="primary" size="lg" block :disabled="isSubmitting">{{ isSubmitting ? t('auth.signingIn') : t('auth.signInToFlixer') }}</UiButton>
               <Button v-if="canResend" type="button" :disabled="isResending" class="text-base text-flixer-accent underline focus-visible:outline-2 focus-visible:outline-flixer-accent" @click="emit('resend')">{{ isResending ? t('auth.sending') : t('auth.resendVerification') }}</Button>
