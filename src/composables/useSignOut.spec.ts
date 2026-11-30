@@ -43,9 +43,13 @@ vi.mock("./useVideoOverlay", () => ({
 	useVideoOverlay: () => ({ close: mocks.close }),
 }));
 
-vi.mock("../stores/pinia", () => ({
-	resetSessionStores: mocks.resetSessionStores,
-}));
+vi.mock("../stores/pinia", async (importOriginal) => {
+	const actual = await importOriginal<typeof import("../stores/pinia")>();
+	return {
+		...actual,
+		resetSessionStores: mocks.resetSessionStores,
+	};
+});
 
 describe("useSignOut", () => {
 	beforeEach(() => {

@@ -1,14 +1,9 @@
-import { readonly, ref } from 'vue'
-
-const isOnline = ref(navigator.onLine)
-
-window.addEventListener('online', () => {
-  isOnline.value = true
-})
-window.addEventListener('offline', () => {
-  isOnline.value = false
-})
+import { storeToRefs } from "pinia";
+import { useOnlineStatusStore } from "../stores/onlineStatus";
+import { ensurePinia } from "../stores/pinia";
 
 export function useOnlineStatus() {
-  return { isOnline: readonly(isOnline) }
+	const store = useOnlineStatusStore(ensurePinia());
+	const { isOnline } = storeToRefs(store);
+	return { isOnline };
 }

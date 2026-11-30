@@ -1,23 +1,15 @@
-import { computed, ref } from 'vue'
-import { getIssueReportConfiguration, type IssueReportConfiguration } from '../api'
-import { catchError } from '../utils/catchError'
-
-const config = ref<IssueReportConfiguration | null>(null)
-let request: Promise<void> | null = null
+import { storeToRefs } from "pinia";
+import { useIssueReportsConfigStore } from "../stores/issueReportsConfig";
+import { ensurePinia } from "../stores/pinia";
 
 export function useIssueReportsConfig() {
-  function load(force = false): Promise<void> {
-    if (!force && config.value) return Promise.resolve()
-    request ??= (async () => {
-      try {
-        const [error, value] = await catchError(getIssueReportConfiguration())
-        config.value = error ? null : value
-      } finally {
-        request = null
-      }
-    })()
-    return request
-  }
+	const store = useIssueReportsConfigStore(ensurePinia());
+	const { config, enabled } = storeToRefs(store);
 
-  return { config, enabled: computed(() => config.value?.enabled === true), load, refresh: () => load(true) }
+	return {
+		config,
+		enabled,
+		load: store.load,
+		refresh: store.refresh,
+	};
 }

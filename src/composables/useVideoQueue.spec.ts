@@ -1,3 +1,4 @@
+import { createPinia, setActivePinia } from "pinia";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const mocks = vi.hoisted(() => ({
@@ -20,6 +21,7 @@ describe("video queue account isolation", () => {
 		vi.resetModules();
 		vi.clearAllMocks();
 		vi.stubGlobal("window", new EventTarget());
+		setActivePinia(createPinia());
 	});
 	afterEach(() => vi.unstubAllGlobals());
 
