@@ -3,7 +3,7 @@ import { Input } from '@ui-sdk/vue/input'
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import UiButton from '../ui/UiButton.vue'
 import { useI18n } from 'vue-i18n'
-import { applyUpdates, getUpdateStatus, listSettings, updateSetting, type SettingRequestValue, type UpdateComponent, type UpdateStatus } from '../../api'
+import { applyUpdates, getUpdateStatus, listSettings, setUpdateChannel, updateSetting, type SettingRequestValue, type UpdateChannel, type UpdateComponent, type UpdateStatus } from '../../api'
 import { notify } from '../../composables/notify'
 import { describeRequestError } from '../../composables/useProfile'
 import { catchError } from '../../utils/catchError'
@@ -25,6 +25,7 @@ const isDev = import.meta.env.DEV
 const status = ref<UpdateStatus | null>(null)
 const isChecking = ref(false)
 const isApplying = ref(false)
+const isSwitchingChannel = ref(false)
 const checkEnabled = ref(true)
 const autoUpdate = ref(false)
 const maintenanceMode = ref(false)
@@ -43,17 +44,21 @@ const components = computed(() => (status.value?.components ?? []).map((componen
 
 const inputClass = 'w-full h-11 rounded border border-flixer-border bg-flixer-surface/50 px-3.5 text-sm text-flixer-text outline-none placeholder:text-flixer-muted/70 focus:border-flixer-accent/60 disabled:opacity-60'
 
+function isManagedVersion(value: string | null | undefined) {
+  return /^(?:v?\d+\.\d+\.\d+(?:\+dev\.\d+\.[0-9a-f]{7,40})?|dev-[0-9a-f]{7,40})$/.test(value ?? '')
+}
+
 function tone(component: UpdateComponent) {
   if (!component.reachable) return 'bad'
   if (!component.latest) return 'warn'
-  if (!/^v?\d+\.\d+\.\d+$/.test(component.installed ?? '')) return 'neutral'
+  if (!isManagedVersion(component.installed)) return 'neutral'
   return component.updateAvailable ? 'warn' : 'good'
 }
 
 function label(component: UpdateComponent) {
   if (!component.reachable) return t('admin.updates.versionUnavailable')
   if (!component.latest) return t('admin.updates.latestUnavailable')
-  if (!/^v?\d+\.\d+\.\d+$/.test(component.installed ?? '')) return t('admin.updates.developmentVersion')
+  if (!isManagedVersion(component.installed)) return t('admin.updates.developmentVersion')
   return component.updateAvailable ? t('admin.updates.available') : t('admin.updates.upToDate')
 }
 
@@ -93,10 +98,30 @@ async function check() {
   isChecking.value = false
   if (loaded && status.value?.updatesAvailable === 0) {
     const complete = status.value.components.every((component) =>
-      component.reachable && component.latest && /^v?\d+\.\d+\.\d+$/.test(component.installed ?? ''),
+      component.reachable && component.latest && isManagedVersion(component.installed),
     )
     if (complete) notify.success(t('admin.updates.allCurrent'))
     else notify.info(t('admin.updates.checkIncomplete'))
+  }
+}
+
+async function switchChannel(channel: UpdateChannel) {
+  if (isSwitchingChannel.value || status.value?.channel === channel) return
+  isSwitchingChannel.value = true
+  try {
+    const [error, result] = await catchError(setUpdateChannel(channel))
+    if (error) {
+      notify.error(describeRequestError(error))
+      return
+    }
+    if (result.warning) {
+      notify.info(result.warning)
+    } else {
+      notify.success(`Switched update channel to ${channel}.`)
+    }
+    await load(true)
+  } finally {
+    isSwitchingChannel.value = false
   }
 }
 
@@ -214,6 +239,7 @@ onBeforeUnmount(() => {
         </table>
       </div>
       <p v-if="status" class="mt-3 text-xs text-flixer-muted">{{ t('admin.updates.lastChecked', { time: formatTime(status.lastCheckedAt) }) }}</p>
+      <p v-if="status?.channelDowngradeWarning" class="mt-3 rounded border border-amber-500/30 bg-amber-500/10 px-3 py-2 text-xs text-amber-200">{{ status.channelDowngradeWarning }}</p>
       <p v-if="status?.updaterMode === 'development'" class="mt-3 rounded border border-amber-500/30 bg-amber-500/10 px-3 py-2 text-xs text-amber-200">{{ t('admin.updates.developmentMode') }}</p>
       <p v-else-if="status && !status.canApply" class="mt-3 rounded border border-amber-500/30 bg-amber-500/10 px-3 py-2 text-xs text-amber-200">{{ t('admin.updates.notConfigured') }}</p>
       <p v-else-if="status && !status.updaterReachable" class="mt-3 rounded border border-amber-500/30 bg-amber-500/10 px-3 py-2 text-xs text-amber-200">{{ t('admin.updates.unreachable') }}</p>
@@ -243,6 +269,36 @@ onBeforeUnmount(() => {
 
     <AdminSection :title="t('admin.updates.settings.title')">
       <div class="flex max-w-xl flex-col gap-4">
+        <div v-if="status" class="flex flex-col gap-1.5 border-b border-flixer-border pb-4 text-sm">
+          <div class="flex items-center justify-between gap-3">
+            <div>
+              <span class="font-medium">Update channel</span>
+              <p class="text-xs text-flixer-muted">
+                {{ status.betaEntitled ? 'Choose between public releases (Stable) or private dev builds (Beta).' : 'Enroll your linked Flixer Cloud account in the Beta Program to unlock dev builds.' }}
+              </p>
+            </div>
+            <div class="flex shrink-0 gap-1.5">
+              <UiButton
+                type="button"
+                size="xs"
+                :variant="(status.channel ?? 'stable') === 'stable' ? 'primary' : 'secondary'"
+                :disabled="isSwitchingChannel || running"
+                @click="switchChannel('stable')"
+              >
+                Stable
+              </UiButton>
+              <UiButton
+                type="button"
+                size="xs"
+                :variant="status.channel === 'beta' ? 'primary' : 'secondary'"
+                :disabled="isSwitchingChannel || running || !status.betaEntitled"
+                @click="switchChannel('beta')"
+              >
+                Beta
+              </UiButton>
+            </div>
+          </div>
+        </div>
         <div class="flex flex-col divide-y divide-flixer-border">
           <AdminToggle :model-value="checkEnabled" :label="t('admin.updates.settings.check')" :description="t('admin.updates.settings.checkHelp')" @update:model-value="setCheck" />
           <AdminToggle :model-value="autoUpdate" :label="t('admin.updates.settings.auto')" :description="t('admin.updates.settings.autoHelp')" @update:model-value="setAuto" />

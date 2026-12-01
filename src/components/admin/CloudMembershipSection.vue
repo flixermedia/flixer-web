@@ -184,6 +184,19 @@ onMounted(load)
           </li>
         </ul>
       </div>
+
+      <div v-if="status.features?.length">
+        <div class="mb-2 font-semibold text-flixer-text">Unlocked Features</div>
+        <div class="flex flex-wrap gap-2">
+          <span
+            v-for="feature in status.features"
+            :key="feature"
+            class="rounded border border-emerald-500/30 bg-emerald-500/15 px-2.5 py-1 text-[11px] font-semibold text-emerald-200"
+          >
+            {{ feature }}
+          </span>
+        </div>
+      </div>
     </div>
   </AdminSection>
 </template>
