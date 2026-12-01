@@ -216,6 +216,37 @@ onBeforeUnmount(() => {
         </UiButton>
       </template>
 
+      <div v-if="status" class="mb-4 flex flex-col gap-1.5 border-b border-flixer-border pb-4 text-sm">
+        <div class="flex items-center justify-between gap-3">
+          <div>
+            <span class="font-medium">Update channel</span>
+            <p class="text-xs text-flixer-muted">
+              {{ status.betaEntitled ? 'Choose between public releases (Stable) or private dev builds (Beta).' : 'Enroll your linked Flixer Cloud account in the Beta Program to unlock dev builds.' }}
+            </p>
+          </div>
+          <div class="flex shrink-0 gap-1.5">
+            <UiButton
+              type="button"
+              size="xs"
+              :variant="(status.channel ?? 'stable') === 'stable' ? 'primary' : 'secondary'"
+              :disabled="isSwitchingChannel || running"
+              @click="switchChannel('stable')"
+            >
+              Stable
+            </UiButton>
+            <UiButton
+              type="button"
+              size="xs"
+              :variant="status.channel === 'beta' ? 'primary' : 'secondary'"
+              :disabled="isSwitchingChannel || running || !status.betaEntitled"
+              @click="switchChannel('beta')"
+            >
+              Beta
+            </UiButton>
+          </div>
+        </div>
+      </div>
+
       <div class="overflow-x-auto">
         <table class="w-full text-left text-sm">
           <thead class="text-xs uppercase tracking-wide text-flixer-muted">
@@ -269,36 +300,6 @@ onBeforeUnmount(() => {
 
     <AdminSection :title="t('admin.updates.settings.title')">
       <div class="flex max-w-xl flex-col gap-4">
-        <div v-if="status" class="flex flex-col gap-1.5 border-b border-flixer-border pb-4 text-sm">
-          <div class="flex items-center justify-between gap-3">
-            <div>
-              <span class="font-medium">Update channel</span>
-              <p class="text-xs text-flixer-muted">
-                {{ status.betaEntitled ? 'Choose between public releases (Stable) or private dev builds (Beta).' : 'Enroll your linked Flixer Cloud account in the Beta Program to unlock dev builds.' }}
-              </p>
-            </div>
-            <div class="flex shrink-0 gap-1.5">
-              <UiButton
-                type="button"
-                size="xs"
-                :variant="(status.channel ?? 'stable') === 'stable' ? 'primary' : 'secondary'"
-                :disabled="isSwitchingChannel || running"
-                @click="switchChannel('stable')"
-              >
-                Stable
-              </UiButton>
-              <UiButton
-                type="button"
-                size="xs"
-                :variant="status.channel === 'beta' ? 'primary' : 'secondary'"
-                :disabled="isSwitchingChannel || running || !status.betaEntitled"
-                @click="switchChannel('beta')"
-              >
-                Beta
-              </UiButton>
-            </div>
-          </div>
-        </div>
         <div class="flex flex-col divide-y divide-flixer-border">
           <AdminToggle :model-value="checkEnabled" :label="t('admin.updates.settings.check')" :description="t('admin.updates.settings.checkHelp')" @update:model-value="setCheck" />
           <AdminToggle :model-value="autoUpdate" :label="t('admin.updates.settings.auto')" :description="t('admin.updates.settings.autoHelp')" @update:model-value="setAuto" />
