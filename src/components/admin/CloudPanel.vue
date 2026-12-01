@@ -243,6 +243,19 @@ onMounted(load)
           </div>
         </div>
 
+        <div v-if="status.features?.length" class="rounded border border-flixer-border bg-flixer-background px-3 py-2.5">
+          <div class="font-semibold text-flixer-text">Unlocked Features</div>
+          <div class="mt-2 flex flex-wrap gap-2">
+            <span
+              v-for="feature in status.features"
+              :key="feature"
+              class="rounded border border-emerald-500/30 bg-emerald-500/15 px-2.5 py-1 text-[11px] font-semibold text-emerald-200"
+            >
+              {{ feature }}
+            </span>
+          </div>
+        </div>
+
         <div v-if="status.plans.length > 0">
           <div class="mb-2 font-semibold text-flixer-text">{{ t('admin.cloud.allSyncedPlans') }}</div>
           <ul class="grid gap-2">
