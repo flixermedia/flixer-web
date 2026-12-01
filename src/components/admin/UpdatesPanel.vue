@@ -216,12 +216,12 @@ onBeforeUnmount(() => {
         </UiButton>
       </template>
 
-      <div v-if="status" class="mb-4 flex flex-col gap-1.5 border-b border-flixer-border pb-4 text-sm">
-        <div class="flex items-center justify-between gap-3">
+      <div v-if="status" class="mb-4 border-b border-flixer-border pb-4 text-sm">
+        <div v-if="status.betaEntitled" class="flex items-center justify-between gap-3">
           <div>
             <span class="font-medium">Update channel</span>
             <p class="text-xs text-flixer-muted">
-              {{ status.betaEntitled ? 'Choose between public releases (Stable) or private dev builds (Beta).' : 'Enroll your linked Flixer Cloud account in the Beta Program to unlock dev builds.' }}
+              Choose between public releases (Stable) or private dev builds (Beta).
             </p>
           </div>
           <div class="flex shrink-0 gap-1.5">
@@ -238,12 +238,27 @@ onBeforeUnmount(() => {
               type="button"
               size="xs"
               :variant="status.channel === 'beta' ? 'primary' : 'secondary'"
-              :disabled="isSwitchingChannel || running || !status.betaEntitled"
+              :disabled="isSwitchingChannel || running"
               @click="switchChannel('beta')"
             >
               Beta
             </UiButton>
           </div>
+        </div>
+        <div v-else class="flex flex-wrap items-center justify-between gap-3 rounded border border-flixer-border bg-flixer-background px-3.5 py-2.5">
+          <div>
+            <span class="font-medium text-flixer-text">Want early access to Beta builds?</span>
+            <p class="mt-0.5 text-xs text-flixer-muted">
+              Link this server in Flixer Cloud, connect your GitHub account, and enroll in the Beta Program at
+              <a href="https://flixer.dev/account" target="_blank" rel="noopener noreferrer" class="text-flixer-primary underline">flixer.dev/account</a>, then sync entitlements.
+            </p>
+          </div>
+          <RouterLink
+            to="/admin?tab=cloud"
+            class="inline-flex h-7 shrink-0 items-center rounded border border-white/15 bg-white/10 px-2.5 text-xs font-semibold text-white transition hover:bg-white/15"
+          >
+            Flixer Cloud
+          </RouterLink>
         </div>
       </div>
 
