@@ -36,6 +36,7 @@ const UserWebhooks = lazy(() => import("./UserWebhookSettings.vue"));
 const Users = lazy(() => import("./UsersPanel.vue"));
 const Invites = lazy(() => import("./InvitesPanel.vue"));
 const Networking = lazy(() => import("./NetworkingSection.vue"));
+const Buddies = lazy(() => import("./BuddiesPanel.vue"));
 const Connections = lazy(() => import("./ConnectionsSection.vue"));
 const Search = lazy(() => import("./MediaSearchSettingsSection.vue"));
 const Updates = lazy(() => import("./UpdatesPanel.vue"));
@@ -112,6 +113,7 @@ export const ADMIN_PAGE_BLOCKS: Record<AdminPageId, PageBlock[]> = {
 	users: [{ component: Users }, { component: Devices, props: { part: "devices" } }],
 	invites: [{ component: Invites }],
 	networking: [{ component: Networking }, { component: Connections }],
+	buddies: [{ component: Buddies }],
 	search: [{ component: Search }],
 	updates: [{ component: Updates }],
 	backups: [{ component: Backups }],

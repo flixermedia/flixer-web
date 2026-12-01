@@ -17,7 +17,15 @@ export type HomeContent = Omit<ApiHomeContent, "libraries" | "featured" | "conti
 	recentShows: HomeCard[];
 	recentAlbums: HomeCard[];
 };
-export type ItemDetail = ApiItemDetail & { hasTheme?: boolean; posterBlurhash?: string | null; backdropBlurhash?: string | null };
+export interface MediaSourceOption {
+	kind: "local" | "buddy";
+	label: string;
+	itemId: string;
+	buddyServerId?: string;
+	remoteItemId?: string;
+}
+
+export type ItemDetail = ApiItemDetail & { hasTheme?: boolean; posterBlurhash?: string | null; backdropBlurhash?: string | null; sources?: MediaSourceOption[] };
 
 export type MediaLibrary = ApiMediaLibrary & { ignoreLocalImages?: boolean };
 export type MediaLibraryInput = ApiMediaLibraryInput & { ignoreLocalImages?: boolean };
@@ -28,7 +36,7 @@ export type NetworkShareProtocol = "smb" | "nfs" | "webdav" | "s3";
 export type NetworkShare = Omit<ApiNetworkShare, "protocol" | "region"> & { protocol: NetworkShareProtocol; region?: string | null };
 export type NetworkShareInput = Omit<ApiNetworkShareInput, "protocol" | "region"> & { protocol?: NetworkShareProtocol; region?: string | null };
 /** A card as returned for the current viewer; `locked` is set for restricted titles when the server shows them locked. */
-export type HomeCard = ApiHomeCard & { logo?: number | null; posterBlurhash?: string | null; backdropBlurhash?: string | null; locked?: boolean; lockReason?: "rating" | "unrated" | "tags" };
+export type HomeCard = ApiHomeCard & { logo?: number | null; posterBlurhash?: string | null; backdropBlurhash?: string | null; locked?: boolean; lockReason?: "rating" | "unrated" | "tags"; sources?: MediaSourceOption[] };
 export interface ExtendedMediaFilters {
 	cast?: string;
 	studio?: string;

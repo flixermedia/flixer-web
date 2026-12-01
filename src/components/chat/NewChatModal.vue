@@ -5,7 +5,7 @@ import { Input } from '@ui-sdk/vue/input'
 import { Radio, RadioGroup } from '@ui-sdk/vue/radio'
 import { computed, onBeforeUnmount, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { addChatMembers, createChatGroup, getProfiles, startDirectChat, type ChatConversation, type PublicProfileSummary } from '../../api'
+import { addChatMembers, createChatGroup, getProfiles, searchFederatedUsers, startDirectChat, startFederatedDirectChat, type ChatConversation, type FederatedUserSummary, type PublicProfileSummary } from '../../api'
 import { describeRequestError, useProfile } from '../../composables/useProfile'
 import UserAvatar from '../ui/UserAvatar.vue'
 import { catchError } from '../../utils/catchError'
@@ -19,6 +19,7 @@ const { profile } = useProfile()
 const mode = ref<'direct' | 'group'>('direct')
 const query = ref('')
 const people = ref<PublicProfileSummary[]>([])
+const federatedPeople = ref<FederatedUserSummary[]>([])
 const loading = ref(true)
 const selected = ref<string[]>([])
 const name = ref('')
@@ -36,12 +37,19 @@ async function search() {
   const current = ++searchId
   loading.value = true
   try {
-    const [failure, result] = await catchError(getProfiles(query.value.trim() || undefined))
+    const [localRes, fedRes] = await Promise.all([
+      catchError(getProfiles(query.value.trim() || undefined)),
+      catchError(searchFederatedUsers(query.value.trim())),
+    ])
+    const [failure, result] = localRes
     if (failure) {
       if (current === searchId) error.value = t('chat.loadError')
       return
     }
-    if (current === searchId) people.value = result.profiles
+    if (current === searchId) {
+      people.value = result.profiles
+      federatedPeople.value = fedRes[0] ? [] : (fedRes[1]?.users ?? [])
+    }
   } finally {
     if (current === searchId) loading.value = false
   }
@@ -85,6 +93,32 @@ function pick(person: PublicProfileSummary) {
   selected.value = selected.value.includes(person.username) ? selected.value.filter((entry) => entry !== person.username) : [...selected.value, person.username]
 }
 
+function pickFederated(person: FederatedUserSummary) {
+  void run(async () => {
+    const res = await startFederatedDirectChat(person.buddyServerId, person.remoteUserId)
+    const now = new Date().toISOString()
+    return {
+      id: res.id,
+      kind: 'direct',
+      name: null,
+      encryptionMode: 'plaintext',
+      lastMessageAt: now,
+      updatedAt: now,
+      unread: 0,
+      supportChatOpen: false,
+      lastMessage: null,
+      members: [
+        {
+          username: `${person.username}@${person.serverName}`,
+          displayName: person.displayName || person.username,
+          avatarUrl: person.avatarUrl,
+          role: 'member',
+        },
+      ],
+    } as ChatConversation
+  })
+}
+
 function submit() {
   if (!canSubmit.value) return
   const usernames = selected.value
@@ -109,7 +143,7 @@ function submit() {
 
       <ul class="mt-3 min-h-40 flex-1 space-y-0.5 overflow-y-auto">
         <li v-if="loading" class="px-2 py-6 text-center text-sm text-flixer-muted">{{ t('common.loading') }}</li>
-        <li v-else-if="!visible.length" class="px-2 py-6 text-center text-sm text-flixer-muted">{{ t('chat.noPeople') }}</li>
+        <li v-else-if="!visible.length && (multi || !federatedPeople.length)" class="px-2 py-6 text-center text-sm text-flixer-muted">{{ t('chat.noPeople') }}</li>
         <li v-for="person in loading ? [] : visible" :key="person.username">
           <Button data-agent-hidden type="button" class="flex h-auto w-full items-center gap-3 rounded border-0 bg-transparent px-2 py-2 text-left whitespace-normal transition motion-reduce:transition-none hover:bg-white/10 focus-visible:outline focus-visible:outline-2 focus-visible:outline-flixer-accent disabled:opacity-100" :aria-pressed="multi ? selected.includes(person.username) : undefined" :disabled="busy" @click="pick(person)">
             <span class="block size-9 shrink-0 overflow-hidden rounded"><UserAvatar :avatar-url="person.avatarUrl" :name="person.displayName" /></span>
@@ -119,6 +153,18 @@ function submit() {
             </span>
           </Button>
         </li>
+        <template v-if="!loading && !multi && federatedPeople.length">
+          <li class="px-2 pt-2 text-[11px] font-semibold uppercase tracking-wider text-flixer-muted">Buddy Network</li>
+          <li v-for="person in federatedPeople" :key="`${person.buddyServerId}:${person.remoteUserId}`">
+            <Button type="button" class="flex h-auto w-full items-center gap-3 rounded border-0 bg-transparent px-2 py-2 text-left whitespace-normal transition hover:bg-white/10 disabled:opacity-100" :disabled="busy" @click="pickFederated(person)">
+              <span class="block size-9 shrink-0 overflow-hidden rounded"><UserAvatar :avatar-url="person.avatarUrl" :name="person.displayName || person.username" /></span>
+              <span class="min-w-0 flex-1">
+                <span class="block truncate text-sm font-medium text-white">{{ person.displayName || person.username }}</span>
+                <span class="block truncate text-xs text-flixer-muted">@{{ person.username }} · {{ person.serverName }}</span>
+              </span>
+            </Button>
+          </li>
+        </template>
       </ul>
 
       <p v-if="error" class="mt-2 text-sm text-red-400" role="alert">{{ error }}</p>

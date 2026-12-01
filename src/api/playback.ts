@@ -46,13 +46,13 @@ export function detectCompatProfile(): CompatProfile {
 }
 
 export function buildStreamUrl(streamUrl: string, options: { height?: number; start?: number; audioTrack?: number; compat?: CompatProfile } = {}): string {
-  const params = new URLSearchParams()
-  if (options.compat) params.set('compat', options.compat)
-  if (options.height) params.set('height', String(options.height))
-  if (options.start && options.start > 0) params.set('start', options.start.toFixed(2))
-  if (options.audioTrack !== undefined) params.set('audioTrack', String(options.audioTrack))
-  const query = params.toString()
-  return query ? `${streamUrl}?${query}` : streamUrl
+  const url = new URL(streamUrl, typeof window === 'undefined' ? 'http://localhost' : window.location.href)
+  if (options.compat) url.searchParams.set('compat', options.compat)
+  if (options.height) url.searchParams.set('height', String(options.height))
+  if (options.start && options.start > 0) url.searchParams.set('start', options.start.toFixed(2))
+  if (options.audioTrack !== undefined) url.searchParams.set('audioTrack', String(options.audioTrack))
+  if (/^https?:\/\//i.test(streamUrl)) return url.toString()
+  return `${url.pathname}${url.search}${url.hash}`
 }
 
 export function buildAudioBitrateUrl(streamUrl: string, bitrate: number): string {
@@ -63,6 +63,7 @@ export function buildAudioBitrateUrl(streamUrl: string, bitrate: number): string
 }
 
 export function buildHlsUrl(streamUrl: string, options: { height?: number; audioTrack?: number } = {}): string {
+  if (streamUrl.includes('/api/playback/remote-stream')) return buildStreamUrl(streamUrl, options)
   const base = `${streamUrl.replace('/streamer/stream/', '/streamer/hls/')}/index.m3u8`
   const params = new URLSearchParams()
   if (options.height) params.set('height', String(options.height))
@@ -80,7 +81,10 @@ export function supportsNativeHls(): boolean {
 
 // The streamer is reached through the same-origin proxy (/streamer), not the Flixer API; the token in the URL is the credential.
 export async function getStreamInfo(streamUrl: string, options: { height?: number; start?: number; audioTrack?: number; compat?: CompatProfile } = {}): Promise<StreamInfo> {
-  const url = buildStreamUrl(streamUrl.replace('/streamer/stream/', '/streamer/info/'), options)
+  const base = streamUrl.includes('/api/playback/remote-stream')
+    ? streamUrl.replace('/api/playback/remote-stream', '/api/playback/remote-stream-info')
+    : streamUrl.replace('/streamer/stream/', '/streamer/info/')
+  const url = buildStreamUrl(base, options)
   const response = await axios.get<StreamInfo>(url, { timeout: 20_000 })
   return response.data
 }
@@ -113,6 +117,7 @@ export interface PlayerSubtitle {
 
 /** Subtitle files beside the video, listed by the streamer for a stream token. Empty when there are none. */
 export async function getSubtitleTracks(streamUrl: string): Promise<PlayerSubtitle[]> {
+  if (streamUrl.includes('/api/playback/remote-stream')) return []
   const [error, response] = await catchError(axios.get<{ tracks: PlayerSubtitle[] }>(streamUrl.replace('/streamer/stream/', '/streamer/subtitles/'), { timeout: 20_000 }))
   if (error) {
     if (axios.isAxiosError(error) && error.response?.status === 404) return []
@@ -190,6 +195,7 @@ export function parseTrickplayPlaylist(playlist: string, playlistUrl: string): T
 
 /** Hover-preview thumbnails for a video, or null when none have been generated for it yet. */
 export async function getTrickplay(streamUrl: string): Promise<Trickplay | null> {
+  if (streamUrl.includes('/api/playback/remote-stream')) return null
   const base = streamUrl.replace('/streamer/stream/', '/streamer/trickplay/')
   const playlistUrl = `${base}/tiles.m3u8`
   const [error, response] = await catchError(
@@ -205,6 +211,7 @@ export async function getTrickplay(streamUrl: string): Promise<Trickplay | null>
 
 /** WebVTT text for one subtitle file. */
 export async function getSubtitleText(streamUrl: string, id: string): Promise<string> {
+  if (streamUrl.includes('/api/playback/remote-stream')) return ''
   const response = await axios.get<string>(streamUrl.replace('/streamer/stream/', '/streamer/subtitles/'), {
     params: { file: id },
     responseType: 'text',
@@ -216,7 +223,9 @@ export async function getSubtitleText(streamUrl: string, id: string): Promise<st
 
 /** Raw LRC text for a track's stream token, or null when the track has no lyrics file. */
 export async function getTrackLyrics(streamUrl: string): Promise<string | null> {
-  const requestUrl = streamUrl.replace('/streamer/stream/', '/streamer/lyrics/')
+  const requestUrl = streamUrl.includes('/api/playback/remote-stream')
+    ? streamUrl.replace('/api/playback/remote-stream', '/api/playback/remote-stream-lyrics')
+    : streamUrl.replace('/streamer/stream/', '/streamer/lyrics/')
   const [error, response] = await catchError(axios.get<string>(requestUrl, { responseType: 'text', transformResponse: (data: string) => data, timeout: 20_000 }))
   if (error) {
     if (axios.isAxiosError(error) && error.response?.status === 404) return null

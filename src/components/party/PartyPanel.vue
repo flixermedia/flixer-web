@@ -68,7 +68,13 @@ async function leave() {
     <p class="px-3 pb-1 pt-2 text-xs font-semibold uppercase tracking-wide text-flixer-muted">{{ t('party.members') }} · {{ party.party.value.members.length }}</p>
     <ul :aria-label="t('party.members')">
       <li v-for="member in party.party.value.members" :key="member.id">
-        <RouterLink :to="{ name: 'profile', params: { username: member.username } }" class="flex w-full items-center gap-3 rounded px-3 py-2 text-left text-sm text-flixer-text transition hover:bg-white/10">
+        <div v-if="member.username.includes('@')" class="flex w-full items-center gap-3 rounded px-3 py-2 text-left text-sm text-flixer-text">
+          <span class="block size-6 shrink-0 overflow-hidden rounded"><UserAvatar :avatar-url="member.avatarUrl" :name="member.displayName" class="text-[10px]" /></span>
+          <span class="truncate">{{ member.displayName }}</span>
+          <span class="rounded border border-flixer-accent/30 bg-flixer-primary/15 px-1.5 py-0.5 text-[10px] text-flixer-accent">{{ member.username.split('@')[1] }}</span>
+          <span v-if="member.id === party.party.value.host.id" class="ml-auto text-xs text-flixer-accent">{{ t('party.host') }}</span>
+        </div>
+        <RouterLink v-else :to="{ name: 'profile', params: { username: member.username } }" class="flex w-full items-center gap-3 rounded px-3 py-2 text-left text-sm text-flixer-text transition hover:bg-white/10">
           <span class="block size-6 shrink-0 overflow-hidden rounded"><UserAvatar :avatar-url="member.avatarUrl" :name="member.displayName" class="text-[10px]" /></span>
           <span class="truncate">{{ member.displayName }}</span>
           <span v-if="member.id === party.party.value.host.id" class="ml-auto text-xs text-flixer-accent">{{ t('party.host') }}</span>

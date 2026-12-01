@@ -333,8 +333,38 @@ export const usePartyStore = defineStore("party", () => {
 		return true;
 	}
 
+	let pendingSeekTimer: ReturnType<typeof setTimeout> | null = null;
+	let pendingSeek: { position: number; itemId: string } | null = null;
+	let lastSeekSentAt = 0;
+
+	function flushPendingSeek() {
+		if (pendingSeekTimer) {
+			clearTimeout(pendingSeekTimer);
+			pendingSeekTimer = null;
+		}
+		if (pendingSeek) {
+			const { position, itemId } = pendingSeek;
+			pendingSeek = null;
+			lastSeekSentAt = Date.now();
+			sendCommand("seek", { itemId, position });
+		}
+	}
+
 	function sendVideoCommand(state: { action: "play" | "pause" | "seek"; position: number }, itemId: string): boolean {
-		return sendCommand(state.action, { itemId, ...(state.action === "seek" ? { position: state.position } : {}) });
+		if (state.action === "seek") {
+			const now = Date.now();
+			if (now - lastSeekSentAt >= 250 && !pendingSeekTimer) {
+				lastSeekSentAt = now;
+				return sendCommand("seek", { itemId, position: state.position });
+			}
+			pendingSeek = { position: state.position, itemId };
+			if (!pendingSeekTimer) {
+				pendingSeekTimer = setTimeout(flushPendingSeek, Math.max(50, 250 - (now - lastSeekSentAt)));
+			}
+			return true;
+		}
+		flushPendingSeek();
+		return sendCommand(state.action, { itemId });
 	}
 
 	async function leave() {

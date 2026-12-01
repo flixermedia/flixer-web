@@ -355,3 +355,110 @@ export async function deleteChatConversation(id: string): Promise<void> {
 export async function removeChatMember(id: string, username: string): Promise<void> {
 	await api.delete(`/chat/conversations/${encodeURIComponent(id)}/members/${encodeURIComponent(username)}`);
 }
+
+// --- User Federation & Blocking ---
+
+export interface FederatedUserSummary {
+	buddyServerId: string;
+	remoteServerId: string;
+	serverName: string;
+	remoteUserId: string;
+	username: string;
+	displayName: string | null;
+	avatarUrl: string | null;
+	profileVisibility: "public" | "friends" | "hidden";
+	presenceStatus: "online" | "away" | "offline" | null;
+	friendshipStatus: "none" | "pending_outgoing" | "pending_incoming" | "friends";
+	stale?: boolean;
+}
+
+export interface UserBlockEntry {
+	id: string;
+	blockedLocalUserId: string | null;
+	blockedBuddyServerId: string | null;
+	blockedRemoteUserId: string | null;
+	reason: string | null;
+	createdAt: string;
+}
+
+export async function searchFederatedUsers(query = ""): Promise<{ users: FederatedUserSummary[]; degradedServers: string[] }> {
+	return (await api.get<{ users: FederatedUserSummary[]; degradedServers: string[] }>("/social/federation/users/search", { params: { q: query } })).data;
+}
+
+export async function getRemoteUserProfile(buddyServerId: string, remoteUserId: string): Promise<FederatedUserSummary> {
+	return (await api.get<FederatedUserSummary>(`/social/federation/users/${encodeURIComponent(buddyServerId)}/${encodeURIComponent(remoteUserId)}/profile`)).data;
+}
+
+export async function listFederatedFriends(): Promise<FederatedUserSummary[]> {
+	return (await api.get<FederatedUserSummary[]>("/social/federation/friends")).data;
+}
+
+export async function requestFederatedFriend(buddyServerId: string, remoteUserId: string): Promise<{ status: "pending" | "accepted" }> {
+	return (await api.post<{ status: "pending" | "accepted" }>(`/social/federation/friends/${encodeURIComponent(buddyServerId)}/${encodeURIComponent(remoteUserId)}/request`)).data;
+}
+
+export async function acceptFederatedFriend(buddyServerId: string, remoteUserId: string): Promise<{ status: "accepted" }> {
+	return (await api.post<{ status: "accepted" }>(`/social/federation/friends/${encodeURIComponent(buddyServerId)}/${encodeURIComponent(remoteUserId)}/accept`)).data;
+}
+
+export async function removeFederatedFriend(buddyServerId: string, remoteUserId: string): Promise<{ removed: boolean }> {
+	return (await api.delete<{ removed: boolean }>(`/social/federation/friends/${encodeURIComponent(buddyServerId)}/${encodeURIComponent(remoteUserId)}`)).data;
+}
+
+export async function listUserBlocks(): Promise<UserBlockEntry[]> {
+	return (await api.get<UserBlockEntry[]>("/social/federation/blocks")).data;
+}
+
+export async function addUserBlock(input: { blockedLocalUserId?: string; blockedBuddyServerId?: string; blockedRemoteUserId?: string; reason?: string }): Promise<UserBlockEntry> {
+	return (await api.post<UserBlockEntry>("/social/federation/blocks", input)).data;
+}
+
+export async function removeUserBlock(blockId: string): Promise<void> {
+	await api.delete(`/social/federation/blocks/${encodeURIComponent(blockId)}`);
+}
+
+// --- Federated Messaging & Calls ---
+
+export async function startFederatedDirectChat(buddyServerId: string, remoteUserId: string): Promise<{ id: string; kind: string }> {
+	return (await api.post<{ id: string; kind: string }>(`/social/federation/chat/direct/${encodeURIComponent(buddyServerId)}/${encodeURIComponent(remoteUserId)}`)).data;
+}
+
+export async function sendFederatedChatMessage(conversationId: string, body: string, clientMessageId?: string): Promise<{ id: string; deliveryStatus: string }> {
+	return (await api.post<{ id: string; deliveryStatus: string }>(`/social/federation/chat/conversations/${encodeURIComponent(conversationId)}/messages`, { body, clientMessageId })).data;
+}
+
+export async function sendFederatedCallSignal(input: { buddyServerId: string; remoteUserId: string; conversationId: string; callId: string; payload: string }): Promise<{ ok: boolean }> {
+	return (await api.post<{ ok: boolean }>("/social/federation/calls/signal", input)).data;
+}
+
+// --- Federated Watch Parties ---
+
+export async function joinFederatedParty(buddyServerId: string, partyId: string): Promise<{ party: unknown; serverTime: number; playbackAllowed: boolean; lockedReason: string | null }> {
+	return (await api.post(`/social/federation/parties/${encodeURIComponent(buddyServerId)}/${encodeURIComponent(partyId)}/join`)).data;
+}
+
+export async function getFederatedPartyState(buddyServerId: string, partyId: string): Promise<{ party: unknown; serverTime: number; playbackAllowed: boolean; lockedReason: string | null }> {
+	return (await api.get(`/social/federation/parties/${encodeURIComponent(buddyServerId)}/${encodeURIComponent(partyId)}/state`)).data;
+}
+
+export async function leaveFederatedParty(buddyServerId: string, partyId: string): Promise<void> {
+	await api.post(`/social/federation/parties/${encodeURIComponent(buddyServerId)}/${encodeURIComponent(partyId)}/leave`);
+}
+
+export async function sendFederatedPartyChat(buddyServerId: string, partyId: string, text: string): Promise<void> {
+	await api.post(`/social/federation/parties/${encodeURIComponent(buddyServerId)}/${encodeURIComponent(partyId)}/chat`, { text });
+}
+
+// --- Federated Content Payments ---
+
+export async function getRemotePaymentOffers(remoteRowId: string): Promise<{ locked: boolean; unlocked: boolean; offers: Array<{ productId: string; kind: "buy" | "rent"; prices: Array<{ currency: string; amountMinor: number }>; rentalHours: number | null; label: string }> }> {
+	return (await api.get(`/social/federation/payments/offers/${encodeURIComponent(remoteRowId)}`)).data;
+}
+
+export async function startRemoteCheckout(remoteRowId: string, productId: string, returnUrl: string): Promise<{ sessionId: string; checkoutUrl: string; expiresAt: string }> {
+	return (await api.post(`/social/federation/payments/checkout/${encodeURIComponent(remoteRowId)}`, { productId, returnUrl })).data;
+}
+
+export async function confirmRemoteCheckout(buddyServerId: string, sessionId: string): Promise<{ confirmed: boolean; status: string }> {
+	return (await api.post(`/social/federation/payments/confirm/${encodeURIComponent(buddyServerId)}/${encodeURIComponent(sessionId)}`)).data;
+}

@@ -1,19 +1,35 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { RouterLink } from 'vue-router'
+import { RouterLink, useRouter } from 'vue-router'
 import { Input } from '@ui-sdk/vue/input'
 import { Toggle } from '@ui-sdk/vue/toggle'
-import { getProfiles, type PublicProfileSummary } from '../api'
+import {
+  acceptFederatedFriend,
+  addUserBlock,
+  getProfiles,
+  removeFederatedFriend,
+  requestFederatedFriend,
+  searchFederatedUsers,
+  startFederatedDirectChat,
+  type FederatedUserSummary,
+  type PublicProfileSummary,
+} from '../api'
+import UiButton from '../components/ui/UiButton.vue'
+import { notify } from '../composables/notify'
 import MobileTabBar from '../components/home/MobileTabBar.vue'
 import UserAvatar from '../components/ui/UserAvatar.vue'
 import Skeleton from '../components/ui/Skeleton.vue'
 import { getMobileTabs } from '../composables/homeNav'
 import { catchError } from '../utils/catchError'
 const { t } = useI18n()
+const router = useRouter()
 const mobileTabs = computed(getMobileTabs)
 const query = ref('')
 const profiles = ref<PublicProfileSummary[]>([])
+const federatedUsers = ref<FederatedUserSummary[]>([])
+const degradedServers = ref<string[]>([])
+const federatedBusyId = ref<string | null>(null)
 const loading = ref(true)
 const activeOnly = ref(false)
 const visible = computed(() => (activeOnly.value ? profiles.value.filter((person) => person.nowPlaying) : profiles.value))
@@ -26,14 +42,74 @@ async function search(silent = false) {
   if (!silent) loading.value = true
   failed.value = false
   try {
-    const [error, result] = await catchError(getProfiles(query.value.trim() || undefined))
+    const [localRes, fedRes] = await Promise.all([
+      catchError(getProfiles(query.value.trim() || undefined)),
+      catchError(searchFederatedUsers(query.value.trim())),
+    ])
+    const [error, result] = localRes
     if (error) {
       if (current === searchId) failed.value = true
     } else if (current === searchId) {
       profiles.value = result.profiles
     }
+    const [fedErr, fedData] = fedRes
+    if (!fedErr && current === searchId) {
+      federatedUsers.value = fedData.users
+      degradedServers.value = fedData.degradedServers
+    }
   } finally {
     if (current === searchId) loading.value = false
+  }
+}
+
+async function handleFederatedFriend(user: FederatedUserSummary) {
+  const key = `${user.buddyServerId}:${user.remoteUserId}`
+  federatedBusyId.value = key
+  try {
+    if (user.friendshipStatus === 'none') {
+      const res = await requestFederatedFriend(user.buddyServerId, user.remoteUserId)
+      user.friendshipStatus = res.status === 'accepted' ? 'friends' : 'pending_outgoing'
+      notify.success(res.status === 'accepted' ? `Connected with ${user.username}.` : `Friend request sent to ${user.username}.`)
+    } else if (user.friendshipStatus === 'pending_incoming') {
+      await acceptFederatedFriend(user.buddyServerId, user.remoteUserId)
+      user.friendshipStatus = 'friends'
+      notify.success(`Accepted ${user.username}'s friend request.`)
+    } else {
+      await removeFederatedFriend(user.buddyServerId, user.remoteUserId)
+      user.friendshipStatus = 'none'
+      notify.info(`Removed ${user.username}.`)
+    }
+  } catch {
+    notify.error('Could not update federated friend status.')
+  } finally {
+    federatedBusyId.value = null
+  }
+}
+
+async function handleBlockFederated(user: FederatedUserSummary) {
+  const key = `${user.buddyServerId}:${user.remoteUserId}`
+  federatedBusyId.value = key
+  try {
+    await addUserBlock({ blockedBuddyServerId: user.buddyServerId, blockedRemoteUserId: user.remoteUserId })
+    federatedUsers.value = federatedUsers.value.filter((u) => !(u.buddyServerId === user.buddyServerId && u.remoteUserId === user.remoteUserId))
+    notify.info(`Blocked ${user.username} (${user.serverName}).`)
+  } catch {
+    notify.error('Could not block remote user.')
+  } finally {
+    federatedBusyId.value = null
+  }
+}
+
+async function handleMessageFederated(user: FederatedUserSummary) {
+  const key = `${user.buddyServerId}:${user.remoteUserId}`
+  federatedBusyId.value = key
+  try {
+    const conv = await startFederatedDirectChat(user.buddyServerId, user.remoteUserId)
+    void router.push({ name: 'chat', params: { id: conv.id } })
+  } catch {
+    notify.error('Could not start federated conversation.')
+  } finally {
+    federatedBusyId.value = null
   }
 }
 watch(
@@ -115,6 +191,55 @@ onBeforeUnmount(() => {
           </li>
         </ul>
       </div>
+
+      <section v-if="federatedUsers.length > 0 || degradedServers.length > 0" class="mt-8 space-y-3">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <h2 class="text-sm font-semibold uppercase tracking-wider text-flixer-muted">Buddy Network</h2>
+          <span v-if="degradedServers.length > 0" class="text-xs text-amber-300">
+            Unavailable: {{ degradedServers.join(', ') }}
+          </span>
+        </div>
+        <div class="overflow-hidden rounded border border-white/10 bg-flixer-surface">
+          <ul class="divide-y divide-white/10">
+            <li v-for="person in federatedUsers" :key="`${person.buddyServerId}:${person.remoteUserId}`" class="flex flex-wrap items-center justify-between gap-3 px-4 py-3">
+              <div class="flex min-w-0 items-center gap-3">
+                <span class="block size-10 shrink-0 overflow-hidden rounded"><UserAvatar :avatar-url="person.avatarUrl" :name="person.displayName ?? person.username" class="text-base" /></span>
+                <div class="min-w-0">
+                  <div class="flex items-center gap-2">
+                    <span class="truncate text-sm font-semibold text-white">{{ person.displayName || person.username }}</span>
+                    <span class="rounded border border-flixer-accent/30 bg-flixer-primary/15 px-1.5 py-0.5 text-[11px] text-flixer-accent">{{ person.serverName }}</span>
+                  </div>
+                  <div class="truncate text-xs text-flixer-muted">@{{ person.username }}</div>
+                </div>
+              </div>
+              <div class="flex items-center gap-2">
+                <UiButton
+                  size="sm"
+                  :variant="person.friendshipStatus === 'friends' ? 'secondary' : 'primary'"
+                  :loading="federatedBusyId === `${person.buddyServerId}:${person.remoteUserId}`"
+                  @click="handleFederatedFriend(person)"
+                >
+                  {{
+                    person.friendshipStatus === 'friends'
+                      ? 'Friends'
+                      : person.friendshipStatus === 'pending_outgoing'
+                        ? 'Requested'
+                        : person.friendshipStatus === 'pending_incoming'
+                          ? 'Accept'
+                          : 'Add Friend'
+                  }}
+                </UiButton>
+                <UiButton size="sm" variant="secondary" :disabled="federatedBusyId === `${person.buddyServerId}:${person.remoteUserId}`" @click="handleMessageFederated(person)">
+                  Message
+                </UiButton>
+                <UiButton size="sm" variant="ghost" :disabled="federatedBusyId === `${person.buddyServerId}:${person.remoteUserId}`" @click="handleBlockFederated(person)">
+                  Block
+                </UiButton>
+              </div>
+            </li>
+          </ul>
+        </div>
+      </section>
     </main>
     <MobileTabBar :tabs="mobileTabs" />
   </div>

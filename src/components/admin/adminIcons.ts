@@ -71,6 +71,7 @@ export const ADMIN_PAGE_ICONS: Record<AdminPageId, string> = {
   users: 'lucide:users-round',
   invites: 'lucide:ticket',
   networking: 'lucide:network',
+  buddies: 'lucide:handshake',
   search: 'lucide:search',
   updates: 'lucide:refresh-cw',
   backups: 'lucide:archive',

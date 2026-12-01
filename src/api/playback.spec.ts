@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { buildAudioBitrateUrl, buildStreamUrl, detectCompatProfile, parseTrickplayPlaylist } from './playback.ts'
+import { buildAudioBitrateUrl, buildHlsUrl, buildStreamUrl, detectCompatProfile, parseTrickplayPlaylist } from './playback.ts'
 
 describe('detectCompatProfile', () => {
   afterEach(() => vi.unstubAllGlobals())
@@ -29,6 +29,13 @@ describe('buildAudioBitrateUrl', () => {
   it('adds bitrate to relative and absolute stream URLs without dropping existing parameters', () => {
     expect(buildAudioBitrateUrl('/streamer/stream/token?quality=high', 320)).toBe('/streamer/stream/token?quality=high&audioBitrate=320')
     expect(buildAudioBitrateUrl('https://flixer.test/streamer/stream/token', 192)).toBe('https://flixer.test/streamer/stream/token?audioBitrate=192')
+  })
+})
+
+describe('remote buddy stream URLs', () => {
+  it('preserves ?t= query parameter in buildStreamUrl and buildHlsUrl', () => {
+    expect(buildStreamUrl('/api/playback/remote-stream?t=abc123', { start: 5, height: 720 })).toBe('/api/playback/remote-stream?t=abc123&height=720&start=5.00')
+    expect(buildHlsUrl('/api/playback/remote-stream?t=abc123', { height: 720 })).toBe('/api/playback/remote-stream?t=abc123&height=720')
   })
 })
 

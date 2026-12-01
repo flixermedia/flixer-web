@@ -506,7 +506,7 @@ export const useAudioPlayerStore = defineStore("audioPlayer", () => {
 				}
 				const prepared = await resolveStreamUrl(upcoming.track.id);
 				const [infoErr, info] = await catchError(getStreamInfo(prepared.streamUrl));
-				const canDirect = audioBitrate.value === ORIGINAL_AUDIO_QUALITY && !infoErr && info.directAllowed !== false && browserCanPlay(info.mimeType, info.source.audioCodec);
+				const canDirect = audioBitrate.value === ORIGINAL_AUDIO_QUALITY && !infoErr && info?.directAllowed !== false && Boolean(info?.source?.audioCodec) && browserCanPlay(info.mimeType, info.source.audioCodec);
 				standby.src = canDirect ? prepared.streamUrl : streamUrlAt(0, prepared.streamUrl);
 				standby.load();
 				return true;
@@ -701,9 +701,10 @@ export const useAudioPlayerStore = defineStore("audioPlayer", () => {
 			if (audioBitrate.value === ORIGINAL_AUDIO_QUALITY) {
 				const [infoError, info] = await infoRequest;
 				if (token !== loadToken) return;
-				directPlay = !infoError && info.directAllowed !== false && browserCanPlay(info.mimeType, info.source.audioCodec);
+				directPlay = !infoError && info?.directAllowed !== false && Boolean(info?.source?.audioCodec) && browserCanPlay(info.mimeType, info.source.audioCodec);
 			}
-			const canHls = audioBitrate.value === ORIGINAL_AUDIO_QUALITY && !directPlay && canPlayHlsAudio();
+			const isRemoteStream = prepared.streamUrl.includes("/api/playback/remote-stream");
+			const canHls = !isRemoteStream && audioBitrate.value === ORIGINAL_AUDIO_QUALITY && !directPlay && canPlayHlsAudio();
 			audio.defaultPlaybackRate = inMusicParty ? 1 : playbackRate.value;
 			audio.playbackRate = inMusicParty ? 1 : playbackRate.value;
 			audio.preservesPitch = true;
@@ -722,7 +723,7 @@ export const useAudioPlayerStore = defineStore("audioPlayer", () => {
 			prefetchNext();
 			void loadLyrics(prepared.streamUrl, token, track.id);
 			void infoRequest.then(([infoError, info]) => {
-				if (!infoError && token === loadToken) applyDuration(info.source.durationSeconds);
+				if (!infoError && token === loadToken && info?.source?.durationSeconds) applyDuration(info.source.durationSeconds);
 			});
 			if (autoplay) {
 				const [playError] = await catchError(Promise.resolve().then(() => audio.play()));

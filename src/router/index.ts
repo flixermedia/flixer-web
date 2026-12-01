@@ -317,6 +317,11 @@ const router = createRouter({
 			meta: { requiresAuth: true },
 		},
 		{
+			path: "/federated-checkout/:sessionId",
+			name: "federated-checkout",
+			component: () => import("../views/FederatedCheckoutView.vue"),
+		},
+		{
 			path: "/guide",
 			name: "guide",
 			component: () => import("../views/EpgView.vue"),

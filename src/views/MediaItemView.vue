@@ -218,10 +218,20 @@ function playerTitle(entry: { title: string; seasonNumber: number | null; episod
   return [showTitle.value, code, entry.title].filter(Boolean).join(' · ')
 }
 // A series plays its first episode.
+const selectedSourceIndex = ref(0)
+const availableSources = computed(() => item.value?.sources ?? [])
+const selectedSource = computed(() => availableSources.value[selectedSourceIndex.value] ?? null)
+watch(() => item.value?.id, () => {
+  selectedSourceIndex.value = 0
+})
+
 const playTarget = computed<{ id: string; title: string } | null>(() => {
   const current = item.value
   if (!current) return null
-  if (PLAYABLE.includes(current.type)) return { id: current.id, title: playerTitle(current) }
+  if (PLAYABLE.includes(current.type)) {
+    const targetId = selectedSource.value?.itemId || current.id
+    return { id: targetId, title: playerTitle(current) }
+  }
   if (current.type === 'series') {
     const season = current.children.find((entry) => (entry.episodes?.length ?? 0) > 0)
     const first = season?.episodes?.[0]
@@ -936,6 +946,23 @@ watch(
                   <Icon icon="lucide:play" class="size-5" aria-hidden="true" />
                   {{ t('mediaItem.play') }}
                 </Button>
+                <select
+                  v-if="availableSources.length > 1"
+                  v-model.number="selectedSourceIndex"
+                  aria-label="Playback source"
+                  class="h-11 rounded border border-white/20 bg-black/50 px-3 text-sm font-medium text-white focus:border-flixer-accent focus:outline-none"
+                >
+                  <option v-for="(src, idx) in availableSources" :key="`${src.kind}-${src.itemId}`" :value="idx">
+                    {{ src.kind === 'local' ? 'This Server' : `Buddy: ${src.label}` }}
+                  </option>
+                </select>
+                <span
+                  v-else-if="availableSources.length === 1 && availableSources[0]?.kind === 'buddy'"
+                  class="inline-flex h-11 items-center gap-1.5 rounded border border-flixer-accent/40 bg-flixer-primary/20 px-3 text-xs font-semibold text-flixer-accent"
+                >
+                  <Icon icon="lucide:handshake" class="size-4" aria-hidden="true" />
+                  Buddy: {{ availableSources[0].label }}
+                </span>
                 <Button v-if="!isTvMode && remoteCastItem && !paywalled" type="button"
                   class="inline-flex h-11 items-center gap-2 rounded border border-white/20 bg-white/5 px-3 text-sm font-semibold text-white transition motion-reduce:transition-none hover:bg-white/15 focus-visible:outline focus-visible:outline-2 focus-visible:outline-flixer-accent"
                   @click="castItem">

@@ -17,7 +17,7 @@ export const ADMIN_TABS = {
 	advertising: ["advertisements"],
 	plugins: ["plugins"],
 	cloud: ["cloud", "prioritySupport"],
-	settings: ["server", "appearance", "ai", "webhooks", "networking", "updates", "backups"],
+	settings: ["server", "appearance", "ai", "webhooks", "networking", "buddies", "updates", "backups"],
 } as const;
 
 export type AdminTabId = keyof typeof ADMIN_TABS;
