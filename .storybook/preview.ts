@@ -6,7 +6,7 @@ import { mocked } from "storybook/test";
 import { MINIMAL_VIEWPORTS } from "storybook/viewport";
 import { getNotificationConfig, getPaymentStatus, listNotifications } from "../src/api";
 import { setActivePinia } from "pinia";
-import { createAppPinia } from "../src/stores/pinia";
+import { createAppPinia, ensurePinia } from "../src/stores/pinia";
 import { createModal, ModalOverlay, ModalTarget } from "@kolirt/vue-modal";
 import Vue3Toastify from "vue3-toastify";
 import { toastContainerOptions } from "../src/composables/notify";
@@ -65,7 +65,7 @@ const router = createRouter({
 });
 
 setup((app) => {
-	app.use(createAppPinia());
+	app.use(ensurePinia());
 	app.use(i18n);
 	app.use(router);
 	app.use(createModal({ groups: { default: {} } }));
