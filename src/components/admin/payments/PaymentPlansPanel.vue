@@ -42,7 +42,7 @@ onMounted(load);
 </script>
 
 <template>
-	<AdminSection :title="t('payments.admin.plans')" :description="t('payments.admin.plansHint')">
+	<AdminSection :title="t('payments.admin.plans')" :description="t('payments.admin.plansHint')" icon="lucide:repeat">
 		<template #actions>
 			<UiButton type="button" variant="primary" size="sm" @click="edit()">{{ t("payments.admin.newPlan") }}</UiButton>
 		</template>

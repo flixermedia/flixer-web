@@ -86,7 +86,7 @@ onMounted(async () => {
 </script>
 
 <template>
-  <AdminSection :title="t('admin.drm.widevine.title')" :description="t('admin.drm.widevine.description')">
+  <AdminSection :title="t('admin.drm.widevine.title')" :description="t('admin.drm.widevine.description')" icon="lucide:shield-check">
     <AdminSkeleton v-if="isLoading" variant="fields" :rows="2" />
     <div v-else class="space-y-4">
       <AdminToggle

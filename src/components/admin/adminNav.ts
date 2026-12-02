@@ -3,7 +3,7 @@ export const ADMIN_TABS = {
 	dashboard: ["overview"],
 	library: ["libraries", "media", "tasks", "duplicateSuggestions", "transcoding", "search"],
 	guide: ["guide"],
-	providers: ["metadata", "subtitles", "themes", "trailerCache"],
+	providers: ["metadata", "themes", "trailerCache"],
 	users: ["users", "invites", "apikeys", "oauth"],
 	requests: ["requests"],
 	issues: ["tickets", "issueReports"],
@@ -81,6 +81,7 @@ export function resolveAdminLocation(tabQuery: unknown, pageQuery?: unknown): Ad
 	if (tab === "settings" && page === "chatEncryption") return { tab: "communications", page: "chatSettings" };
 	if (tab === "settings" && page === "calls") return { tab: "communications", page: "callSettings" };
 	if (tab === "library" && page === "advertisements") return { tab: "advertising", page: "advertisements" };
+	if (tab === "providers" && page === "subtitles") return { tab: "providers", page: "metadata" };
 	if (tab === "drm" || (tab === "videoPlayer" && page === "drmTesting")) return { tab: "videoPlayer", page: "widevine" };
 	if ((ADMIN_TAB_IDS as string[]).includes(tab)) {
 		const id = tab as AdminTabId;

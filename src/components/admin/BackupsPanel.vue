@@ -239,7 +239,7 @@ onBeforeUnmount(() => {
 
 <template>
   <div class="flex flex-col gap-6">
-    <AdminSection :title="t('admin.backups.title')" :description="t('admin.backups.description')">
+    <AdminSection :title="t('admin.backups.title')" :description="t('admin.backups.description')" icon="lucide:archive">
       <template #actions>
         <UiButton v-if="status?.run" variant="outline" size="sm" @click="openOverlay">
           {{ t('admin.updates.viewProgress') }}
@@ -301,7 +301,7 @@ onBeforeUnmount(() => {
     </AdminSection>
 
     <Transition enter-active-class="transition duration-200 ease-out" enter-from-class="opacity-0" leave-active-class="transition duration-150 ease-in" leave-to-class="opacity-0">
-      <AdminSection v-if="restoreTarget" :title="t('admin.backups.restoreTitle')" :description="t('admin.backups.restoreDescription', { time: formatTime(restoreTarget.createdAt) })">
+      <AdminSection v-if="restoreTarget" :title="t('admin.backups.restoreTitle')" :description="t('admin.backups.restoreDescription', { time: formatTime(restoreTarget.createdAt) })" icon="lucide:rotate-ccw">
         <form class="flex max-w-xl flex-col gap-4 text-sm" @submit.prevent="restore">
           <p class="rounded border border-red-500/40 bg-red-500/10 px-3 py-2 text-xs text-red-200">{{ t('admin.backups.restoreWarning') }}</p>
           <div v-if="restoreTarget.encrypted" class="flex flex-col gap-1">
@@ -318,7 +318,7 @@ onBeforeUnmount(() => {
       </AdminSection>
     </Transition>
 
-    <AdminSection :title="t('admin.backups.schedule.title')" :description="t('admin.backups.schedule.description')">
+    <AdminSection :title="t('admin.backups.schedule.title')" :description="t('admin.backups.schedule.description')" icon="lucide:calendar-clock">
       <form class="flex max-w-xl flex-col gap-4 text-sm" @submit.prevent="saveSchedule">
         <div class="grid gap-4 sm:grid-cols-2">
           <div class="flex flex-col gap-1">
@@ -345,7 +345,7 @@ onBeforeUnmount(() => {
       </form>
     </AdminSection>
 
-    <AdminSection :title="t('admin.backups.encryption.title')" :description="t('admin.backups.encryption.description')">
+    <AdminSection :title="t('admin.backups.encryption.title')" :description="t('admin.backups.encryption.description')" icon="lucide:lock">
       <div class="flex max-w-xl flex-col gap-4 text-sm">
         <div class="flex items-center gap-2">
           <StatusPill :tone="status?.passphraseSet ? 'good' : 'warn'">{{ status?.passphraseSet ? t('admin.backups.encryption.on') : t('admin.backups.encryption.off') }}</StatusPill>

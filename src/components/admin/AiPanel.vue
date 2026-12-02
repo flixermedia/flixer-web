@@ -183,7 +183,7 @@ function formatMemory(bytes: number | undefined): string {
 
 <template>
 	<div class="space-y-4">
-		<AdminSection :title="t('admin.ai.title')" :description="t('admin.ai.description')">
+		<AdminSection :title="t('admin.ai.title')" :description="t('admin.ai.description')" icon="lucide:sparkles">
 			<template #actions>
 				<UiButton v-if="status?.available && configurationOutOfSync" variant="outline" size="xs" :disabled="saving" class="border-amber-400/30 text-amber-100 hover:bg-amber-400/10" @click="updateConfiguration(configuration)">{{ t("admin.ai.applySettings") }}</UiButton>
 			</template>
@@ -228,7 +228,7 @@ function formatMemory(bytes: number | undefined): string {
 			</div>
 		</AdminSection>
 
-		<AdminSection :title="t('admin.ai.serviceTitle')" :description="t('admin.ai.serviceDescription')">
+		<AdminSection :title="t('admin.ai.serviceTitle')" :description="t('admin.ai.serviceDescription')" icon="lucide:cpu">
 			<template #actions>
 				<span class="rounded-full border px-2.5 py-1 text-xs font-medium" :class="status?.available ? 'border-emerald-400/30 bg-emerald-400/10 text-emerald-200' : 'border-amber-400/30 bg-amber-400/10 text-amber-200'">{{ status?.available ? t("admin.ai.connected") : t("admin.ai.disconnected") }}</span>
 				<UiButton variant="outline" size="xs" :disabled="!status?.available || !configuration.enabled || retrying || saving" @click="retryModel">{{ retrying ? t("admin.ai.retrying") : t("admin.ai.retry") }}</UiButton>
@@ -261,7 +261,7 @@ function formatMemory(bytes: number | undefined): string {
 			<p v-if="status?.service?.fallbackReason" class="mt-3 rounded border border-amber-400/20 bg-amber-400/5 p-3 text-sm text-amber-100">{{ status.service.fallbackReason }}</p>
 		</AdminSection>
 
-		<AdminSection :title="t('admin.ai.userRecommendationsTitle')" :description="t('admin.ai.userRecommendationsDescription')">
+		<AdminSection :title="t('admin.ai.userRecommendationsTitle')" :description="t('admin.ai.userRecommendationsDescription')" icon="lucide:users">
 			<template #actions>
 				<UiButton variant="outline" size="xs" :disabled="loadingRecommendations || forcingRefresh" @click="loadRecommendationCaches">{{ t("admin.ai.refreshList") }}</UiButton>
 				<UiButton variant="primary" size="xs" :disabled="!selectedRecommendationUser || !configuration.enabled || forcingRefresh || loadingRecommendations" @click="forceRefreshRecommendations">{{ forcingRefresh ? t("admin.ai.forceRefreshing") : t("admin.ai.forceRefresh") }}</UiButton>
@@ -307,7 +307,7 @@ function formatMemory(bytes: number | undefined): string {
 			</div>
 		</AdminSection>
 
-		<AdminSection :title="t('admin.ai.activityTitle')" :description="t('admin.ai.activityDescription')">
+		<AdminSection :title="t('admin.ai.activityTitle')" :description="t('admin.ai.activityDescription')" icon="lucide:activity">
 			<div class="max-h-80 overflow-y-auto rounded border border-flixer-border/50 bg-black/20" aria-live="polite" aria-relevant="additions text">
 				<p v-if="!activity.length" class="p-4 text-sm text-flixer-muted">{{ t("admin.ai.noActivity") }}</p>
 				<ol v-else class="divide-y divide-flixer-border/30">

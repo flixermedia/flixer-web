@@ -1136,7 +1136,7 @@ onBeforeUnmount(() => {
 
     <RequestLoggingSection />
 
-    <AdminSection :title="t('admin.logging.configuration')" :description="t('admin.logging.configurationHelp')">
+    <AdminSection :title="t('admin.logging.configuration')" :description="t('admin.logging.configurationHelp')" icon="lucide:sliders-horizontal">
       <form class="grid gap-3 md:grid-cols-2" @submit.prevent="saveConfiguration">
         <label class="text-sm">{{ t('admin.logging.endpoint') }}<Input v-model="endpoint" :class="input" type="url" required autocomplete="url" /></label>
         <label class="text-sm">{{ t('admin.logging.manageToken') }}<UiPasswordInput v-model="manageToken" class="mt-1.5" required autocomplete="new-password" /></label>
@@ -1145,7 +1145,7 @@ onBeforeUnmount(() => {
       <p v-if="managementExpiry" class="mt-3 text-sm" :class="managementRenewal === 'automatic' ? 'text-flixer-muted' : 'text-amber-300'">{{ t(`admin.logging.managementExpiry_${managementRenewal}`, { time: new Date(managementExpiry).toLocaleString() }) }}</p>
     </AdminSection>
 
-    <AdminSection :title="t('admin.logging.pairingTitle')" :description="t('admin.logging.pairingHelp')">
+    <AdminSection :title="t('admin.logging.pairingTitle')" :description="t('admin.logging.pairingHelp')" icon="lucide:link">
       <p v-if="pairingError" role="alert" class="mb-3 text-sm text-amber-300">{{ pairingError }}</p>
       <div v-if="pairingPending" class="mb-4 flex flex-wrap items-center gap-3">
         <p class="text-sm text-amber-300">{{ t('admin.logging.pairingPending', { endpoint: pairingPendingEndpoint }) }}</p>
@@ -1161,7 +1161,7 @@ onBeforeUnmount(() => {
     </AdminSection>
 
     <template v-if="configured">
-      <AdminSection :title="t('admin.logging.health')">
+      <AdminSection :title="t('admin.logging.health')" icon="lucide:heart-pulse">
         <p role="status" class="text-sm">{{ t(`admin.logging.health_${health}`) }}</p>
         <p v-if="exporterStatus" class="mt-2 text-sm text-flixer-muted">{{ t('admin.logging.exporterStatus', { queued: exporterStatus.queued, dropped: exporterStatus.dropped }) }}</p>
         <p v-if="exporterStatus?.circuitOpenUntil" role="status" class="mt-2 text-sm text-amber-300">{{ t('admin.logging.circuitOpen', { until: new Date(exporterStatus.circuitOpenUntil).toLocaleTimeString() }) }}</p>
@@ -1172,7 +1172,7 @@ onBeforeUnmount(() => {
         <p v-if="statusError" role="status" class="mt-2 text-sm text-amber-300">{{ t('admin.logging.statusError') }}</p>
         <UiButton variant="secondary" size="sm" class="mt-3" type="button" @click="loadHealth">{{ t('admin.logging.refresh') }}</UiButton>
       </AdminSection>
-      <AdminSection :title="t('admin.logging.retention')" :description="t('admin.logging.retentionHelp')">
+      <AdminSection :title="t('admin.logging.retention')" :description="t('admin.logging.retentionHelp')" icon="lucide:clock">
         <form class="space-y-4" @submit.prevent="saveRetention">
           <div class="flex flex-wrap items-end gap-4">
             <div class="flex h-11 items-center">
@@ -1195,7 +1195,7 @@ onBeforeUnmount(() => {
         </form>
       </AdminSection>
 
-      <AdminSection :title="t('admin.logging.quotaTitle')" :description="t('admin.logging.quotaHelp')">
+      <AdminSection :title="t('admin.logging.quotaTitle')" :description="t('admin.logging.quotaHelp')" icon="lucide:hard-drive">
         <p v-if="quotaLoaded" class="mb-3 text-sm text-flixer-muted">{{ t('admin.logging.quotaUsage', { bytes: quotaUsedBytes.toLocaleString() }) }}</p>
         <form class="flex flex-wrap items-end gap-4" @submit.prevent="saveQuota">
           <label class="text-sm">{{ t('admin.logging.quotaLimit') }}<Input :model-value="String(quotaMaxBytes)" :class="input" type="number" min="0" max="1125899906842624" step="1" required :disabled="!quotaLoaded" @update:model-value="quotaMaxBytes = Number($event)" /></label>
@@ -1204,7 +1204,7 @@ onBeforeUnmount(() => {
         </form>
       </AdminSection>
 
-      <AdminSection :title="t('admin.logging.ownerTitle')" :description="t('admin.logging.ownerHelp')">
+      <AdminSection :title="t('admin.logging.ownerTitle')" :description="t('admin.logging.ownerHelp')" icon="lucide:shield">
         <p v-if="ownerError" role="alert" class="mb-3 text-sm text-amber-300">{{ ownerError }}</p>
         <form class="flex flex-wrap items-end gap-4" @submit.prevent="saveOwner">
           <label class="text-sm">{{ t('admin.logging.ownerToken') }}<UiPasswordInput v-model="ownerToken" class="mt-1.5" required autocomplete="new-password" /></label>
@@ -1262,7 +1262,7 @@ onBeforeUnmount(() => {
         </template>
       </AdminSection>
 
-      <AdminSection :title="t('admin.logging.credentialsTitle')" :description="t('admin.logging.credentialsHelp')">
+      <AdminSection :title="t('admin.logging.credentialsTitle')" :description="t('admin.logging.credentialsHelp')" icon="lucide:key-round">
         <p v-if="credentialsError" role="alert" class="text-sm text-amber-300">{{ t('admin.logging.credentialsError') }}</p>
         <p v-else-if="credentialsLoaded && !credentials.length" class="text-sm text-flixer-muted">{{ t('admin.logging.noCredentials') }}</p>
         <ul v-else class="max-h-64 divide-y divide-flixer-border overflow-auto">
@@ -1276,7 +1276,7 @@ onBeforeUnmount(() => {
         <UiButton variant="secondary" size="sm" class="mt-3" type="button" :disabled="credentialsBusy" @click="loadCredentials">{{ t('admin.logging.refresh') }}</UiButton>
       </AdminSection>
 
-      <AdminSection :title="t('admin.logging.rateTitle')" :description="t('admin.logging.rateHelp')">
+      <AdminSection :title="t('admin.logging.rateTitle')" :description="t('admin.logging.rateHelp')" icon="lucide:gauge">
         <form class="flex flex-wrap items-end gap-4" @submit.prevent="saveRate">
           <label class="text-sm">{{ t('admin.logging.rate') }}<Input :model-value="String(rate)" :class="input" type="number" min="1" max="100000" required :disabled="!rateLoaded" @update:model-value="rate = Number($event)" /></label>
           <label class="text-sm">{{ t('admin.logging.burst') }}<Input :model-value="String(burst)" :class="input" type="number" min="1000" max="1000000" required :disabled="!rateLoaded" @update:model-value="burst = Number($event)" /></label>
@@ -1289,7 +1289,7 @@ onBeforeUnmount(() => {
         </form>
       </AdminSection>
 
-      <AdminSection :title="t('admin.logging.analytics')" :description="t('admin.logging.analyticsHelp')">
+      <AdminSection :title="t('admin.logging.analytics')" :description="t('admin.logging.analyticsHelp')" icon="lucide:bar-chart-3">
         <form class="mb-4 flex flex-wrap items-end gap-3" @submit.prevent="loadStats">
           <label class="text-sm">{{ t('admin.logging.analyticsWindow') }}
             <UiSelect
@@ -1373,7 +1373,7 @@ onBeforeUnmount(() => {
         <UiButton variant="secondary" size="sm" class="mt-3" type="button" @click="loadErrorGroups">{{ t('admin.logging.refresh') }}</UiButton>
       </AdminSection>
 
-      <AdminSection :title="t('admin.logging.history')" :description="t('admin.logging.searchHelp')">
+      <AdminSection :title="t('admin.logging.history')" :description="t('admin.logging.searchHelp')" icon="lucide:search">
         <p class="mb-3 text-sm text-flixer-muted">{{ t('admin.logging.filterPrivacy') }}</p>
         <p v-if="presetError" role="alert" class="mb-3 text-sm text-amber-300">{{ presetError }}</p>
         <div class="mb-4 flex flex-wrap items-end gap-2">
@@ -1540,7 +1540,7 @@ onBeforeUnmount(() => {
         </AdminSection>
       </div>
 
-      <AdminSection :title="t('admin.logging.liveTitle')" :description="t('admin.logging.liveFilterHelp')">
+      <AdminSection :title="t('admin.logging.liveTitle')" :description="t('admin.logging.liveFilterHelp')" icon="lucide:activity">
         <div class="flex flex-wrap items-center gap-3">
           <UiButton variant="secondary" size="sm" type="button" @click="live ? stopLive() : startLive()">{{ live ? t('admin.logging.stopLive') : t('admin.logging.startLive') }}</UiButton>
           <UiButton v-if="live" variant="secondary" size="sm" type="button" @click="toggleLivePause">{{ livePaused ? t('admin.logging.resumeLive') : t('admin.logging.pauseLive') }}</UiButton>

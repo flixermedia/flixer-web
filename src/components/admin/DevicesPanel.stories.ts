@@ -12,8 +12,8 @@ const devices: AdminDevice[] = [
 ];
 
 const keys: ApiKeyInfo[] = [
-	{ id: "k1", name: "Home Assistant", prefix: "flx_a1b2", owner: { id: "u1", username: "alice", displayName: "Alice Admin" }, createdAt: minutesAgo(60 * 24 * 20), lastUsedAt: minutesAgo(15) },
-	{ id: "k2", name: "Backup script", prefix: "flx_c3d4", owner: { id: "u1", username: "alice", displayName: "Alice Admin" }, createdAt: minutesAgo(60 * 24 * 60), lastUsedAt: null },
+	{ id: "k1", name: "Home Assistant", prefix: "flx_a1b2", scopes: ["media:read", "streams:read"], expiresAt: null, owner: { id: "u1", username: "alice", displayName: "Alice Admin" }, createdAt: minutesAgo(60 * 24 * 20), lastUsedAt: minutesAgo(15) },
+	{ id: "k2", name: "Backup script", prefix: "flx_c3d4", scopes: ["*"], expiresAt: null, owner: { id: "u1", username: "alice", displayName: "Alice Admin" }, createdAt: minutesAgo(60 * 24 * 60), lastUsedAt: null },
 ];
 
 const meta = {

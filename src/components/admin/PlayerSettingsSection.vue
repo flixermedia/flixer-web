@@ -45,10 +45,12 @@ async function setValue(key: Key, value: boolean) {
 </script>
 
 <template>
-  <AdminSection :title="t('admin.playerSettings.title')" :description="t('admin.playerSettings.description')">
-    <div class="space-y-4">
-      <AdminToggle v-for="key in keys" :key="key" :model-value="values[key]" :disabled="loading || saving" :label="t(`admin.playerSettings.${key}`)" @update:model-value="setValue(key, $event)" />
-      <p class="text-sm text-flixer-muted">{{ t('admin.playerSettings.hint') }}</p>
+  <AdminSection :title="t('admin.playerSettings.title')" :description="t('admin.playerSettings.description')" icon="lucide:clapperboard">
+    <div class="space-y-3">
+      <div class="divide-y divide-flixer-border/40 rounded-xl border border-flixer-border/70 bg-flixer-background/40 px-4">
+        <AdminToggle v-for="key in keys" :key="key" :model-value="values[key]" :disabled="loading || saving" :label="t(`admin.playerSettings.${key}`)" @update:model-value="setValue(key, $event)" />
+      </div>
+      <p class="text-xs text-flixer-muted">{{ t('admin.playerSettings.hint') }}</p>
     </div>
   </AdminSection>
 </template>

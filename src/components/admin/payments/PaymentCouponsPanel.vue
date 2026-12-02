@@ -46,7 +46,7 @@ onMounted(load);
 </script>
 
 <template>
-	<AdminSection :title="t('payments.admin.coupons')" :description="t('payments.admin.couponsHint')">
+	<AdminSection :title="t('payments.admin.coupons')" :description="t('payments.admin.couponsHint')" icon="lucide:ticket-percent">
 		<template #actions>
 			<UiButton type="button" variant="primary" size="sm" @click="edit()">{{ t("payments.admin.newCoupon") }}</UiButton>
 		</template>

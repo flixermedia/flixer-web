@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, inject, onMounted, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
+import { getTranscodingCapabilities, type TranscodingCapabilities } from '../../api/admin'
 import TextInput from '../../components/ui/TextInput.vue'
 import AdvancedOptionsToggle from '../AdvancedOptionsToggle.vue'
 import OptionCard from '../OptionCard.vue'
@@ -15,6 +16,7 @@ const { fetchSettings, saveSettings } = useSettingsLoader()
 
 const busy = ref(false)
 const message = ref('')
+const capabilities = ref<TranscodingCapabilities | null>(null)
 
 // Basic
 const hwAccel = ref('none')
@@ -37,9 +39,10 @@ const hwOptions = [
   { id: 'nvenc', icon: 'lucide:zap', titleKey: 'setup.transcoding.hw.nvenc.title', descKey: 'setup.transcoding.hw.nvenc.desc' },
   { id: 'qsv', icon: 'lucide:layers', titleKey: 'setup.transcoding.hw.qsv.title', descKey: 'setup.transcoding.hw.qsv.desc' },
   { id: 'vaapi', icon: 'lucide:monitor-play', titleKey: 'setup.transcoding.hw.vaapi.title', descKey: 'setup.transcoding.hw.vaapi.desc' },
-  { id: 'videotoolbox', icon: 'lucide:laptop', titleKey: 'setup.transcoding.hw.videotoolbox.title', descKey: 'setup.transcoding.hw.videotoolbox.desc' },
   { id: 'amf', icon: 'lucide:flame', titleKey: 'setup.transcoding.hw.amf.title', descKey: 'setup.transcoding.hw.amf.desc' },
 ]
+
+const capabilityMap = computed(() => new Map((capabilities.value?.encoders ?? []).map((entry) => [entry.id, entry])))
 
 const advancedCustomizedCount = computed(() => {
   let count = 0
@@ -54,7 +57,11 @@ const advancedCustomizedCount = computed(() => {
 })
 
 onMounted(async () => {
-  const s = await fetchSettings()
+  const [s, caps] = await Promise.all([
+    fetchSettings(),
+    getTranscodingCapabilities().catch(() => null),
+  ])
+  if (caps) capabilities.value = caps
   if (typeof s.transcode_hw_accel === 'string') hwAccel.value = s.transcode_hw_accel
   if (s.original_quality_access === 'everyone' || s.original_quality_access === 'admins') originalQualityAccess.value = s.original_quality_access
   if (typeof s.transcode_preset === 'string') preset.value = s.transcode_preset
@@ -120,7 +127,20 @@ defineExpose({ submit })
         >
           <div class="flex items-center justify-between gap-2">
             <Icon :icon="opt.icon" class="size-4" :class="hwAccel === opt.id ? 'text-flixer-accent' : 'text-flixer-muted'" aria-hidden="true" />
-            <Icon v-if="hwAccel === opt.id" icon="lucide:check-circle-2" class="size-4 text-flixer-accent" aria-hidden="true" />
+            <div class="flex items-center gap-1.5">
+              <span
+                v-if="capabilityMap.get(opt.id)"
+                class="rounded-full border px-2 py-0.5 text-[10px] font-semibold"
+                :class="
+                  capabilityMap.get(opt.id)?.available
+                    ? 'border-emerald-500/30 bg-emerald-500/15 text-emerald-300'
+                    : 'border-flixer-border bg-flixer-background/60 text-flixer-muted'
+                "
+              >
+                {{ capabilityMap.get(opt.id)?.available ? (capabilities?.recommendedHwAccel === opt.id && opt.id !== 'none' ? t('admin.transcoding.recommended') : t('admin.transcoding.encoderReady')) : t('admin.transcoding.encoderUnavailable') }}
+              </span>
+              <Icon v-if="hwAccel === opt.id" icon="lucide:check-circle-2" class="size-4 text-flixer-accent" aria-hidden="true" />
+            </div>
           </div>
           <span class="text-sm font-semibold text-flixer-text">{{ t(opt.titleKey) }}</span>
           <span class="text-xs leading-4 text-flixer-muted">{{ t(opt.descKey) }}</span>

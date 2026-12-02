@@ -61,7 +61,7 @@ onMounted(load);
 </script>
 
 <template>
-	<AdminSection :title="t('payments.admin.orders')" :description="t('payments.admin.ordersHint')">
+	<AdminSection :title="t('payments.admin.orders')" :description="t('payments.admin.ordersHint')" icon="lucide:receipt">
 		<template #actions>
 			<UiSelect
 				v-model="status"

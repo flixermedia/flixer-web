@@ -51,7 +51,7 @@ onMounted(load);
 </script>
 
 <template>
-	<AdminSection :title="t('payments.admin.subscriptions')" :description="t('payments.admin.subscriptionsHint')">
+	<AdminSection :title="t('payments.admin.subscriptions')" :description="t('payments.admin.subscriptionsHint')" icon="lucide:calendar-check">
 		<template #actions>
 			<UiSelect
 				v-model="status"

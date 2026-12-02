@@ -54,14 +54,16 @@ async function performReset() {
   <div class="flex flex-col gap-6">
     <ServerSettingsSection />
 
-    <AdminSection :title="t('admin.general.notificationsTitle')" :description="t('admin.general.notificationsDescription')">
-      <AdminToggle v-model="form.notifyNewUser" :label="t('admin.general.newUserAwaitingApproval')" />
-      <AdminToggle v-model="form.notifyTaskFail" :label="t('admin.general.scheduledTaskFailed')" />
+    <AdminSection :title="t('admin.general.notificationsTitle')" :description="t('admin.general.notificationsDescription')" icon="lucide:bell">
+      <div class="divide-y divide-flixer-border/40 rounded-xl border border-flixer-border/70 bg-flixer-background/40 px-4">
+        <AdminToggle v-model="form.notifyNewUser" :label="t('admin.general.newUserAwaitingApproval')" />
+        <AdminToggle v-model="form.notifyTaskFail" :label="t('admin.general.scheduledTaskFailed')" />
+      </div>
     </AdminSection>
 
     <ErrorMonitoringSection />
 
-    <AdminSection :title="t('admin.general.dangerZoneTitle')" :description="t('admin.general.dangerZoneDescription')">
+    <AdminSection :title="t('admin.general.dangerZoneTitle')" :description="t('admin.general.dangerZoneDescription')" icon="lucide:triangle-alert">
       <div class="flex flex-wrap gap-2">
         <Button type="button" class="rounded bg-red-500/20 px-4 py-1.5 text-xs font-semibold text-red-200 transition hover:bg-red-500/30">{{ t('admin.general.clearMetadataCache') }}</Button>
         <Button type="button" class="rounded bg-red-500/20 px-4 py-1.5 text-xs font-semibold text-red-200 transition hover:bg-red-500/30">{{ t('admin.general.resetPlaybackHistory') }}</Button>

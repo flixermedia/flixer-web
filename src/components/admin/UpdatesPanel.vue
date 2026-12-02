@@ -203,7 +203,7 @@ onBeforeUnmount(() => {
 
 <template>
   <div class="flex flex-col gap-6">
-    <AdminSection :title="t('admin.updates.title')" :description="t('admin.updates.description')">
+    <AdminSection :title="t('admin.updates.title')" :description="t('admin.updates.description')" icon="lucide:download-cloud">
       <template #actions>
         <UiButton v-if="status?.run" type="button" variant="secondary" size="sm" @click="openOverlay">
           {{ t('admin.updates.viewProgress') }}
@@ -313,7 +313,7 @@ onBeforeUnmount(() => {
       </div>
     </AdminSection>
 
-    <AdminSection :title="t('admin.updates.settings.title')">
+    <AdminSection :title="t('admin.updates.settings.title')" icon="lucide:sliders-horizontal">
       <div class="flex max-w-xl flex-col gap-4">
         <div class="flex flex-col divide-y divide-flixer-border">
           <AdminToggle :model-value="checkEnabled" :label="t('admin.updates.settings.check')" :description="t('admin.updates.settings.checkHelp')" @update:model-value="setCheck" />
@@ -331,7 +331,7 @@ onBeforeUnmount(() => {
       </div>
     </AdminSection>
 
-    <AdminSection :title="t('admin.updates.backups.title')" :description="t('admin.updates.backups.help')">
+    <AdminSection :title="t('admin.updates.backups.title')" :description="t('admin.updates.backups.help')" icon="lucide:archive">
       <p v-if="!status?.backups.length" class="text-sm text-flixer-muted">{{ t('admin.updates.backups.empty') }}</p>
       <ul v-else class="divide-y divide-flixer-border text-sm">
         <li v-for="backup in status.backups" :key="backup.name" class="flex items-center justify-between gap-3 py-2">

@@ -1,13 +1,15 @@
 <script setup lang="ts">
 import { Slider, SliderControl, SliderIndicator, SliderThumb, SliderTrack } from '@ui-sdk/vue/slider'
-import { onMounted, reactive, ref, useId } from 'vue'
+import { computed, onMounted, reactive, ref, useId } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { listSettings, updateSetting, type ServerSetting, type SettingRequestValue } from '../../api'
+import { getTranscodingCapabilities, testTranscoding, type TranscodingCapabilities, type TranscodingTestResult } from '../../api/admin'
 import { notify } from '../../composables/notify'
 import { describeRequestError } from '../../composables/useProfile'
 import { catchError } from '../../utils/catchError'
 import AdminSection from './AdminSection.vue'
 import AdminSkeleton from './AdminSkeleton.vue'
+import StatusPill from './StatusPill.vue'
 import { Input } from '@ui-sdk/vue/input'
 import UiButton from '../ui/UiButton.vue'
 import UiSelect from '../ui/UiSelect.vue'
@@ -33,10 +35,26 @@ const { t } = useI18n()
 const crfHintId = useId()
 const form = reactive({ hwAccel: 'none', preset: 'veryfast', crf: 23, threads: 0, maxBitrateMbps: 0, maxConcurrent: '' as number | '' })
 const saved = ref<Record<string, unknown>>({})
+const capabilities = ref<TranscodingCapabilities | null>(null)
+const testResult = ref<TranscodingTestResult | null>(null)
+const isTesting = ref(false)
 const isLoading = ref(true)
 const isSaving = ref(false)
 
 const inputClass = 'mt-1.5 w-full h-10 rounded-lg border border-flixer-border/80 bg-flixer-surface/60 px-3 text-sm text-flixer-text outline-none placeholder:text-flixer-muted/70 focus:border-flixer-accent/60 disabled:opacity-60'
+
+const capabilityMap = computed(() => new Map((capabilities.value?.encoders ?? []).map((entry) => [entry.id, entry])))
+const selectedCapability = computed(() => capabilityMap.value.get(form.hwAccel))
+const hwOptions = computed(() =>
+  HW_ACCEL.map((option) => {
+    const cap = capabilityMap.value.get(option.value)
+    const suffix = cap ? (cap.available ? (capabilities.value?.recommendedHwAccel === option.value && option.value !== 'none' ? ` · ${t('admin.transcoding.recommended')}` : '') : ` · ${t('admin.transcoding.encoderUnavailable')}`) : ''
+    return {
+      value: option.value,
+      label: `${t(option.label)}${suffix}`,
+    }
+  }),
+)
 
 function number(value: unknown, fallback: number): number {
   return typeof value === 'number' ? value : fallback
@@ -44,7 +62,13 @@ function number(value: unknown, fallback: number): number {
 
 async function load() {
   try {
-    const [error, settings] = await catchError(listSettings())
+    const [[error, settings], [, caps]] = await Promise.all([
+      catchError(listSettings()),
+      catchError(getTranscodingCapabilities()),
+    ])
+    if (caps) {
+      capabilities.value = caps
+    }
     if (error) {
       console.error('[transcoding] failed to load settings', error)
       notify.error(describeRequestError(error, t('admin.transcoding.loadFailed')))
@@ -65,6 +89,35 @@ async function load() {
 
 function whole(value: unknown, min: number, max: number): boolean {
   return typeof value === 'number' && Number.isInteger(value) && value >= min && value <= max
+}
+
+async function runTest() {
+  if (isTesting.value || isLoading.value) return
+  isTesting.value = true
+  testResult.value = null
+  try {
+    const [error, result] = await catchError(
+      testTranscoding({
+        hwAccel: form.hwAccel,
+        preset: form.preset,
+        crf: Number(form.crf) || 23,
+        threads: Number(form.threads) || 0,
+        maxBitrateMbps: Number(form.maxBitrateMbps) || 0,
+      }),
+    )
+    if (error) {
+      testResult.value = {
+        ok: false,
+        hwAccel: form.hwAccel,
+        durationMs: 0,
+        error: describeRequestError(error, t('errors.generic')),
+      }
+    } else {
+      testResult.value = result
+    }
+  } finally {
+    isTesting.value = false
+  }
 }
 
 async function save() {
@@ -114,16 +167,70 @@ onMounted(load)
   <div class="flex flex-col gap-6">
     <AdminSection :title="t('admin.transcoding.title')" :description="t('admin.transcoding.description')" icon="lucide:clapperboard">
       <template #actions>
-        <UiButton variant="primary" size="xs" :disabled="isLoading || isSaving" @click="save">{{ t('common.save') }}</UiButton>
+        <div class="flex flex-wrap items-center gap-2">
+          <UiButton variant="secondary" size="xs" :disabled="isLoading || isTesting || capabilities?.reachable === false" @click="runTest">
+            <Icon icon="lucide:play" class="size-3.5" aria-hidden="true" />
+            <span>{{ isTesting ? t('admin.transcoding.testing') : t('admin.transcoding.testTranscode') }}</span>
+          </UiButton>
+          <UiButton variant="primary" size="xs" :disabled="isLoading || isSaving" @click="save">{{ t('common.save') }}</UiButton>
+        </div>
       </template>
       <AdminSkeleton v-if="isLoading" variant="fields" :rows="6" />
       <div v-else class="flex flex-col gap-4">
+        <div v-if="capabilities" class="rounded-xl border border-flixer-border/70 bg-flixer-background/40 p-4">
+          <div class="flex flex-wrap items-center justify-between gap-3">
+            <div class="flex flex-wrap items-center gap-2">
+              <span class="text-xs font-semibold text-flixer-text">{{ t('admin.transcoding.statusTitle') }}</span>
+              <StatusPill :tone="!capabilities.reachable ? 'bad' : capabilities.ffmpegAvailable ? 'good' : 'bad'">
+                {{ !capabilities.reachable ? t('admin.transcoding.streamerOffline') : capabilities.ffmpegAvailable ? t('admin.transcoding.ffmpegReady', { version: capabilities.ffmpegVersion || 'ready' }) : t('admin.transcoding.ffmpegMissing') }}
+              </StatusPill>
+            </div>
+            <span class="font-mono text-[11px] text-flixer-muted">
+              {{ capabilities.vaapiDevices?.length ? t('admin.transcoding.driDevices', { devices: capabilities.vaapiDevices.join(', ') }) : t('admin.transcoding.noDriDevices') }}
+            </span>
+          </div>
+
+          <div v-if="capabilities.encoders?.length" class="mt-3 grid gap-2 sm:grid-cols-2 lg:grid-cols-5">
+            <div
+              v-for="item in HW_ACCEL"
+              :key="item.value"
+              :title="capabilityMap.get(item.value)?.reason || ''"
+              class="flex flex-col justify-between gap-1 rounded-lg border px-3 py-2 text-xs"
+              :class="
+                capabilityMap.get(item.value)?.available
+                  ? 'border-emerald-500/30 bg-emerald-500/10 text-flixer-text'
+                  : 'border-flixer-border/50 bg-flixer-surface/40 text-flixer-muted'
+              "
+            >
+              <span class="truncate font-semibold">{{ t(item.label) }}</span>
+              <div class="flex items-center justify-between gap-2">
+                <span class="font-mono text-[10px] opacity-80">{{ capabilityMap.get(item.value)?.codec }}</span>
+                <StatusPill :tone="capabilityMap.get(item.value)?.available ? 'good' : 'neutral'">
+                  {{ capabilityMap.get(item.value)?.available ? (capabilities.recommendedHwAccel === item.value && item.value !== 'none' ? t('admin.transcoding.recommended') : t('admin.transcoding.encoderReady')) : t('admin.transcoding.encoderUnavailable') }}
+                </StatusPill>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <p
+          v-if="testResult"
+          role="status"
+          class="rounded-xl border px-3.5 py-2.5 text-xs"
+          :class="testResult.ok ? 'border-emerald-500/30 bg-emerald-500/10 text-emerald-200' : 'border-red-400/30 bg-red-500/10 text-red-200'"
+        >
+          {{ testResult.ok ? t('admin.transcoding.testPassed', { hwAccel: testResult.hwAccel, durationMs: testResult.durationMs }) : t('admin.transcoding.testFailed', { error: testResult.error }) }}
+        </p>
+
         <div class="rounded-xl border border-flixer-border/70 bg-flixer-background/40 p-4">
           <div class="grid gap-4 md:grid-cols-2">
             <label class="text-xs font-medium text-flixer-muted">
               {{ t('admin.transcoding.hardwareAcceleration') }}
-              <UiSelect v-model="form.hwAccel" :options="HW_ACCEL.map((option) => ({ value: option.value, label: t(option.label) }))" class="mt-1.5" />
-              <span class="mt-1.5 block font-normal leading-5">{{ t('admin.transcoding.hardwareHint') }}</span>
+              <UiSelect v-model="form.hwAccel" :options="hwOptions" class="mt-1.5" />
+              <span v-if="selectedCapability && !selectedCapability.available && selectedCapability.reason" class="mt-1.5 block text-amber-300">
+                {{ selectedCapability.reason }}
+              </span>
+              <span v-else class="mt-1.5 block font-normal leading-5">{{ t('admin.transcoding.hardwareHint') }}</span>
             </label>
             <label class="text-xs font-medium text-flixer-muted">
               {{ t('admin.transcoding.encoderPreset') }}

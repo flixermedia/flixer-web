@@ -39,7 +39,6 @@ export const ADMIN_PAGE_ICONS: Record<AdminPageId, string> = {
   analyticsGuide: 'lucide:tv',
   analyticsPayments: 'lucide:credit-card',
   metadata: 'lucide:file-text',
-  subtitles: 'lucide:captions',
   themes: 'lucide:palette',
   appearance: 'lucide:paintbrush',
   trailerCache: 'lucide:film',

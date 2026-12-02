@@ -137,13 +137,13 @@ function setDateFilter(filter: "from" | "to", value: DatePickerValue) {
 <template>
 	<div class="flex flex-col gap-6">
 		<div class="grid grid-cols-2 gap-3 lg:grid-cols-4">
-			<div v-for="card in summaryCards" :key="card.label" class="admin-card p-5">
-				<p class="text-xs text-flixer-muted">{{ card.label }}</p>
-				<p class="mt-1 text-3xl font-semibold transition-opacity" :class="loading ? 'opacity-50' : ''">{{ card.value.toLocaleString(locale) }}</p>
+			<div v-for="card in summaryCards" :key="card.label" class="rounded-xl border border-flixer-border/70 bg-flixer-background/40 p-4">
+				<p class="text-[11px] font-medium uppercase tracking-wider text-flixer-muted">{{ card.label }}</p>
+				<p class="mt-1 font-mono text-2xl font-semibold transition-opacity" :class="loading ? 'opacity-50' : ''">{{ card.value.toLocaleString(locale) }}</p>
 			</div>
 		</div>
 
-		<AdminSection :title="t('admin.activity.title')" :description="t(props.embedded ? 'analytics.historyNote' : 'admin.activity.subtitle')">
+		<AdminSection :title="t('admin.activity.title')" :description="t(props.embedded ? 'analytics.historyNote' : 'admin.activity.subtitle')" icon="lucide:history">
 			<form class="grid gap-3 sm:grid-cols-2 lg:grid-cols-6" role="search" @submit.prevent>
 				<Input v-model="searchText" type="search" autocomplete="off" :placeholder="t('admin.activity.search')" :aria-label="t('admin.activity.search')" :class="fieldClass" class="sm:col-span-2" />
 				<UiSelect

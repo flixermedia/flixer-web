@@ -47,7 +47,7 @@ onMounted(load);
 </script>
 
 <template>
-	<AdminSection :title="t('payments.admin.products')" :description="t('payments.admin.productsHint')">
+	<AdminSection :title="t('payments.admin.products')" :description="t('payments.admin.productsHint')" icon="lucide:package">
 		<template #actions>
 			<UiButton type="button" variant="primary" size="sm" @click="edit()">{{ t("payments.admin.newProduct") }}</UiButton>
 		</template>

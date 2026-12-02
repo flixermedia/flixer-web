@@ -174,7 +174,7 @@ const label = "block text-sm font-medium";
 		<AdminSkeleton v-else-if="!loaded" variant="table" />
 
 		<template v-else>
-			<AdminSection :title="t('payments.admin.general')" :description="t('payments.admin.generalHint')">
+			<AdminSection :title="t('payments.admin.general')" :description="t('payments.admin.generalHint')" icon="lucide:credit-card">
 				<template #actions>
 					<StatusPill :tone="form.enabled ? 'good' : 'neutral'">{{ form.enabled ? t("payments.admin.on") : t("payments.admin.off") }}</StatusPill>
 					<UiButton type="button" variant="primary" size="sm" :disabled="saving" @click="save">{{ saving ? t("payments.admin.saving") : t("common.save") }}</UiButton>
@@ -228,7 +228,7 @@ const label = "block text-sm font-medium";
 				</div>
 			</AdminSection>
 
-			<AdminSection :title="t('payments.admin.provider')" :description="t('payments.admin.providerHint')">
+			<AdminSection :title="t('payments.admin.provider')" :description="t('payments.admin.providerHint')" icon="lucide:wallet">
 				<div class="space-y-4">
 					<div class="inline-flex rounded border border-flixer-border p-0.5" role="radiogroup" :aria-label="t('payments.admin.provider')">
 						<Button v-for="id in ['stripe', 'square'] as const" :key="id" type="button" role="radio" :aria-checked="provider === id" class="rounded px-4 py-1.5 text-sm font-semibold transition focus-visible:outline-2 focus-visible:outline-flixer-accent" :class="provider === id ? 'bg-flixer-primary text-white' : 'text-flixer-muted hover:text-white'" @click="form.provider = id">{{ id === "stripe" ? "Stripe" : "Square" }}</Button>
@@ -299,7 +299,7 @@ const label = "block text-sm font-medium";
 				</div>
 			</AdminSection>
 
-			<AdminSection :title="t('payments.admin.registration')" :description="t('payments.admin.registrationHint')">
+			<AdminSection :title="t('payments.admin.registration')" :description="t('payments.admin.registrationHint')" icon="lucide:user-plus">
 				<div class="space-y-4">
 					<AdminToggle v-model="form.registration.enabled" :label="t('payments.admin.registrationEnable')" :description="t('payments.admin.registrationEnableHint')" />
 					<template v-if="form.registration.enabled">
@@ -345,7 +345,7 @@ const label = "block text-sm font-medium";
 				</div>
 			</AdminSection>
 
-			<AdminSection :title="t('payments.admin.tax')" :description="t('payments.admin.taxHint')">
+			<AdminSection :title="t('payments.admin.tax')" :description="t('payments.admin.taxHint')" icon="lucide:percent">
 				<div class="space-y-4">
 					<AdminToggle v-model="form.tax.enabled" :label="t('payments.admin.taxEnable')" />
 					<template v-if="form.tax.enabled">
@@ -365,7 +365,7 @@ const label = "block text-sm font-medium";
 				</div>
 			</AdminSection>
 
-			<AdminSection v-if="stats" :title="t('payments.admin.stats')">
+			<AdminSection v-if="stats" :title="t('payments.admin.stats')" icon="lucide:bar-chart-3">
 				<dl class="grid gap-4 sm:grid-cols-3">
 					<div class="rounded border border-flixer-border bg-flixer-background/40 p-4">
 						<dt class="text-xs text-flixer-muted">{{ t("payments.admin.revenue30d") }}</dt>

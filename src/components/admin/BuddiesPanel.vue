@@ -561,7 +561,7 @@ onBeforeUnmount(() => {
 		</div>
 
 		<!-- Server Identity -->
-		<AdminSection title="Server Federation Identity" description="Persistent Ed25519 identity shared across all API replicas of this Flixer server.">
+		<AdminSection title="Server Federation Identity" description="Persistent Ed25519 identity shared across all API replicas of this Flixer server." icon="lucide:fingerprint">
 			<template #actions>
 				<UiButton variant="primary" size="sm" icon="lucide:link" @click="showPairBox = !showPairBox">
 					{{ showPairBox ? "Close Pairing" : "Pair with Buddy" }}
@@ -683,7 +683,7 @@ onBeforeUnmount(() => {
 
 		<!-- TAB: BUDDIES -->
 		<template v-if="activeTab === 'buddies'">
-			<AdminSection v-if="pendingApprovalBuddies.length > 0" title="Incoming Pairing Requests" description="Review and explicitly accept or reject servers requesting to pair with you.">
+			<AdminSection v-if="pendingApprovalBuddies.length > 0" title="Incoming Pairing Requests" description="Review and explicitly accept or reject servers requesting to pair with you." icon="lucide:user-plus">
 				<div class="space-y-3">
 					<div v-for="buddy in pendingApprovalBuddies" :key="buddy.id" class="flex flex-wrap items-center justify-between gap-4 rounded-lg border border-amber-500/30 bg-amber-500/10 p-4">
 						<div>
@@ -706,7 +706,7 @@ onBeforeUnmount(() => {
 				</div>
 			</AdminSection>
 
-			<AdminSection title="Buddy Servers" description="Manage connectivity, catalogue sync, and opt-in sharing permissions per Buddy.">
+			<AdminSection title="Buddy Servers" description="Manage connectivity, catalogue sync, and opt-in sharing permissions per Buddy." icon="lucide:server">
 				<div v-if="buddies.length === 0" class="rounded-lg border border-dashed border-white/15 py-10 text-center">
 					<Icon icon="lucide:handshake" class="mx-auto size-8 text-white/30" />
 					<p class="mt-2 text-sm font-medium text-white/80">No Buddy servers paired yet</p>
@@ -791,7 +791,7 @@ onBeforeUnmount(() => {
 
 		<!-- TAB: INVITATIONS -->
 		<template v-else-if="activeTab === 'invitations'">
-			<AdminSection title="Create Buddy Invitation" description="Generate a one-time or multi-use invitation URI for another Flixer administrator.">
+			<AdminSection title="Create Buddy Invitation" description="Generate a one-time or multi-use invitation URI for another Flixer administrator." icon="lucide:ticket">
 				<div class="grid gap-3 sm:grid-cols-4">
 					<label class="text-xs text-flixer-muted sm:col-span-2">
 						Label (optional)
@@ -854,7 +854,7 @@ onBeforeUnmount(() => {
 
 		<!-- TAB: PLAYBACK SESSIONS -->
 		<template v-else-if="activeTab === 'sessions'">
-			<AdminSection title="Active Remote Playback Sessions" description="Active streams currently authorised for connected Buddy servers.">
+			<AdminSection title="Active Remote Playback Sessions" description="Active streams currently authorised for connected Buddy servers." icon="lucide:play-circle">
 				<div v-if="playbackSessions.length === 0" class="py-8 text-center text-sm text-flixer-muted">No active remote playback sessions.</div>
 				<div v-else class="overflow-x-auto">
 					<table class="w-full text-left text-xs">
@@ -887,7 +887,7 @@ onBeforeUnmount(() => {
 
 		<!-- TAB: DISCOVER & SHARE -->
 		<template v-else-if="activeTab === 'shares'">
-			<AdminSection title="Discover &amp; Import Remote Media" description="Browse media explicitly shared for discovery by connected Buddy servers and request admin-approved imports into your local library.">
+			<AdminSection title="Discover &amp; Import Remote Media" description="Browse media explicitly shared for discovery by connected Buddy servers and request admin-approved imports into your local library." icon="lucide:compass">
 				<div class="flex flex-wrap items-center gap-2 mb-4">
 					<input
 						v-model="shareQuery"
@@ -940,7 +940,7 @@ onBeforeUnmount(() => {
 				</div>
 			</AdminSection>
 
-			<AdminSection title="Media Share &amp; Transfer Queue" description="Approve incoming share requests from Buddies or monitor/cancel/retry your inbound imports.">
+			<AdminSection title="Media Share &amp; Transfer Queue" description="Approve incoming share requests from Buddies or monitor/cancel/retry your inbound imports." icon="lucide:arrow-left-right">
 				<div v-if="shareTransfers.length === 0" class="py-6 text-center text-sm text-flixer-muted">No active or recent share transfers.</div>
 				<div v-else class="space-y-2">
 					<div v-for="tr in shareTransfers" :key="tr.id" class="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-white/10 bg-black/25 p-3">
@@ -982,7 +982,7 @@ onBeforeUnmount(() => {
 
 		<!-- TAB: AUDIT LOG -->
 		<template v-else-if="activeTab === 'audit'">
-			<AdminSection title="Federation Audit Log" description="Immutable record of pairing, trust, permission, sync, and authentication events.">
+			<AdminSection title="Federation Audit Log" description="Immutable record of pairing, trust, permission, sync, and authentication events." icon="lucide:scroll-text">
 				<template #actions>
 					<input
 						v-model="auditFilter"

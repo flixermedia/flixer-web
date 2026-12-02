@@ -108,7 +108,7 @@ const iconButton = 'rounded p-2 text-flixer-muted transition hover:bg-white/10 h
 
 <template>
   <div class="grid gap-5">
-    <AdminSection :title="t('admin.appearance.title')" :description="t('admin.appearance.description')">
+    <AdminSection :title="t('admin.appearance.title')" :description="t('admin.appearance.description')" icon="lucide:paintbrush">
       <template #actions>
         <div class="flex rounded bg-black/20 p-1">
           <Button v-for="mode in ['dark', 'light'] as const" :key="mode" type="button"
@@ -177,7 +177,7 @@ const iconButton = 'rounded p-2 text-flixer-muted transition hover:bg-white/10 h
     </AdminSection>
 
     <AdminSection v-if="state" :title="t('admin.appearance.loginLayout.title')"
-      :description="t('admin.appearance.loginLayout.description')">
+      :description="t('admin.appearance.loginLayout.description')" icon="lucide:layout-template">
       <div class="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
         <RadioGroup :model-value="state.loginLayout ?? 'classic'" class="contents" :aria-label="t('admin.appearance.loginLayout.title')" :disabled="busy" @update:model-value="setLoginLayout($event as LoginLayout)">
           <label v-for="layout in builtInLoginLayouts" :key="layout"
@@ -210,7 +210,7 @@ const iconButton = 'rounded p-2 text-flixer-muted transition hover:bg-white/10 h
     </AdminSection>
 
     <AdminSection v-if="state" :title="t('admin.appearance.userChoiceTitle')"
-      :description="t('admin.appearance.userChoiceDescription')">
+      :description="t('admin.appearance.userChoiceDescription')" icon="lucide:palette">
       <AdminToggle :model-value="state.userSelectionEnabled" :label="t('admin.appearance.userChoiceToggle')"
         :description="t('admin.appearance.userChoiceHint')" :disabled="busy" @update:model-value="setUserSelection" />
     </AdminSection>

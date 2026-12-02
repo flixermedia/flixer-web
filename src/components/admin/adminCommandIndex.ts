@@ -102,7 +102,7 @@ const STATIC_SECTIONS: StaticSectionEntry[] = [
 
   // Providers
   { id: 'section:providers:metadata', kind: 'section', tab: 'providers', page: 'metadata', titleKey: 'admin.indexer.providersTitle', keywords: ['tmdb', 'tvdb', 'musicbrainz', 'imdb', 'scrapers'] },
-  { id: 'section:providers:subtitles', kind: 'section', tab: 'providers', page: 'subtitles', titleKey: 'admin.indexer.subtitles.title', keywords: ['opensubtitles', 'srt', 'vtt', 'captions', 'languages'] },
+  { id: 'section:providers:subtitles', kind: 'section', tab: 'providers', page: 'metadata', titleKey: 'admin.indexer.subtitles.title', keywords: ['opensubtitles', 'srt', 'vtt', 'captions', 'languages'] },
   { id: 'section:providers:themes', kind: 'section', tab: 'providers', page: 'themes', titleKey: 'admin.themes.title', subtitleKey: 'admin.themes.description', keywords: ['theme songs', 'audio', 'tv themes'] },
   { id: 'setting:providers:themesEnabled', kind: 'setting', tab: 'providers', page: 'themes', titleKey: 'admin.themes.enabled', keywords: ['theme songs', 'toggle'] },
   { id: 'section:providers:trailers', kind: 'section', tab: 'providers', page: 'trailerCache', titleKey: 'admin.trailers.title', subtitleKey: 'admin.trailers.description', keywords: ['trailers', 'youtube', 'cache', 'previews'] },

@@ -252,7 +252,7 @@ async function restoreWrites() {
         {{ resyncingAll ? t('admin.connections.resyncing') : t('admin.connections.resyncAll') }}
       </UiButton>
     </div>
-    <AdminSection v-for="target in targets" :key="target.id" :title="t(`admin.connections.panels.${target.id}.title`)" :description="t(`admin.connections.panels.${target.id}.description`)">
+    <AdminSection v-for="target in targets" :key="target.id" :title="t(`admin.connections.panels.${target.id}.title`)" :description="t(`admin.connections.panels.${target.id}.description`)" icon="lucide:plug">
       <template #actions>
         <div class="flex items-center gap-2">
           <span

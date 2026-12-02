@@ -201,162 +201,160 @@ async function removeServer(server: InviteServer) {
 
 <template>
 	<div class="flex flex-col gap-6">
-		<div v-if="!props.standalone" class="admin-card flex flex-wrap items-center justify-between gap-4 border-flixer-accent/30 bg-flixer-primary/10 p-4">
-		<div class="flex min-w-0 items-start gap-3">
-			<div class="flex size-9 shrink-0 items-center justify-center rounded bg-flixer-primary/20 text-flixer-accent">
-				<Icon icon="lucide:sparkles" class="size-4" aria-hidden="true" />
+		<div v-if="!props.standalone" class="admin-card flex flex-wrap items-center justify-between gap-4 rounded-xl border-flixer-accent/30 bg-flixer-primary/10 p-4">
+			<div class="flex min-w-0 items-start gap-3">
+				<div class="flex size-9 shrink-0 items-center justify-center rounded-lg bg-flixer-primary/20 text-flixer-accent">
+					<Icon icon="lucide:sparkles" class="size-4" aria-hidden="true" />
+				</div>
+				<div class="min-w-0">
+					<p class="text-sm font-semibold text-flixer-text">{{ t("admin.invites.standaloneBanner.title") }}</p>
+					<p class="mt-0.5 text-xs leading-5 text-flixer-muted">{{ t("admin.invites.standaloneBanner.description") }}</p>
+				</div>
 			</div>
-			<div class="min-w-0">
-				<p class="text-sm font-semibold text-flixer-text">{{ t("admin.invites.standaloneBanner.title") }}</p>
-				<p class="mt-0.5 text-sm text-flixer-muted">{{ t("admin.invites.standaloneBanner.description") }}</p>
-			</div>
+			<a
+				href="https://github.com/flixermedia/flixer-invites"
+				target="_blank"
+				rel="noopener noreferrer"
+				class="inline-flex shrink-0 items-center gap-1.5 rounded-lg border border-flixer-accent/40 bg-flixer-primary/20 px-3 py-1.5 text-xs font-semibold text-flixer-text transition hover:bg-flixer-primary/30"
+			>
+				<Icon icon="lucide:github" class="size-3.5" aria-hidden="true" />
+				<span>{{ t("admin.invites.standaloneBanner.cta") }}</span>
+				<Icon icon="lucide:external-link" class="size-3 text-flixer-muted" aria-hidden="true" />
+			</a>
 		</div>
-		<a
-			href="https://github.com/flixermedia/flixer-invites"
-			target="_blank"
-			rel="noopener noreferrer"
-			class="inline-flex shrink-0 items-center gap-1.5 rounded border border-flixer-accent/40 bg-flixer-primary/20 px-3 py-1.5 text-sm font-semibold text-flixer-text transition hover:bg-flixer-primary/30"
-		>
-			<Icon icon="lucide:github" class="size-4" aria-hidden="true" />
-			<span>{{ t("admin.invites.standaloneBanner.cta") }}</span>
-			<Icon icon="lucide:external-link" class="size-3.5 text-flixer-muted" aria-hidden="true" />
-		</a>
-	</div>
 
-	<AdminSection :title="t('admin.invites.title')" :description="t('admin.invites.description')">
-		<template #actions>
-			<UiButton type="button" variant="primary" size="sm" @click="openCreateInvitation">
-				{{ t("admin.invites.new") }}
-			</UiButton>
-		</template>
+		<AdminSection :title="t('admin.invites.title')" :description="t('admin.invites.description')" icon="lucide:ticket">
+			<template #actions>
+				<UiButton type="button" variant="primary" size="xs" @click="openCreateInvitation">
+					{{ t("admin.invites.new") }}
+				</UiButton>
+			</template>
 
-		<AdminSkeleton v-if="isLoading" variant="toggles" :rows="4" />
-		<template v-else>
-			<p v-if="!invitations.length" class="text-sm text-flixer-muted">{{ t("admin.invites.empty") }}</p>
-			<div v-else class="overflow-x-auto">
-				<table class="w-full text-left text-sm">
-					<thead>
-						<tr class="border-b border-flixer-border text-xs text-flixer-muted">
-							<th class="py-2 pr-3 font-medium">{{ t("admin.invites.table.code") }}</th>
-							<th class="py-2 pr-3 font-medium">{{ t("admin.invites.table.destination") }}</th>
-							<th class="py-2 pr-3 font-medium">{{ t("admin.invites.table.uses") }}</th>
-							<th class="py-2 pr-3 font-medium">{{ t("admin.invites.table.expires") }}</th>
-							<th class="py-2 pr-3 font-medium">{{ t("admin.invites.table.status") }}</th>
-							<th class="py-2 font-medium">{{ t("admin.invites.table.actions") }}</th>
-						</tr>
-					</thead>
-					<tbody>
-						<template v-for="invitation in invitations" :key="invitation.id">
-							<tr class="border-b border-flixer-border/60 align-top">
-								<td class="py-2 pr-3">
-									<div class="flex flex-col gap-1">
-										<div class="flex items-center gap-1.5">
-											<code class="font-mono text-xs font-semibold text-flixer-text">{{ invitation.code }}</code>
-											<UiButton
-												type="button"
-												variant="ghost"
-												size="xs"
-												class="text-flixer-muted"
-												:title="t('admin.invites.copyCode')"
-												@click="copyCode(invitation)"
-											>
-												<Icon :icon="copiedCodeId === invitation.id ? 'lucide:check' : 'lucide:copy'" class="size-3" :class="{ 'text-emerald-400': copiedCodeId === invitation.id }" aria-hidden="true" />
-												<span class="sr-only">{{ t("admin.invites.copyCode") }}</span>
-											</UiButton>
-										</div>
-										<div class="flex items-center gap-1.5 text-xs text-flixer-muted">
-											<a :href="inviteLink(invitation)" target="_blank" rel="noopener noreferrer" class="max-w-[220px] truncate text-flixer-text/80 hover:text-flixer-accent hover:underline">
-												{{ inviteLink(invitation) }}
-											</a>
-											<UiButton
-												type="button"
-												variant="ghost"
-												size="xs"
-												class="text-flixer-primary hover:bg-flixer-primary/10"
-												:title="t('admin.invites.copyLink')"
-												@click="copyLink(invitation)"
-											>
-												<Icon :icon="copiedLinkId === invitation.id ? 'lucide:check' : 'lucide:link'" class="size-3" :class="{ 'text-emerald-400': copiedLinkId === invitation.id }" aria-hidden="true" />
-												<span>{{ copiedLinkId === invitation.id ? t("admin.invites.copied") : t("admin.invites.copyLink") }}</span>
-											</UiButton>
-										</div>
-									</div>
-									<p v-if="invitation.label" class="mt-1 text-xs text-flixer-muted">{{ invitation.label }}</p>
-									<p v-if="invitation.skipPayment" class="text-[10px] font-semibold uppercase tracking-wide text-emerald-400">{{ t("admin.invites.freeBadge") }}</p>
-									<p v-if="invitation.skipEmailVerification" class="text-[10px] font-semibold uppercase tracking-wide text-sky-400">{{ t("admin.invites.skipVerificationBadge") }}</p>
-								</td>
-								<td class="py-2 pr-3 text-flixer-text">{{ destinationLabel(invitation) }}</td>
-								<td class="py-2 pr-3 text-flixer-text">{{ invitation.usedCount }} / {{ invitation.maxUses ?? "∞" }}</td>
-								<td class="py-2 pr-3 text-flixer-text">{{ invitation.expiresAt ? formatDate(invitation.expiresAt) : t("admin.invites.form.never") }}</td>
-								<td class="py-2 pr-3">
-									<span class="text-xs font-semibold" :class="{ 'text-emerald-400': inviteState(invitation) === 'active', 'text-flixer-muted': inviteState(invitation) === 'disabled', 'text-amber-400': inviteState(invitation) !== 'active' && inviteState(invitation) !== 'disabled' }">
-										{{ t(`admin.invites.state.${inviteState(invitation)}`) }}
-									</span>
-								</td>
-								<td class="py-2">
-									<div class="flex flex-wrap gap-1.5" :class="{ 'pointer-events-none opacity-60': busyId === invitation.id }">
-										<UiButton type="button" variant="outline" size="xs" @click="copyLink(invitation)">
-											<Icon :icon="copiedLinkId === invitation.id ? 'lucide:check' : 'lucide:link'" class="size-3" :class="{ 'text-emerald-400': copiedLinkId === invitation.id }" aria-hidden="true" />
-											{{ copiedLinkId === invitation.id ? t("admin.invites.copied") : t("admin.invites.copyLink") }}
-										</UiButton>
-										<UiButton type="button" variant="outline" size="xs" @click="openEditInvitation(invitation)">{{ t("admin.invites.edit") }}</UiButton>
-										<UiButton type="button" variant="outline" size="xs" @click="toggleUsages(invitation)">{{ t("admin.invites.usages") }}</UiButton>
-										<UiButton type="button" variant="outline" size="xs" @click="toggleInvite(invitation)">{{ invitation.disabled ? t("admin.invites.enable") : t("admin.invites.disable") }}</UiButton>
-										<UiButton type="button" variant="danger" size="xs" @click="removeInvite(invitation)">{{ t("common.delete") }}</UiButton>
-									</div>
-								</td>
+			<AdminSkeleton v-if="isLoading" variant="toggles" :rows="4" />
+			<template v-else>
+				<p v-if="!invitations.length" class="rounded-xl border border-dashed border-flixer-border/70 p-6 text-center text-xs text-flixer-muted">{{ t("admin.invites.empty") }}</p>
+				<div v-else class="overflow-x-auto rounded-xl border border-flixer-border/70 bg-flixer-background/40">
+					<table class="w-full min-w-[44rem] border-collapse text-left text-xs">
+						<thead class="border-b border-flixer-border/60 bg-flixer-surface/50 text-[11px] uppercase tracking-wider text-flixer-muted">
+							<tr>
+								<th class="px-4 py-2.5 font-semibold">{{ t("admin.invites.table.code") }}</th>
+								<th class="px-3 py-2.5 font-semibold">{{ t("admin.invites.table.destination") }}</th>
+								<th class="px-3 py-2.5 font-semibold">{{ t("admin.invites.table.uses") }}</th>
+								<th class="px-3 py-2.5 font-semibold">{{ t("admin.invites.table.expires") }}</th>
+								<th class="px-3 py-2.5 font-semibold">{{ t("admin.invites.table.status") }}</th>
+								<th class="px-4 py-2.5 text-right font-semibold">{{ t("admin.invites.table.actions") }}</th>
 							</tr>
-							<tr v-if="expandedInviteId === invitation.id" class="border-b border-flixer-border/60">
-								<td colspan="6" class="bg-flixer-surface/40 px-3 py-2">
-									<p v-if="usagesLoading" class="text-xs text-flixer-muted">{{ t("common.loading") }}</p>
-									<p v-else-if="!usages.length" class="text-xs text-flixer-muted">{{ t("admin.invites.noUsages") }}</p>
-									<ul v-else class="flex flex-col gap-1">
-										<li v-for="usage in usages" :key="usage.id" class="text-xs text-flixer-text">
-											<span class="font-semibold">{{ usage.username }}</span>
-											· {{ t(`admin.invites.usageStatus.${usage.status}`) }} · {{ formatDate(usage.createdAt) }}
-											<span v-if="usage.externalEmail"> · {{ t("admin.invites.plexInviteSent", { email: usage.externalEmail }) }}</span>
-											<span v-if="usage.expiresAt"> · {{ t("admin.invites.accessUntil", { date: formatDate(usage.expiresAt) }) }}</span>
-											<span v-if="usage.error" class="text-rose-400"> · {{ usage.error }}</span>
-										</li>
-									</ul>
-								</td>
-							</tr>
-						</template>
-					</tbody>
-				</table>
-			</div>
-		</template>
-	</AdminSection>
+						</thead>
+						<tbody class="divide-y divide-flixer-border/40">
+							<template v-for="invitation in invitations" :key="invitation.id">
+								<tr class="align-top transition hover:bg-white/[0.02]">
+									<td class="px-4 py-3">
+										<div class="flex flex-col gap-1">
+											<div class="flex items-center gap-1.5">
+												<code class="font-mono text-xs font-semibold text-flixer-text">{{ invitation.code }}</code>
+												<UiButton
+													type="button"
+													variant="ghost"
+													size="xs"
+													class="text-flixer-muted"
+													:title="t('admin.invites.copyCode')"
+													@click="copyCode(invitation)"
+												>
+													<Icon :icon="copiedCodeId === invitation.id ? 'lucide:check' : 'lucide:copy'" class="size-3" :class="{ 'text-emerald-400': copiedCodeId === invitation.id }" aria-hidden="true" />
+													<span class="sr-only">{{ t("admin.invites.copyCode") }}</span>
+												</UiButton>
+											</div>
+											<div class="flex items-center gap-1.5 text-[11px] text-flixer-muted">
+												<a :href="inviteLink(invitation)" target="_blank" rel="noopener noreferrer" class="max-w-[220px] truncate text-flixer-text/80 hover:text-flixer-accent hover:underline">
+													{{ inviteLink(invitation) }}
+												</a>
+												<UiButton
+													type="button"
+													variant="ghost"
+													size="xs"
+													class="text-flixer-primary hover:bg-flixer-primary/10"
+													:title="t('admin.invites.copyLink')"
+													@click="copyLink(invitation)"
+												>
+													<Icon :icon="copiedLinkId === invitation.id ? 'lucide:check' : 'lucide:link'" class="size-3" :class="{ 'text-emerald-400': copiedLinkId === invitation.id }" aria-hidden="true" />
+													<span>{{ copiedLinkId === invitation.id ? t("admin.invites.copied") : t("admin.invites.copyLink") }}</span>
+												</UiButton>
+											</div>
+										</div>
+										<p v-if="invitation.label" class="mt-1 text-[11px] text-flixer-muted">{{ invitation.label }}</p>
+										<div v-if="invitation.skipPayment || invitation.skipEmailVerification" class="mt-1 flex flex-wrap gap-1.5">
+											<span v-if="invitation.skipPayment" class="text-[10px] font-semibold uppercase tracking-wide text-emerald-400">{{ t("admin.invites.freeBadge") }}</span>
+											<span v-if="invitation.skipEmailVerification" class="text-[10px] font-semibold uppercase tracking-wide text-sky-400">{{ t("admin.invites.skipVerificationBadge") }}</span>
+										</div>
+									</td>
+									<td class="px-3 py-3 text-flixer-text">{{ destinationLabel(invitation) }}</td>
+									<td class="px-3 py-3 font-mono text-flixer-text">{{ invitation.usedCount }} / {{ invitation.maxUses ?? "∞" }}</td>
+									<td class="px-3 py-3 text-flixer-text">{{ invitation.expiresAt ? formatDate(invitation.expiresAt) : t("admin.invites.form.never") }}</td>
+									<td class="px-3 py-3">
+										<span class="inline-flex rounded-full px-2 py-0.5 text-[11px] font-semibold" :class="inviteState(invitation) === 'active' ? 'bg-emerald-500/15 text-emerald-300' : inviteState(invitation) === 'disabled' ? 'bg-white/10 text-flixer-muted' : 'bg-amber-500/15 text-amber-300'">
+											{{ t(`admin.invites.state.${inviteState(invitation)}`) }}
+										</span>
+									</td>
+									<td class="px-4 py-3 text-right">
+										<div class="flex flex-wrap justify-end gap-1.5" :class="{ 'pointer-events-none opacity-60': busyId === invitation.id }">
+											<UiButton type="button" variant="secondary" size="xs" @click="openEditInvitation(invitation)">{{ t("admin.invites.edit") }}</UiButton>
+											<UiButton type="button" variant="secondary" size="xs" @click="toggleUsages(invitation)">{{ t("admin.invites.usages") }}</UiButton>
+											<UiButton type="button" variant="secondary" size="xs" @click="toggleInvite(invitation)">{{ invitation.disabled ? t("admin.invites.enable") : t("admin.invites.disable") }}</UiButton>
+											<UiButton type="button" variant="danger" size="xs" @click="removeInvite(invitation)">{{ t("common.delete") }}</UiButton>
+										</div>
+									</td>
+								</tr>
+								<tr v-if="expandedInviteId === invitation.id">
+									<td colspan="6" class="bg-flixer-surface/40 px-4 py-3">
+										<p v-if="usagesLoading" class="text-xs text-flixer-muted">{{ t("common.loading") }}</p>
+										<p v-else-if="!usages.length" class="text-xs text-flixer-muted">{{ t("admin.invites.noUsages") }}</p>
+										<ul v-else class="flex flex-col gap-1">
+											<li v-for="usage in usages" :key="usage.id" class="text-xs text-flixer-text">
+												<span class="font-semibold">{{ usage.username }}</span>
+												· {{ t(`admin.invites.usageStatus.${usage.status}`) }} · {{ formatDate(usage.createdAt) }}
+												<span v-if="usage.externalEmail"> · {{ t("admin.invites.plexInviteSent", { email: usage.externalEmail }) }}</span>
+												<span v-if="usage.expiresAt"> · {{ t("admin.invites.accessUntil", { date: formatDate(usage.expiresAt) }) }}</span>
+												<span v-if="usage.error" class="text-rose-400"> · {{ usage.error }}</span>
+											</li>
+										</ul>
+									</td>
+								</tr>
+							</template>
+						</tbody>
+					</table>
+				</div>
+			</template>
+		</AdminSection>
 
-	<AdminSection :title="t('admin.invites.servers.title')" :description="t('admin.invites.servers.description')">
-		<template #actions>
-			<UiButton type="button" variant="outline" size="sm" @click="openServerModal()">
-				{{ t("admin.invites.servers.add") }}
-			</UiButton>
-		</template>
+		<AdminSection :title="t('admin.invites.servers.title')" :description="t('admin.invites.servers.description')" icon="lucide:server">
+			<template #actions>
+				<UiButton type="button" variant="secondary" size="xs" @click="openServerModal()">
+					{{ t("admin.invites.servers.add") }}
+				</UiButton>
+			</template>
 
-		<AdminSkeleton v-if="isLoading" variant="toggles" :rows="2" />
-		<template v-else>
-			<p v-if="!servers.length" class="text-sm text-flixer-muted">{{ t("admin.invites.servers.empty") }}</p>
-			<ul v-else class="flex flex-col gap-2">
-				<li v-for="server in servers" :key="server.id" class="flex flex-wrap items-center justify-between gap-2 rounded border border-flixer-border p-3">
-					<div class="min-w-0">
-						<p class="text-sm font-semibold text-flixer-text">
-							{{ server.name }}
-							<span class="ml-1 text-xs font-normal text-flixer-muted">{{ t(`admin.invites.types.${server.type}`) }}</span>
-							<span v-if="!server.enabled" class="ml-1 text-xs font-semibold text-amber-400">{{ t("admin.invites.state.disabled") }}</span>
-						</p>
-						<p class="truncate text-xs text-flixer-muted">{{ server.url }}</p>
-						<p v-if="server.externalUrl" class="truncate text-xs text-flixer-muted">{{ t("admin.invites.servers.externalUrlLabel", { url: server.externalUrl }) }}</p>
-					</div>
-					<div class="flex gap-1.5" :class="{ 'pointer-events-none opacity-60': busyId === server.id }">
-						<UiButton v-if="server.type !== 'other'" type="button" variant="outline" size="xs" @click="testServer(server)">{{ t("admin.invites.servers.test") }}</UiButton>
-						<UiButton type="button" variant="outline" size="xs" @click="openServerModal(server)">{{ t("admin.invites.servers.edit") }}</UiButton>
-						<UiButton type="button" variant="danger" size="xs" @click="removeServer(server)">{{ t("common.delete") }}</UiButton>
-					</div>
-				</li>
-			</ul>
-		</template>
-	</AdminSection>
+			<AdminSkeleton v-if="isLoading" variant="toggles" :rows="2" />
+			<template v-else>
+				<p v-if="!servers.length" class="rounded-xl border border-dashed border-flixer-border/70 p-6 text-center text-xs text-flixer-muted">{{ t("admin.invites.servers.empty") }}</p>
+				<ul v-else class="grid gap-2.5">
+					<li v-for="server in servers" :key="server.id" class="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-flixer-border/70 bg-flixer-background/40 p-4">
+						<div class="min-w-0">
+							<div class="flex flex-wrap items-center gap-2">
+								<p class="text-sm font-semibold text-flixer-text">{{ server.name }}</p>
+								<span class="rounded-full bg-white/5 px-2 py-0.5 text-[11px] font-medium text-flixer-muted">{{ t(`admin.invites.types.${server.type}`) }}</span>
+								<span v-if="!server.enabled" class="rounded-full bg-amber-500/15 px-2 py-0.5 text-[11px] font-semibold text-amber-300">{{ t("admin.invites.state.disabled") }}</span>
+							</div>
+							<p class="mt-1 truncate font-mono text-xs text-flixer-muted">{{ server.url }}</p>
+							<p v-if="server.externalUrl" class="truncate text-xs text-flixer-muted">{{ t("admin.invites.servers.externalUrlLabel", { url: server.externalUrl }) }}</p>
+						</div>
+						<div class="flex gap-1.5" :class="{ 'pointer-events-none opacity-60': busyId === server.id }">
+							<UiButton v-if="server.type !== 'other'" type="button" variant="secondary" size="xs" @click="testServer(server)">{{ t("admin.invites.servers.test") }}</UiButton>
+							<UiButton type="button" variant="secondary" size="xs" @click="openServerModal(server)">{{ t("admin.invites.servers.edit") }}</UiButton>
+							<UiButton type="button" variant="danger" size="xs" @click="removeServer(server)">{{ t("common.delete") }}</UiButton>
+						</div>
+					</li>
+				</ul>
+			</template>
+		</AdminSection>
 	</div>
 </template>

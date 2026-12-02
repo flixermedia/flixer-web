@@ -97,38 +97,45 @@ async function setDowngradePermission(value: boolean) {
 
 <template>
   <div class="space-y-6">
-    <AdminSection :title="t('admin.communications.chat.title')" :description="t('admin.communications.chat.description')">
+    <AdminSection :title="t('admin.communications.chat.title')" :description="t('admin.communications.chat.description')" icon="lucide:message-square">
       <p v-if="loading" class="text-sm text-flixer-muted" role="status">{{ t('common.loading') }}</p>
-      <AdminToggle
-        v-else
-        :model-value="chatEnabled"
-        :disabled="savingChat"
-        :label="t('admin.communications.chat.enable')"
-        :description="t('admin.communications.chat.enableDescription')"
-        @update:model-value="setChatEnabled"
-      />
+      <div v-else class="rounded-xl border border-flixer-border/70 bg-flixer-background/40 p-4">
+        <AdminToggle
+          :model-value="chatEnabled"
+          :disabled="savingChat"
+          :label="t('admin.communications.chat.enable')"
+          :description="t('admin.communications.chat.enableDescription')"
+          @update:model-value="setChatEnabled"
+        />
+      </div>
     </AdminSection>
 
-    <AdminSection :title="t('admin.communications.chatEncryption.title')" :description="t('admin.communications.chatEncryption.description')">
-    <p v-if="loading" class="text-sm text-flixer-muted" role="status">{{ t('common.loading') }}</p>
-    <div v-else class="space-y-4">
-      <p class="rounded border border-red-300/20 bg-red-300/[0.06] p-3 text-xs leading-5 text-red-100">{{ t('admin.communications.chatEncryption.warning') }}</p>
-      <AdminToggle
-        :model-value="enabled"
-        :disabled="saving"
-        :label="t('admin.communications.chatEncryption.enable')"
-        :description="enabled ? t('admin.communications.chatEncryption.enabledDescription') : t('admin.communications.chatEncryption.enableDescription')"
-        @update:model-value="setEncryption"
-      />
-      <p v-if="enabled" class="text-xs font-medium text-flixer-accent" role="status">{{ t('admin.communications.chatEncryption.enabledStatus') }}</p>
-      <AdminToggle
-        :model-value="downgradeEnabled"
-        :disabled="savingDowngrade"
-        :label="t('admin.communications.chatEncryption.allowDowngrade')"
-        :description="t('admin.communications.chatEncryption.allowDowngradeDescription')"
-        @update:model-value="setDowngradePermission"
-      />
-    </div>
-  </AdminSection>
+    <AdminSection :title="t('admin.communications.chatEncryption.title')" :description="t('admin.communications.chatEncryption.description')" icon="lucide:lock-keyhole">
+      <p v-if="loading" class="text-sm text-flixer-muted" role="status">{{ t('common.loading') }}</p>
+      <div v-else class="space-y-4">
+        <p class="rounded-xl border border-red-300/20 bg-red-300/[0.06] p-3.5 text-xs leading-5 text-red-100">{{ t('admin.communications.chatEncryption.warning') }}</p>
+        <div class="divide-y divide-flixer-border/40 rounded-xl border border-flixer-border/70 bg-flixer-background/40 p-4">
+          <div class="pb-3">
+            <AdminToggle
+              :model-value="enabled"
+              :disabled="saving"
+              :label="t('admin.communications.chatEncryption.enable')"
+              :description="enabled ? t('admin.communications.chatEncryption.enabledDescription') : t('admin.communications.chatEncryption.enableDescription')"
+              @update:model-value="setEncryption"
+            />
+            <p v-if="enabled" class="mt-1.5 text-xs font-medium text-flixer-accent" role="status">{{ t('admin.communications.chatEncryption.enabledStatus') }}</p>
+          </div>
+          <div class="pt-3">
+            <AdminToggle
+              :model-value="downgradeEnabled"
+              :disabled="savingDowngrade"
+              :label="t('admin.communications.chatEncryption.allowDowngrade')"
+              :description="t('admin.communications.chatEncryption.allowDowngradeDescription')"
+              @update:model-value="setDowngradePermission"
+            />
+          </div>
+        </div>
+      </div>
+    </AdminSection>
   </div>
 </template>

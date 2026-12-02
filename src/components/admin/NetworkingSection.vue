@@ -155,7 +155,7 @@ onMounted(() => {
 
 <template>
 	<div class="flex flex-col gap-6">
-		<AdminSection :title="t('admin.general.networkingTitle')" :description="t('admin.general.networkingDescription')">
+		<AdminSection :title="t('admin.general.networkingTitle')" :description="t('admin.general.networkingDescription')" icon="lucide:network">
 			<template #actions>
 				<UiButton type="button" variant="primary" size="xs" :disabled="isLoading || isSaving" @click="save">{{ t("common.save") }}</UiButton>
 			</template>
@@ -170,7 +170,7 @@ onMounted(() => {
 			</div>
 		</AdminSection>
 
-		<AdminSection :title="t('admin.loginSecurity.trustProxies')">
+		<AdminSection :title="t('admin.loginSecurity.trustProxies')" icon="lucide:shield-check">
 			<AdminSkeleton v-if="proxiesLoading" variant="toggles" :rows="2" />
 			<p v-else-if="!savedProxies" role="alert" class="text-sm text-red-300">{{ t("admin.loginSecurity.loadFailed") }}</p>
 			<form v-else class="space-y-3" @submit.prevent="saveProxies">

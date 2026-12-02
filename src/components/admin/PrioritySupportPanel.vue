@@ -105,6 +105,7 @@ onMounted(async () => {
     <AdminSection
       :title="t('admin.prioritySupport.title')"
       :description="t('admin.prioritySupport.description')"
+      icon="lucide:life-buoy"
     >
       <template #actions>
         <span

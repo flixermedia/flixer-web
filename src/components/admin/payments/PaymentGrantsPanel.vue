@@ -70,7 +70,7 @@ onMounted(async () => {
 </script>
 
 <template>
-	<AdminSection :title="t('payments.admin.grants')" :description="t('payments.admin.grantsHint')">
+	<AdminSection :title="t('payments.admin.grants')" :description="t('payments.admin.grantsHint')" icon="lucide:gift">
 		<div class="space-y-4">
 			<label class="block text-sm font-medium">
 				{{ t("payments.admin.user") }}

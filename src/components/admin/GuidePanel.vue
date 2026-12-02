@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { Field, FieldLabel } from '@ui-sdk/vue/field'
 import { Input } from '@ui-sdk/vue/input'
-import { computed, onMounted, ref } from 'vue'
+import { computed, onMounted, ref, watch } from 'vue'
 import AdminSection from './AdminSection.vue'
 import StatusPill from './StatusPill.vue'
 import UiButton from '../ui/UiButton.vue'
@@ -46,8 +46,48 @@ const sourceErrors = ref<Record<string, string>>({})
 const busyAction = ref('')
 const channelSaveError = ref('')
 const settingsSaveError = ref('')
+const channelSearch = ref('')
+const channelPage = ref(1)
+const channelPageSize = 25
 
 const sortedChannels = computed(() => [...(data.value?.channels ?? [])].sort((a, b) => a.sortOrder - b.sortOrder || a.name.localeCompare(b.name)))
+const filteredChannels = computed(() => {
+  const query = channelSearch.value.trim().toLowerCase()
+  if (!query) return sortedChannels.value
+  return sortedChannels.value.filter(
+    (channel) =>
+      channel.name.toLowerCase().includes(query)
+      || channel.sourceName.toLowerCase().includes(query)
+      || channel.id.toLowerCase().includes(query),
+  )
+})
+const totalChannelPages = computed(() => Math.max(1, Math.ceil(filteredChannels.value.length / channelPageSize)))
+const paginatedChannels = computed(() => {
+  const start = (channelPage.value - 1) * channelPageSize
+  return filteredChannels.value.slice(start, start + channelPageSize)
+})
+const channelRange = computed(() => {
+  if (!filteredChannels.value.length) return { from: 0, to: 0 }
+  const from = (channelPage.value - 1) * channelPageSize + 1
+  const to = Math.min(filteredChannels.value.length, from + channelPageSize - 1)
+  return { from, to }
+})
+const iptvMappingOptions = computed(() => [
+  { value: '', label: t('admin.guide.automaticMapping') },
+  ...(data.value?.iptvChannels ?? []).map((iptv) => ({
+    value: iptv.id,
+    label: `${iptv.sourceName} · ${iptv.name}${iptv.playable ? '' : ` · ${t('admin.guide.notPlayable')}`}`,
+    disabled: !iptv.playable,
+  })),
+])
+
+watch(channelSearch, () => {
+  channelPage.value = 1
+})
+
+watch(totalChannelPages, (pages) => {
+  if (channelPage.value > pages) channelPage.value = pages
+})
 
 function installData(value: AdminGuideData) {
   data.value = value
@@ -241,51 +281,66 @@ onMounted(() => void load())
           <UiButton type="button" variant="primary" size="xs" :disabled="busyAction !== ''" @click="saveChannels">{{ busyAction === 'channels' ? t('admin.guide.saving') : t('admin.guide.saveChannels') }}</UiButton>
         </template>
         <p v-if="channelSaveError" role="alert" class="mb-3 rounded-lg border border-red-400/30 bg-red-500/10 px-3 py-2 text-xs text-red-200">{{ channelSaveError }}</p>
-        <div v-if="sortedChannels.length" class="overflow-x-auto rounded-xl border border-flixer-border/70 bg-flixer-background/40">
-          <table class="w-full min-w-[46rem] border-collapse text-left text-xs">
-            <thead class="border-b border-flixer-border/60 bg-flixer-surface/50 text-[11px] uppercase tracking-wider text-flixer-muted">
-              <tr>
-                <th class="px-4 py-2.5 font-semibold">{{ t('admin.guide.channelName') }}</th>
-                <th class="px-3 py-2.5 font-semibold">{{ t('admin.guide.sourceName') }}</th>
-                <th class="px-3 py-2.5 font-semibold">{{ t('admin.guide.enabled') }}</th>
-                <th class="w-24 px-3 py-2.5 font-semibold">{{ t('admin.guide.sortOrder') }}</th>
-                <th class="min-w-64 px-4 py-2.5 font-semibold">{{ t('admin.guide.iptvMapping') }}</th>
-              </tr>
-            </thead>
-            <tbody class="divide-y divide-flixer-border/40">
-              <tr v-for="channel in sortedChannels" :key="channel.id" class="transition hover:bg-white/[0.02]">
-                <td class="px-4 py-2.5">
-                  <div class="flex items-center gap-2.5">
-                    <img v-if="channel.icon" :src="channel.icon" alt="" class="size-8 rounded-lg bg-white/5 object-contain p-1" loading="lazy" />
-                    <div class="min-w-0">
-                      <p class="truncate font-semibold text-flixer-text">{{ channel.name }}</p>
-                      <p class="truncate font-mono text-[11px] text-flixer-muted">{{ channel.id }}</p>
+        <template v-if="sortedChannels.length">
+          <div class="mb-3 flex flex-wrap items-center justify-between gap-3">
+            <Input
+              v-model="channelSearch"
+              type="search"
+              class="h-9 w-full max-w-xs rounded-lg border border-flixer-border/80 bg-flixer-surface/60 px-3 text-xs text-flixer-text placeholder:text-flixer-muted/70 outline-none transition focus:border-flixer-accent/60"
+              :placeholder="t('admin.guide.channelSearchPlaceholder')"
+              :aria-label="t('admin.guide.channelSearchPlaceholder')"
+            />
+            <p class="text-xs text-flixer-muted">
+              {{ t('admin.guide.channelShowing', { from: channelRange.from, to: channelRange.to, total: filteredChannels.length }) }}
+            </p>
+          </div>
+          <div v-if="paginatedChannels.length" class="overflow-x-auto rounded-xl border border-flixer-border/70 bg-flixer-background/40">
+            <table class="w-full min-w-[46rem] border-collapse text-left text-xs">
+              <thead class="border-b border-flixer-border/60 bg-flixer-surface/50 text-[11px] uppercase tracking-wider text-flixer-muted">
+                <tr>
+                  <th class="px-4 py-2.5 font-semibold">{{ t('admin.guide.channelName') }}</th>
+                  <th class="px-3 py-2.5 font-semibold">{{ t('admin.guide.sourceName') }}</th>
+                  <th class="px-3 py-2.5 font-semibold">{{ t('admin.guide.enabled') }}</th>
+                  <th class="w-24 px-3 py-2.5 font-semibold">{{ t('admin.guide.sortOrder') }}</th>
+                  <th class="min-w-64 px-4 py-2.5 font-semibold">{{ t('admin.guide.iptvMapping') }}</th>
+                </tr>
+              </thead>
+              <tbody class="divide-y divide-flixer-border/40">
+                <tr v-for="channel in paginatedChannels" :key="channel.id" class="transition hover:bg-white/[0.02]">
+                  <td class="px-4 py-2.5">
+                    <div class="flex items-center gap-2.5">
+                      <img v-if="channel.icon" :src="channel.icon" alt="" class="size-8 rounded-lg bg-white/5 object-contain p-1" loading="lazy" />
+                      <div class="min-w-0">
+                        <p class="truncate font-semibold text-flixer-text">{{ channel.name }}</p>
+                        <p class="truncate font-mono text-[11px] text-flixer-muted">{{ channel.id }}</p>
+                      </div>
                     </div>
-                  </div>
-                </td>
-                <td class="px-3 py-2.5 text-xs text-flixer-muted">{{ channel.sourceName }}</td>
-                <td class="px-3 py-2.5"><UiCheckbox v-model="channelDrafts[channel.id].enabled" :aria-label="t('admin.guide.enableChannel', { channel: channel.name })" /></td>
-                <td class="px-3 py-2.5"><Input :model-value="String(channelDrafts[channel.id].sortOrder)" type="number" min="0" class="h-9 w-20 rounded-lg border border-flixer-border/80 bg-flixer-surface/60 px-2.5 font-mono text-xs text-flixer-text outline-none focus:border-flixer-accent/60" :aria-label="t('admin.guide.channelOrder', { channel: channel.name })" @update:model-value="channelDrafts[channel.id].sortOrder = Number($event)" /></td>
-                <td class="px-4 py-2.5">
-                  <UiSelect
-                    :model-value="channelDrafts[channel.id].iptvChannelId ?? ''"
-                    :aria-label="t('admin.guide.mapChannel', { channel: channel.name })"
-                    :options="[
-                      { value: '', label: t('admin.guide.automaticMapping') },
-                      ...data.iptvChannels.map((iptv) => ({
-                        value: iptv.id,
-                        label: `${iptv.sourceName} · ${iptv.name}${iptv.playable ? '' : ` · ${t('admin.guide.notPlayable')}`}`,
-                        disabled: !iptv.playable,
-                      })),
-                    ]"
-                    @update:model-value="setIptvChannel(channel.id, $event)"
-                  />
-                  <p v-if="!channel.iptvChannelId && channel.automaticIptvChannelId" class="mt-1 truncate text-[10px] text-flixer-muted">{{ t('admin.guide.automaticSuggestion', { name: channelMappingLabel(channel.automaticIptvChannelId) }) }}</p>
-                </td>
-              </tr>
-            </tbody>
-          </table>
-        </div>
+                  </td>
+                  <td class="px-3 py-2.5 text-xs text-flixer-muted">{{ channel.sourceName }}</td>
+                  <td class="px-3 py-2.5"><UiCheckbox v-model="channelDrafts[channel.id].enabled" :aria-label="t('admin.guide.enableChannel', { channel: channel.name })" /></td>
+                  <td class="px-3 py-2.5"><Input :model-value="String(channelDrafts[channel.id].sortOrder)" type="number" min="0" class="h-9 w-20 rounded-lg border border-flixer-border/80 bg-flixer-surface/60 px-2.5 font-mono text-xs text-flixer-text outline-none focus:border-flixer-accent/60" :aria-label="t('admin.guide.channelOrder', { channel: channel.name })" @update:model-value="channelDrafts[channel.id].sortOrder = Number($event)" /></td>
+                  <td class="px-4 py-2.5">
+                    <UiSelect
+                      :model-value="channelDrafts[channel.id].iptvChannelId ?? ''"
+                      :aria-label="t('admin.guide.mapChannel', { channel: channel.name })"
+                      :options="iptvMappingOptions"
+                      @update:model-value="setIptvChannel(channel.id, $event)"
+                    />
+                    <p v-if="!channel.iptvChannelId && channel.automaticIptvChannelId" class="mt-1 truncate text-[10px] text-flixer-muted">{{ t('admin.guide.automaticSuggestion', { name: channelMappingLabel(channel.automaticIptvChannelId) }) }}</p>
+                  </td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+          <p v-else class="rounded-xl border border-dashed border-flixer-border/70 p-6 text-center text-xs text-flixer-muted">{{ t('admin.guide.noMatchingChannels') }}</p>
+          <div v-if="totalChannelPages > 1" class="mt-3 flex flex-wrap items-center justify-between gap-3 text-xs text-flixer-muted">
+            <span>{{ t('admin.guide.channelPageOf', { page: channelPage, pages: totalChannelPages }) }}</span>
+            <div class="flex items-center gap-2">
+              <UiButton type="button" variant="secondary" size="xs" :disabled="channelPage <= 1" @click="channelPage -= 1">{{ t('admin.guide.previousPage') }}</UiButton>
+              <UiButton type="button" variant="secondary" size="xs" :disabled="channelPage >= totalChannelPages" @click="channelPage += 1">{{ t('admin.guide.nextPage') }}</UiButton>
+            </div>
+          </div>
+        </template>
         <p v-else class="rounded-xl border border-dashed border-flixer-border/70 p-6 text-center text-xs text-flixer-muted">{{ t('admin.guide.noChannels') }}</p>
       </AdminSection>
 

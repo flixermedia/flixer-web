@@ -132,6 +132,7 @@ onMounted(load)
     <AdminSection
       :title="t('admin.cloud.connectionTitle')"
       :description="t('admin.cloud.connectionDescription')"
+      icon="lucide:cloud"
     >
       <template #actions>
         <template v-if="status?.connected">
@@ -207,6 +208,7 @@ onMounted(load)
     <AdminSection
       :title="t('admin.cloud.membershipsTitle')"
       :description="t('admin.cloud.membershipsDescription')"
+      icon="lucide:badge-check"
     >
       <template #actions>
         <a
@@ -289,6 +291,7 @@ onMounted(load)
     <AdminSection
       :title="t('admin.cloud.syncBehaviorTitle')"
       :description="t('admin.cloud.syncBehaviorDescription')"
+      icon="lucide:refresh-cw"
     >
       <AdminSkeleton v-if="isLoading" variant="fields" :rows="2" />
 

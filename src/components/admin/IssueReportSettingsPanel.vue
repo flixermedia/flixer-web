@@ -1,5 +1,4 @@
 <script setup lang="ts">
-import { Button } from '@ui-sdk/vue/button'
 import { onMounted, ref } from 'vue'
 import { TagsInputInput, TagsInputItem, TagsInputItemDelete, TagsInputItemText, TagsInputRoot } from 'reka-ui'
 import { useI18n } from 'vue-i18n'
@@ -7,8 +6,10 @@ import { listSettings, updateSetting, type SettingRequestValue } from '../../api
 import { notify } from '../../composables/notify'
 import { describeRequestError } from '../../composables/useProfile'
 import { catchError } from '../../utils/catchError'
+import UiButton from '../ui/UiButton.vue'
 import AdminSection from './AdminSection.vue'
 import AdminToggle from './AdminToggle.vue'
+import StatusPill from './StatusPill.vue'
 
 const { t } = useI18n()
 const enabled = ref(true)
@@ -69,15 +70,30 @@ onMounted(async () => {
 </script>
 
 <template>
-  <AdminSection :title="t('issues.settingsTitle')" :description="t('issues.settingsDescription')">
+  <AdminSection :title="t('issues.settingsTitle')" :description="t('issues.settingsDescription')" icon="lucide:flag">
+    <template #actions>
+      <StatusPill v-if="!loading" :tone="enabled ? 'good' : 'neutral'">
+        {{ enabled ? t('common.enabled') : t('common.disabled') }}
+      </StatusPill>
+      <UiButton type="button" variant="primary" size="xs" :disabled="loading || saving" @click="saveCategories">
+        {{ saving ? t('issues.saving') : t('issues.saveSettings') }}
+      </UiButton>
+    </template>
+
     <p v-if="loading" class="text-sm text-flixer-muted" role="status">{{ t('issues.loading') }}</p>
-    <div v-else class="max-w-2xl space-y-5">
-      <div class="divide-y divide-flixer-border">
-        <AdminToggle :model-value="enabled" :label="t('issues.enableReports')" :description="t('issues.enableReportsHelp')" @update:model-value="setEnabled" />
-        <AdminToggle :model-value="chatEnabled" :label="t('issues.enableChat')" :description="t('issues.enableChatHelp')" @update:model-value="setChatEnabled" />
+    <div v-else class="space-y-4">
+      <div class="rounded-xl border border-flixer-border/70 bg-flixer-background/40 p-4">
+        <div class="divide-y divide-flixer-border/40">
+          <AdminToggle :model-value="enabled" :label="t('issues.enableReports')" :description="t('issues.enableReportsHelp')" @update:model-value="setEnabled" />
+          <AdminToggle :model-value="chatEnabled" :label="t('issues.enableChat')" :description="t('issues.enableChatHelp')" @update:model-value="setChatEnabled" />
+        </div>
       </div>
-      <div class="space-y-1">
-        <p id="issue-report-categories-label" class="text-sm">{{ t('issues.categories') }}</p>
+
+      <div class="rounded-xl border border-flixer-border/70 bg-flixer-background/40 p-4">
+        <div class="mb-2 flex items-center justify-between gap-2">
+          <p id="issue-report-categories-label" class="text-xs font-semibold uppercase tracking-wider text-flixer-muted">{{ t('issues.categories') }}</p>
+          <span class="font-mono text-[11px] text-flixer-muted">{{ categories.length }} / 20</span>
+        </div>
         <TagsInputRoot
           v-model="categories"
           :max="20"
@@ -85,19 +101,16 @@ onMounted(async () => {
           add-on-paste
           :disabled="saving"
           aria-labelledby="issue-report-categories-label"
-          class="flex min-h-32 flex-wrap items-center gap-2 rounded border border-flixer-border bg-flixer-background px-3 py-2 focus-within:border-flixer-accent"
+          class="flex min-h-28 flex-wrap items-start gap-2 rounded-lg border border-flixer-border/80 bg-flixer-surface/60 px-3 py-2.5 transition focus-within:border-flixer-accent/60"
         >
-          <TagsInputItem v-for="category in categories" :key="category" :value="category" class="flex items-center gap-1 rounded bg-flixer-primary/20 px-2 py-1 text-sm text-white">
+          <TagsInputItem v-for="category in categories" :key="category" :value="category" class="flex items-center gap-1.5 rounded-lg bg-flixer-primary/20 px-2.5 py-1 text-xs font-medium text-white ring-1 ring-flixer-accent/20">
             <TagsInputItemText />
             <TagsInputItemDelete class="rounded px-1 text-flixer-muted hover:text-white focus-visible:outline-2 focus-visible:outline-flixer-accent">×</TagsInputItemDelete>
           </TagsInputItem>
           <TagsInputInput :class="tagInputClass" :placeholder="t('issues.categoriesPlaceholder')" />
         </TagsInputRoot>
-        <span class="text-xs text-flixer-muted">{{ t('issues.categoriesHelp') }}</span>
+        <p class="mt-2 text-xs text-flixer-muted">{{ t('issues.categoriesHelp') }}</p>
       </div>
-      <Button type="button" :disabled="saving" class="rounded bg-flixer-primary px-4 py-2 text-sm font-semibold text-white hover:bg-flixer-primary/80 disabled:opacity-50" @click="saveCategories">
-        {{ saving ? t('issues.saving') : t('issues.saveSettings') }}
-      </Button>
     </div>
   </AdminSection>
 </template>

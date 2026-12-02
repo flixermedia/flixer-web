@@ -174,6 +174,28 @@ export async function removeItemTrailerCache(id: string): Promise<void> {
 	await api.delete(`/media/items/${encodeURIComponent(id)}/trailer/cache`);
 }
 
+export interface CachedTrailerItem {
+	mediaId: string;
+	title: string;
+	type: "movie" | "series";
+	year: number | null;
+	tmdbId: string;
+	path: string;
+	sizeBytes: number;
+	updatedAt: string;
+}
+
+export interface CachedTrailersResponse {
+	enabled: boolean;
+	totalBytes: number;
+	items: CachedTrailerItem[];
+}
+
+export async function listCachedTrailers(): Promise<CachedTrailersResponse> {
+	const response = await api.get<CachedTrailersResponse>("/media/trailers/cache");
+	return response.data;
+}
+
 export async function getHomeRecommendations(signal?: AbortSignal): Promise<HomeRecommendations> {
 	const response = await api.get<HomeRecommendations>("/recommendations/home", { timeout: 125_000, signal });
 	return response.data;

@@ -346,7 +346,7 @@ onMounted(load)
 
 <template>
   <div class="flex flex-col gap-6">
-    <AdminSection :title="t('admin.plugins.installed')" :description="t('admin.plugins.installedDescription')">
+    <AdminSection :title="t('admin.plugins.installed')" :description="t('admin.plugins.installedDescription')" icon="lucide:puzzle">
       <div v-if="loadError" class="flex flex-wrap items-center justify-between gap-3 text-sm text-red-300" role="alert">
         <span>{{ loadError }}</span>
         <UiButton variant="outline" size="sm" type="button" @click="load">{{ t('admin.plugins.retry') }}</UiButton>
@@ -429,7 +429,7 @@ onMounted(load)
     </AdminSection>
 
     <AdminSection v-if="localImportEnabled" :title="t('admin.plugins.localImport')"
-      :description="t('admin.plugins.localImportDescription')">
+      :description="t('admin.plugins.localImportDescription')" icon="lucide:upload">
       <form class="grid gap-3 sm:grid-cols-[minmax(16rem,1fr)_auto] sm:items-end" @submit.prevent="previewLocalPackage">
         <div class="grid gap-1 text-sm">
           <span>{{ t('admin.plugins.packageFile') }}</span>
@@ -469,7 +469,7 @@ onMounted(load)
       </div>
     </AdminSection>
 
-    <AdminSection :title="t('admin.plugins.repositories')" :description="t('admin.plugins.repositoriesDescription')">
+    <AdminSection :title="t('admin.plugins.repositories')" :description="t('admin.plugins.repositoriesDescription')" icon="lucide:git-branch">
       <form class="grid gap-3 sm:grid-cols-[minmax(10rem,0.7fr)_minmax(16rem,1.3fr)_auto] sm:items-end"
         @submit.prevent="addRepository">
         <label class="grid gap-1 text-sm">
@@ -521,7 +521,7 @@ onMounted(load)
       </ul>
     </AdminSection>
 
-    <AdminSection :title="t('admin.plugins.discover')" :description="t('admin.plugins.discoverDescription')">
+    <AdminSection :title="t('admin.plugins.discover')" :description="t('admin.plugins.discoverDescription')" icon="lucide:store">
       <form class="grid gap-3 sm:grid-cols-2 lg:grid-cols-4 lg:items-end" @submit.prevent="load">
         <label class="grid gap-1 text-sm">
           <span>{{ t('admin.plugins.search') }}</span>
