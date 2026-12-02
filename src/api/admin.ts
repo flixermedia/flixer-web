@@ -1,7 +1,36 @@
 /** Administrative stream, user, API-key, and indexer operations. */
 import { api, apiRequest } from './client'
-import type { AdminActivityFilters, AdminActivityPage, AdminDevice, AdminOverview, AdminUser as ApiAdminUser, AdminUserChanges as ApiAdminUserChanges, ApiKeyInfo, CreatedApiKey, IndexerStatus, IndexerTask as ApiIndexerTask, IndexerTaskState, NewAdminUser, StreamSessionList, FlixerApiRouteBody, FlixerApiRouteData } from 'flixer-api-client'
-export type { AdminActivityEntry, AdminActivityFilters, AdminActivityPage, AdminDevice, AdminOverview,  ApiKeyInfo, CreatedApiKey, IndexerQueueStats, IndexerScan, IndexerScanState, IndexerStatus, IndexerTaskState, NewAdminUser, StreamSession, StreamSessionList } from 'flixer-api-client'
+import type { AdminActivityFilters, AdminActivityPage, AdminDevice, AdminOverview, AdminUser as ApiAdminUser, AdminUserChanges as ApiAdminUserChanges, ApiKeyInfo as BaseApiKeyInfo, CreatedApiKey as BaseCreatedApiKey, IndexerStatus, IndexerTask as ApiIndexerTask, IndexerTaskState, NewAdminUser, StreamSessionList, FlixerApiRouteBody, FlixerApiRouteData } from 'flixer-api-client'
+export type { AdminActivityEntry, AdminActivityFilters, AdminActivityPage, AdminDevice, AdminOverview, IndexerQueueStats, IndexerScan, IndexerScanState, IndexerStatus, IndexerTaskState, NewAdminUser, StreamSession, StreamSessionList } from 'flixer-api-client'
+
+export interface ApiKeyInfo extends BaseApiKeyInfo {
+  scopes: string[]
+  expiresAt: string | null
+}
+
+export interface CreatedApiKey extends BaseCreatedApiKey {
+  scopes: string[]
+  expiresAt: string | null
+}
+
+export interface ApiKeyScopeDefinition {
+  id: string
+  group: string
+  label: string
+  description: string
+}
+
+export interface ApiKeyScopePreset {
+  id: string
+  label: string
+  description: string
+  scopes: string[]
+}
+
+export interface ApiKeyScopesCatalog {
+  scopes: ApiKeyScopeDefinition[]
+  presets: ApiKeyScopePreset[]
+}
 
 import type { InviteDestinationType } from './invites'
 
@@ -215,6 +244,49 @@ export async function cancelStreamSession(id: string): Promise<void> {
   await api.delete(`/admin/streams/${encodeURIComponent(id)}`)
 }
 
+export interface TranscodeEncoderCapability {
+  id: string
+  codec: string
+  compiled: boolean
+  available: boolean
+  reason?: string
+}
+
+export interface TranscodingCapabilities {
+  reachable: boolean
+  ffmpegAvailable: boolean
+  ffmpegVersion?: string
+  vaapiDevices: string[]
+  selectedVaapiDevice?: string
+  encoders: TranscodeEncoderCapability[]
+  recommendedHwAccel: string
+}
+
+export interface TranscodingTestInput {
+  hwAccel: string
+  preset: string
+  crf: number
+  threads: number
+  maxBitrateMbps: number
+}
+
+export interface TranscodingTestResult {
+  ok: boolean
+  hwAccel: string
+  durationMs: number
+  error?: string
+}
+
+export async function getTranscodingCapabilities(): Promise<TranscodingCapabilities> {
+  const response = await api.get<TranscodingCapabilities>('/admin/streams/transcoding/capabilities')
+  return response.data
+}
+
+export async function testTranscoding(input: TranscodingTestInput): Promise<TranscodingTestResult> {
+  const response = await api.post<TranscodingTestResult>('/admin/streams/transcoding/test', input)
+  return response.data
+}
+
 export async function getAdminActivity(filters: AdminActivityFilters): Promise<AdminActivityPage> {
   const params = Object.fromEntries(Object.entries(filters).filter(([, value]) => value !== undefined && value !== ''))
   const response = await api.get<AdminActivityPage>('/admin/overview/activity', { params })
@@ -283,9 +355,19 @@ export async function listApiKeys(): Promise<ApiKeyInfo[]> {
   return response.data
 }
 
-export async function createApiKey(name: string): Promise<CreatedApiKey> {
-  const request: FlixerApiRouteBody<'post', '/admin/api-keys'> = { name }
-  const response = await api.post<CreatedApiKey>('/admin/api-keys', request)
+export async function listApiKeyScopes(): Promise<ApiKeyScopesCatalog> {
+  const response = await api.get<ApiKeyScopesCatalog>('/admin/api-keys/scopes')
+  return response.data
+}
+
+export async function createApiKey(input: string | { name: string; scopes?: string[]; expiresAt?: string | null }): Promise<CreatedApiKey> {
+  const payload = typeof input === 'string' ? { name: input } : input
+  const response = await api.post<CreatedApiKey>('/admin/api-keys', payload)
+  return response.data
+}
+
+export async function updateApiKey(id: string, input: { name?: string; scopes?: string[]; expiresAt?: string | null }): Promise<ApiKeyInfo> {
+  const response = await api.patch<ApiKeyInfo>(`/admin/api-keys/${encodeURIComponent(id)}`, input)
   return response.data
 }
 

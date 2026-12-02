@@ -8,9 +8,11 @@ import { getWebhookConfig, saveWebhookConfig, type WebhookConfig } from '../../a
 import { notify } from '../../composables/notify'
 import { describeRequestError } from '../../composables/useProfile'
 import { catchError } from '../../utils/catchError'
+import UiButton from '../ui/UiButton.vue'
 import UiSelect from '../ui/UiSelect.vue'
 import AdminSection from './AdminSection.vue'
 import AdminToggle from './AdminToggle.vue'
+import StatusPill from './StatusPill.vue'
 
 const { t } = useI18n()
 const config = ref<WebhookConfig>({ enabled: false, audience: 'admins', allowedUrls: [] })
@@ -39,29 +41,41 @@ async function save() {
 </script>
 
 <template>
-  <AdminSection :title="t('webhooks.adminTitle')" :description="t('webhooks.adminDescription')">
+  <AdminSection :title="t('webhooks.adminTitle')" :description="t('webhooks.adminDescription')" icon="lucide:webhook">
+    <template #actions>
+      <StatusPill v-if="!loading && !loadFailed" :tone="config.enabled ? 'good' : 'neutral'">
+        {{ config.enabled ? t('common.enabled') : t('common.disabled') }}
+      </StatusPill>
+    </template>
+
     <p v-if="loading" role="status" class="text-sm text-flixer-muted">{{ t('common.loading') }}</p>
-    <div v-else-if="loadFailed" role="alert" class="space-y-2 text-sm"><p>{{ t('webhooks.loadError') }}</p><Button type="button" class="text-flixer-accent underline" @click="load">{{ t('webhooks.retry') }}</Button></div>
-    <form v-else class="space-y-5" @submit.prevent="save">
-      <AdminToggle v-model="config.enabled" :label="t('webhooks.enable')" :description="t('webhooks.enableDescription')" />
-      <Field class="max-w-sm gap-2">
-        <FieldLabel class="text-sm font-medium text-flixer-text">{{ t('webhooks.audience') }}</FieldLabel>
-        <UiSelect
-          v-model="config.audience"
-          :options="[
-            { value: 'admins', label: t('webhooks.adminsOnly') },
-            { value: 'everyone', label: t('webhooks.everyone') },
-          ]"
-          :aria-label="t('webhooks.audience')"
-        />
-      </Field>
-      <Field class="gap-2">
-        <FieldLabel class="text-sm font-medium text-flixer-text">{{ t('webhooks.allowedUrls') }}</FieldLabel>
-        <Textarea v-model="urls" rows="5" spellcheck="false" class="min-h-0 w-full resize-y rounded border border-flixer-border bg-flixer-background p-3 font-mono text-xs text-flixer-text" />
-      </Field>
-      <p class="text-sm text-flixer-muted">{{ t('webhooks.rulesHint') }}</p>
-      <p class="text-sm text-flixer-muted">{{ t('webhooks.allowlistWarning') }}</p>
-      <Button type="submit" :data-agent-confirm="`${t('webhooks.saveSettings')} — ${t('webhooks.allowlistWarning')}`" class="h-auto rounded border-0 bg-flixer-primary px-4 py-2 text-sm font-semibold text-white hover:bg-flixer-primary disabled:opacity-50" :disabled="saving">{{ t('webhooks.saveSettings') }}</Button>
+    <div v-else-if="loadFailed" role="alert" class="space-y-2 rounded-xl border border-red-400/30 bg-red-500/10 p-4 text-sm text-red-200"><p>{{ t('webhooks.loadError') }}</p><UiButton type="button" variant="secondary" size="xs" @click="load">{{ t('webhooks.retry') }}</UiButton></div>
+    <form v-else class="space-y-4" @submit.prevent="save">
+      <div class="rounded-xl border border-flixer-border/70 bg-flixer-background/40 p-4">
+        <AdminToggle v-model="config.enabled" :label="t('webhooks.enable')" :description="t('webhooks.enableDescription')" />
+      </div>
+      <div class="space-y-4 rounded-xl border border-flixer-border/70 bg-flixer-background/40 p-4">
+        <Field class="max-w-sm gap-2">
+          <FieldLabel class="text-xs font-medium text-flixer-muted">{{ t('webhooks.audience') }}</FieldLabel>
+          <UiSelect
+            v-model="config.audience"
+            :options="[
+              { value: 'admins', label: t('webhooks.adminsOnly') },
+              { value: 'everyone', label: t('webhooks.everyone') },
+            ]"
+            :aria-label="t('webhooks.audience')"
+          />
+        </Field>
+        <Field class="gap-2">
+          <FieldLabel class="text-xs font-medium text-flixer-muted">{{ t('webhooks.allowedUrls') }}</FieldLabel>
+          <Textarea v-model="urls" rows="5" spellcheck="false" class="min-h-0 w-full resize-y rounded-lg border border-flixer-border/80 bg-flixer-surface/60 p-3 font-mono text-xs text-flixer-text outline-none focus:border-flixer-accent/60" />
+        </Field>
+        <p class="text-xs text-flixer-muted">{{ t('webhooks.rulesHint') }}</p>
+        <p class="text-xs text-flixer-muted">{{ t('webhooks.allowlistWarning') }}</p>
+        <div class="flex justify-end border-t border-flixer-border/40 pt-3">
+          <UiButton type="submit" variant="primary" size="sm" :data-agent-confirm="`${t('webhooks.saveSettings')} — ${t('webhooks.allowlistWarning')}`" :disabled="saving">{{ t('webhooks.saveSettings') }}</UiButton>
+        </div>
+      </div>
     </form>
   </AdminSection>
 </template>

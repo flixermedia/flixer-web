@@ -128,3 +128,27 @@ export async function getItemTheme(id: string): Promise<Blob | null> {
 export async function syncThemes(): Promise<FlixerApiRouteData<'post', '/themes/sync'>> {
   return (await api.post<FlixerApiRouteData<'post', '/themes/sync'>>('/themes/sync')).data
 }
+
+export interface DownloadedThemeItem {
+  mediaId: string
+  title: string
+  type: 'movie' | 'series'
+  year: number | null
+  libraryId: string
+  tmdbId: string
+  location: 'alongside' | 'cache'
+  path: string
+  sizeBytes: number
+  updatedAt: string
+}
+
+export interface DownloadedThemesResponse {
+  enabled: boolean
+  totalEligible: number
+  totalBytes: number
+  items: DownloadedThemeItem[]
+}
+
+export async function listDownloadedThemes(): Promise<DownloadedThemesResponse> {
+  return (await api.get<DownloadedThemesResponse>('/themes/downloaded')).data
+}

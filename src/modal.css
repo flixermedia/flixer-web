@@ -23,6 +23,10 @@ body {
   flex-shrink: 0;
 }
 
+.flixer-modal-header + .flixer-modal-form {
+  margin-top: 0;
+}
+
 .flixer-modal-form {
   display: flex;
   min-height: 0;
@@ -39,12 +43,31 @@ body {
   flex-direction: column;
   overflow-y: auto;
   overscroll-behavior: contain;
-  scrollbar-width: thin;
-  padding: 0.125rem;
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+  padding: 1.25rem 0.125rem;
+  -webkit-mask-image: linear-gradient(
+    to bottom,
+    transparent 0,
+    #000 1.25rem,
+    #000 calc(100% - 1.25rem),
+    transparent 100%
+  );
+  mask-image: linear-gradient(
+    to bottom,
+    transparent 0,
+    #000 1.25rem,
+    #000 calc(100% - 1.25rem),
+    transparent 100%
+  );
+}
+
+.flixer-modal-form-body::-webkit-scrollbar {
+  display: none;
 }
 
 .flixer-modal-form > .flixer-modal-actions {
-  margin-top: 1.25rem;
+  margin-top: 0;
 }
 
 .flixer-modal-card {
