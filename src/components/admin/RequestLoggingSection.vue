@@ -17,7 +17,7 @@ const isSaving = ref(false)
 
 async function load() {
   const [error, settings] = await catchError(listSettings())
-  if (error) {
+  if (error || !Array.isArray(settings)) {
     console.error('[request-logging] failed to load settings', error)
     notify.error(describeRequestError(error, t('admin.requestLogging.loadFailed')))
     return

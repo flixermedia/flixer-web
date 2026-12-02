@@ -25,9 +25,9 @@ export const AdjustQualityAndSave: Story = {
 		const slider = await canvas.findByRole("slider", { name: "Constant rate factor" });
 		slider.focus();
 		await userEvent.keyboard("{End}");
-		await expect(canvas.getByText("Constant rate factor: 32")).toBeVisible();
+		await expect(slider).toHaveAttribute("aria-valuenow", "32");
 		await userEvent.keyboard("{Home}{ArrowRight}");
-		await expect(canvas.getByText("Constant rate factor: 17")).toBeVisible();
+		await expect(slider).toHaveAttribute("aria-valuenow", "17");
 		await expect(updateSetting).not.toHaveBeenCalled();
 		await userEvent.click(canvas.getByRole("button", { name: "Save Changes" }));
 		await waitFor(() => expect(updateSetting).toHaveBeenCalledWith("transcode_crf", 17));

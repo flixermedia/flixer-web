@@ -24,7 +24,7 @@ export const Default: Story = {};
 export const RefreshSuggestions: Story = {
 	play: async ({ canvasElement }) => {
 		const page = within(canvasElement.ownerDocument.body);
-		await page.findByText(/no exact provider identity suggestions/i);
+		await page.findByText(/no duplicate suggestions found/i);
 		await userEvent.click(page.getByRole("button", { name: /refresh/i }));
 		await expect(mocked(listDuplicateSuggestions)).toHaveBeenCalledTimes(2);
 	},

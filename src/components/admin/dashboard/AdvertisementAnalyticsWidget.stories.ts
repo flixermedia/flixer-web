@@ -20,7 +20,7 @@ type Story = StoryObj<typeof meta>
 
 export const Summary: Story = {
   play: async ({ canvas }) => {
-    expect(await canvas.findByText('Views:')).toBeVisible()
+    expect(await canvas.findByText('Views')).toBeVisible()
     expect(canvas.getByText('3')).toBeVisible()
     expect(canvas.getByText('45')).toBeVisible()
     expect(canvas.getByRole('link', { name: 'Open advertising analytics' })).toHaveAttribute('href', '/admin?tab=analytics&page=analyticsAdvertising')

@@ -98,11 +98,15 @@ export const DesktopVolume: Story = {
 export const TvVolume: Story = {
 	beforeEach: () => {
 		const previous = isTvMode.value;
+		const previousVolume = localStorage.getItem("flixer.player.volume");
+		localStorage.setItem("flixer.player.volume", JSON.stringify({ volume: 0.5, muted: false }));
 		isTvMode.value = true;
 		const cleanupNavigation = initializeTvNavigation();
 		return () => {
 			cleanupNavigation();
 			isTvMode.value = previous;
+			if (previousVolume === null) localStorage.removeItem("flixer.player.volume");
+			else localStorage.setItem("flixer.player.volume", previousVolume);
 		};
 	},
 	play: async ({ canvas, canvasElement }) => {
@@ -110,6 +114,7 @@ export const TvVolume: Story = {
 		expect(slider.tagName).toBe("INPUT");
 		expect(slider.closest('[data-slot="slider"]')).toBeNull();
 		const video = canvasElement.querySelector("video")!;
+		video.muted = false;
 		video.volume = 0.5;
 		await waitFor(() => expect(Number(slider.value)).toBe(0.5), { timeout: 5000 });
 		slider.focus();
