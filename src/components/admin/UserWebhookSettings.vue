@@ -1,5 +1,4 @@
 <script setup lang="ts">
-import { Button } from '@ui-sdk/vue/button'
 import { Field, FieldLabel } from '@ui-sdk/vue/field'
 import { Textarea } from '@ui-sdk/vue/textarea'
 import { onMounted, ref } from 'vue'
