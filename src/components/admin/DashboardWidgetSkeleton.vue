@@ -14,20 +14,26 @@ const headerWidth = computed(() => (props.widget === 'shortcuts' ? 'w-28' : 'w-3
 <template>
   <div role="status" :aria-label="t('common.loading')" aria-busy="true" class="h-full">
     <div v-if="widget === 'stats'" class="grid h-full grid-cols-2 gap-3 lg:grid-cols-5">
-      <div v-for="n in 5" :key="n" class="admin-card min-w-0 p-3">
-        <Skeleton class="h-3 w-16 max-w-full" />
+      <div v-for="n in 5" :key="n" class="admin-card min-w-0 rounded-xl p-4">
+        <div class="flex items-center justify-between gap-2">
+          <Skeleton class="h-3 w-16 max-w-full" />
+          <Skeleton class="size-7 rounded-lg" />
+        </div>
         <Skeleton class="mt-3 h-7 w-20 max-w-full" />
       </div>
     </div>
 
-    <section v-else class="admin-card h-full overflow-hidden" :class="compact ? 'p-3' : 'p-5'">
+    <section v-else class="admin-card h-full overflow-hidden rounded-xl" :class="compact ? 'p-4' : 'p-5'">
       <div class="flex flex-wrap items-start justify-between gap-3">
-        <div class="min-w-0 flex-1">
-          <h2 class="truncate font-semibold tracking-tight" :class="compact ? 'text-sm' : 'text-base'">
-            <span class="sr-only">{{ title }}</span>
-            <Skeleton :class="headerWidth" class="h-4 max-w-full" />
-          </h2>
-          <Skeleton v-if="['server', 'storage', 'activity'].includes(widget)" class="mt-2 h-3 w-4/5 max-w-full" />
+        <div class="flex min-w-0 flex-1 items-start gap-3">
+          <Skeleton class="size-8 shrink-0 rounded-lg" />
+          <div class="min-w-0 flex-1">
+            <h2 class="truncate font-semibold tracking-tight" :class="compact ? 'text-sm' : 'text-[15px]'">
+              <span class="sr-only">{{ title }}</span>
+              <Skeleton :class="headerWidth" class="h-4 max-w-full" />
+            </h2>
+            <Skeleton v-if="['server', 'storage', 'activity'].includes(widget)" class="mt-2 h-3 w-4/5 max-w-full" />
+          </div>
         </div>
         <div v-if="widget === 'server'" class="flex gap-2">
           <Skeleton class="h-5 w-16 rounded-full" />

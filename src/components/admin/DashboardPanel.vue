@@ -46,8 +46,8 @@ const { open: openCommandPalette } = useAdminCommandPalette()
 const isMac = typeof navigator !== 'undefined' && /mac/i.test(navigator.platform || navigator.userAgent)
 const commandShortcut = isMac ? '⌘Space' : 'Ctrl+Space'
 
-// Must match the grid CSS below: rows are half a row (96px) tall with a 16px gap between all cells.
-const ROW_UNIT = 96
+// Must match the grid CSS below: rows are half a row (112px) tall with a 16px gap between all cells.
+const ROW_UNIT = 112
 const GAP = 16
 const EXTRA_ROWS = 6
 
@@ -296,14 +296,17 @@ watch(live.data, (value) => {
 
 <template>
   <div class="flex flex-col gap-5">
-    <!-- Compact Overview Action Bar -->
-    <div class="flex flex-wrap items-center justify-between gap-3 rounded border border-flixer-border/70 bg-flixer-surface/75 px-4 py-2.5 shadow-sm backdrop-blur">
+    <!-- Overview Action Bar -->
+    <div class="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-flixer-border/80 bg-flixer-surface/80 px-4 py-3 shadow-sm backdrop-blur-md">
       <div class="flex flex-wrap items-center gap-2.5">
+        <span class="flex size-8 items-center justify-center rounded-lg bg-flixer-primary/15 text-flixer-accent ring-1 ring-flixer-accent/20">
+          <Icon icon="lucide:layout-dashboard" class="size-4" aria-hidden="true" />
+        </span>
         <span class="inline-flex items-center gap-2 rounded-full border px-2.5 py-1 text-xs font-medium" :class="serverHealthy ? 'border-emerald-500/30 bg-emerald-500/10 text-emerald-200' : 'border-red-400/30 bg-red-500/10 text-red-200'">
-          <span class="size-2 rounded-full" :class="serverHealthy ? 'bg-emerald-400' : 'bg-red-400'"></span>
+          <span class="size-2 rounded-full" :class="serverHealthy ? 'bg-emerald-400 shadow-[0_0_8px_rgba(52,211,153,0.7)]' : 'bg-red-400'"></span>
           {{ t(serverHealthy ? 'admin.dashboard.healthOnline' : 'admin.dashboard.healthDegraded') }}
         </span>
-        <span class="rounded-full border border-white/10 bg-white/5 px-2.5 py-1 text-xs text-flixer-muted">
+        <span class="rounded-full border border-flixer-border/70 bg-flixer-background/50 px-2.5 py-1 text-xs font-medium text-flixer-muted">
           {{ t('admin.dashboard.widgetCount', { count: layout.length }) }}
         </span>
       </div>
@@ -419,7 +422,7 @@ watch(live.data, (value) => {
 
     <div ref="gridEl">
     <TransitionGroup tag="div" name="dashboard-move" class="dash-grid" :class="editing && 'dash-grid-editing'" :style="{ '--rows': rows }">
-      <div v-for="item in layout" :id="`dashboard-widget-${item.id}`" :key="item.id" data-widget class="dash-cell relative min-w-0 rounded transition-shadow" :class="[editing && 'ring-1 ring-flixer-accent/40', editing && gesture?.id === item.id && 'z-10 ring-2 ring-flixer-accent', editing && justAdded === item.id && 'ring-2 ring-emerald-400']" :style="{ '--x': item.x, '--y': item.y, '--w': item.w, '--h': item.h, '--o': orderOf.get(item.id) }">
+      <div v-for="item in layout" :id="`dashboard-widget-${item.id}`" :key="item.id" data-widget class="dash-cell relative min-w-0 rounded-xl transition-shadow" :class="[editing && 'ring-1 ring-flixer-accent/40', editing && gesture?.id === item.id && 'z-10 ring-2 ring-flixer-accent', editing && justAdded === item.id && 'ring-2 ring-emerald-400']" :style="{ '--x': item.x, '--y': item.y, '--w': item.w, '--h': item.h, '--o': orderOf.get(item.id) }">
         <div v-if="editing" class="pointer-events-none absolute inset-x-2 top-2 z-10 flex items-center justify-between gap-2">
           <Button type="button" class="pointer-events-auto flex min-w-0 cursor-grab touch-none items-center gap-2 rounded bg-flixer-background/90 px-2 py-1.5 text-xs shadow-lg backdrop-blur font-semibold text-flixer-accent focus-visible:outline-2 focus-visible:outline-flixer-accent active:cursor-grabbing" aria-describedby="dashboard-keys" :aria-label="t('admin.dashboard.dragHandle', { widget: label(item.id) })" @pointerdown="startMove(item.id, $event)" @keydown="onHandleKey(item.id, $event)">
             <Icon icon="lucide:grip" class="h-4 w-4 shrink-0" aria-hidden="true" />
@@ -467,11 +470,11 @@ watch(live.data, (value) => {
 @media (min-width: 1024px) {
   .dash-grid {
     grid-template-columns: repeat(3, minmax(0, 1fr));
-    grid-template-rows: repeat(var(--rows), 96px);
+    grid-template-rows: repeat(var(--rows), 112px);
   }
   .dash-grid-editing {
     background-image: linear-gradient(to bottom, rgb(255 255 255 / 0.04) 1px, transparent 1px);
-    background-size: 100% 112px;
+    background-size: 100% 128px;
   }
   .dash-cell {
     order: 0;

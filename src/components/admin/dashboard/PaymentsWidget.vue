@@ -28,20 +28,20 @@ const primaryRevenue = computed(() => {
 </script>
 
 <template>
-  <AdminSection :title="t('admin.dashboard.widgets.payments')" compact class="h-full">
+  <AdminSection :title="t('admin.dashboard.widgets.payments')" icon="lucide:credit-card" compact class="h-full">
     <template #actions>
-      <router-link :to="{ name: 'admin', query: { tab: 'payments' } }" class="text-xs font-medium text-flixer-accent hover:underline">
+      <router-link :to="{ name: 'admin', query: { tab: 'payments' } }" class="text-xs font-semibold text-flixer-accent hover:underline">
         {{ t('admin.dashboard.viewAll') }}
       </router-link>
     </template>
 
-    <p v-if="failed && !data" class="text-sm text-red-200">{{ t('admin.dashboard.loadError') }}</p>
+    <p v-if="failed && !data" class="text-xs text-red-200">{{ t('admin.dashboard.loadError') }}</p>
     <template v-else-if="data">
-      <p class="text-2xl font-semibold leading-8">{{ primaryRevenue }}</p>
-      <p class="text-xs leading-4 text-flixer-muted">
+      <p class="font-mono text-2xl font-semibold tabular-nums text-flixer-text">{{ primaryRevenue }}</p>
+      <p class="mt-1 text-xs text-flixer-muted">
         {{ t('admin.dashboard.paymentsSummary', { subs: activeSubscriptions, failed: data.stats.failed30d }) }}
       </p>
     </template>
-    <p v-else class="text-sm text-flixer-muted">{{ t('common.loading') }}</p>
+    <p v-else class="text-xs text-flixer-muted">{{ t('common.loading') }}</p>
   </AdminSection>
 </template>

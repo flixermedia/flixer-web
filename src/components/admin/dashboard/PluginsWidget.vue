@@ -19,22 +19,22 @@ const summary = computed(() => {
 </script>
 
 <template>
-  <AdminSection :title="t('admin.dashboard.widgets.plugins')" compact class="h-full">
+  <AdminSection :title="t('admin.dashboard.widgets.plugins')" icon="lucide:puzzle" compact class="h-full">
     <template #actions>
-      <router-link :to="{ name: 'admin', query: { tab: 'plugins' } }" class="text-xs font-medium text-flixer-accent hover:underline">
+      <router-link :to="{ name: 'admin', query: { tab: 'plugins' } }" class="text-xs font-semibold text-flixer-accent hover:underline">
         {{ t('admin.dashboard.viewAll') }}
       </router-link>
     </template>
 
-    <p v-if="failed && !data" class="text-sm text-red-200">{{ t('admin.dashboard.loadError') }}</p>
+    <p v-if="failed && !data" class="text-xs text-red-200">{{ t('admin.dashboard.loadError') }}</p>
     <template v-else-if="data">
-      <p class="text-2xl font-semibold leading-8">
-        {{ summary.enabled }} <span class="text-sm font-normal text-flixer-muted">/ {{ summary.total }} {{ t('admin.dashboard.activeLabel') }}</span>
+      <p class="font-mono text-2xl font-semibold tabular-nums text-flixer-text">
+        {{ summary.enabled }} <span class="font-sans text-xs font-normal text-flixer-muted">/ {{ summary.total }} {{ t('admin.dashboard.activeLabel') }}</span>
       </p>
-      <p class="text-xs leading-4 text-flixer-muted">
+      <p class="mt-1 text-xs text-flixer-muted">
         {{ summary.updates > 0 ? t('admin.dashboard.pluginUpdatesAvailable', { count: summary.updates }) : t('admin.dashboard.pluginsUpToDate') }}
       </p>
     </template>
-    <p v-else class="text-sm text-flixer-muted">{{ t('common.loading') }}</p>
+    <p v-else class="text-xs text-flixer-muted">{{ t('common.loading') }}</p>
   </AdminSection>
 </template>

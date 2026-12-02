@@ -9,14 +9,14 @@ const { data, failed } = useWidgetData(() => listMediaRequests({ scope: 'all', l
 </script>
 
 <template>
-  <AdminSection :title="t('admin.dashboard.widgets.requests')" compact class="h-full">
-    <p v-if="failed && !data" class="text-sm text-red-200">{{ t('admin.dashboard.loadError') }}</p>
+  <AdminSection :title="t('admin.dashboard.widgets.requests')" icon="lucide:inbox" compact class="h-full">
+    <p v-if="failed && !data" class="text-xs text-red-200">{{ t('admin.dashboard.loadError') }}</p>
     <template v-else-if="data">
-      <p class="text-2xl font-semibold leading-8">
-        {{ data.counts.pending ?? 0 }} <span class="text-sm font-normal text-flixer-muted">{{ t('admin.dashboard.pending') }}</span>
+      <p class="font-mono text-2xl font-semibold leading-7 tabular-nums text-flixer-text">
+        {{ data.counts.pending ?? 0 }} <span class="font-sans text-xs font-normal text-flixer-muted">{{ t('admin.dashboard.pending') }}</span>
       </p>
-      <p class="text-xs leading-4 text-flixer-muted">{{ t('admin.dashboard.requestTotals', { approved: data.counts.approved ?? 0, available: data.counts.available ?? 0, failed: data.counts.failed ?? 0 }) }}</p>
+      <p class="mt-0.5 truncate text-xs text-flixer-muted">{{ t('admin.dashboard.requestTotals', { approved: data.counts.approved ?? 0, available: data.counts.available ?? 0, failed: data.counts.failed ?? 0 }) }}</p>
     </template>
-    <p v-else class="text-sm text-flixer-muted">{{ t('common.loading') }}</p>
+    <p v-else class="text-xs text-flixer-muted">{{ t('common.loading') }}</p>
   </AdminSection>
 </template>

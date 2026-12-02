@@ -14,13 +14,13 @@ const info = computed(() => {
   const streamer = server.streamer
   const transcodes = !streamer.reachable ? '—' : streamer.transcodingAvailable ? `${streamer.activeTranscodes} / ${streamer.maxTranscodes || '∞'}` : t('admin.overview.unavailable')
   return [
-    [t('admin.overview.serverName'), server.name],
-    [t('admin.overview.flixerVersion'), server.version],
-    [t('admin.overview.operatingSystem'), server.os],
-    ['Node.js', server.node],
-    [t('admin.overview.uptime'), formatUptime(server.uptimeSeconds)],
-    [t('admin.overview.activeStreams'), streamer.reachable ? `${streamer.sessions}` : '—'],
-    [t('admin.overview.transcodes'), transcodes],
+    { label: t('admin.overview.serverName'), value: server.name, mono: false },
+    { label: t('admin.overview.flixerVersion'), value: `v${server.version}`, mono: true },
+    { label: t('admin.overview.operatingSystem'), value: server.os, mono: false },
+    { label: 'Node.js', value: server.node, mono: true },
+    { label: t('admin.overview.uptime'), value: formatUptime(server.uptimeSeconds), mono: true },
+    { label: t('admin.overview.activeStreams'), value: streamer.reachable ? `${streamer.sessions}` : '—', mono: true },
+    { label: t('admin.overview.transcodes'), value: transcodes, mono: true },
   ]
 })
 
@@ -31,16 +31,16 @@ const services = computed(() => [
 </script>
 
 <template>
-  <AdminSection :title="t('admin.overview.serverTitle')" :description="t('admin.overview.serverDescription')" compact class="h-full">
+  <AdminSection :title="t('admin.overview.serverTitle')" :description="t('admin.overview.serverDescription')" icon="lucide:server" compact class="h-full">
     <template #actions>
-      <div class="flex gap-2">
+      <div class="flex flex-wrap gap-1.5">
         <StatusPill v-for="service in services" :key="service.name" :tone="service.ok ? 'good' : 'bad'">{{ service.name }}</StatusPill>
       </div>
     </template>
-    <dl class="grid gap-y-1 text-sm">
-      <div v-for="[k, v] in info" :key="k" class="flex justify-between gap-4">
-        <dt class="text-flixer-muted">{{ k }}</dt>
-        <dd class="truncate text-right font-medium">{{ v }}</dd>
+    <dl class="divide-y divide-flixer-border/40 rounded-lg border border-flixer-border/60 bg-flixer-background/40 px-3 text-xs">
+      <div v-for="row in info" :key="row.label" class="flex items-center justify-between gap-4 py-2">
+        <dt class="text-flixer-muted">{{ row.label }}</dt>
+        <dd class="truncate text-right font-medium text-flixer-text" :class="row.mono && 'font-mono tabular-nums'">{{ row.value }}</dd>
       </div>
     </dl>
   </AdminSection>

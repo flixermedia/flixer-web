@@ -39,14 +39,14 @@ async function rebuild() {
 </script>
 
 <template>
-  <AdminSection :title="t('admin.dashboard.widgets.search-ai')" compact class="h-full">
-    <p v-if="failed && !data" class="text-sm text-red-200">{{ t('admin.dashboard.loadError') }}</p>
+  <AdminSection :title="t('admin.dashboard.widgets.search-ai')" icon="lucide:sparkles" compact class="h-full">
+    <p v-if="failed && !data" class="text-xs text-red-200">{{ t('admin.dashboard.loadError') }}</p>
     <template v-else-if="data">
-      <div class="space-y-2.5 text-xs">
-        <div class="flex items-center justify-between gap-2">
-          <div>
-            <p class="font-medium text-flixer-text">{{ t('admin.pages.search') }}</p>
-            <p class="text-flixer-muted">
+      <div class="grid gap-2 text-xs">
+        <div class="flex items-center justify-between gap-2 rounded-lg border border-flixer-border/60 bg-flixer-background/40 px-3 py-2">
+          <div class="min-w-0">
+            <p class="font-semibold text-flixer-text">{{ t('admin.pages.search') }}</p>
+            <p class="truncate text-flixer-muted">
               <template v-if="data.search?.connected">
                 {{ t('admin.dashboard.indexedDocs', { count: data.search.documentCount ?? 0 }) }}
               </template>
@@ -58,7 +58,7 @@ async function rebuild() {
           <Button
             v-if="data.search?.enabled"
             type="button"
-            class="shrink-0 rounded bg-white/10 px-2 py-1 text-[11px] font-medium transition hover:bg-flixer-primary hover:text-white disabled:opacity-40"
+            class="shrink-0 rounded-md border border-flixer-border/80 bg-flixer-surface/80 px-2.5 py-1 text-[11px] font-semibold text-flixer-text transition hover:border-flixer-accent/50 hover:bg-flixer-primary/20 disabled:opacity-40"
             :disabled="rebuilding"
             @click="rebuild"
           >
@@ -66,19 +66,19 @@ async function rebuild() {
           </Button>
         </div>
 
-        <div class="flex items-center justify-between gap-2 border-t border-white/10 pt-2">
-          <div>
-            <p class="font-medium text-flixer-text">{{ t('admin.pages.ai') }}</p>
-            <p class="text-flixer-muted">
+        <div class="flex items-center justify-between gap-2 rounded-lg border border-flixer-border/60 bg-flixer-background/40 px-3 py-2">
+          <div class="min-w-0">
+            <p class="font-semibold text-flixer-text">{{ t('admin.pages.ai') }}</p>
+            <p class="truncate text-flixer-muted">
               {{ data.ai?.service?.modelReady ? t('admin.dashboard.aiReady', { profile: data.ai.service.activeProfile }) : data.ai?.configuration.enabled ? t('admin.dashboard.aiStarting') : t('admin.dashboard.disabled') }}
             </p>
           </div>
-          <router-link :to="{ name: 'admin', query: { tab: 'settings', page: 'ai' } }" class="text-[11px] font-medium text-flixer-accent hover:underline">
+          <router-link :to="{ name: 'admin', query: { tab: 'settings', page: 'ai' } }" class="shrink-0 text-[11px] font-semibold text-flixer-accent hover:underline">
             {{ t('admin.dashboard.configure') }}
           </router-link>
         </div>
       </div>
     </template>
-    <p v-else class="text-sm text-flixer-muted">{{ t('common.loading') }}</p>
+    <p v-else class="text-xs text-flixer-muted">{{ t('common.loading') }}</p>
   </AdminSection>
 </template>

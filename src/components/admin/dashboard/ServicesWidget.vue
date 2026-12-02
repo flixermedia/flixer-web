@@ -14,10 +14,14 @@ const services = computed(() => [
 </script>
 
 <template>
-  <AdminSection :title="t('admin.dashboard.widgets.services')" compact class="h-full">
-    <ul class="flex flex-wrap gap-x-4 gap-y-2 text-sm">
-      <li v-for="service in services" :key="service.key" class="flex items-center gap-2">
-        <span class="font-medium">{{ t(`admin.dashboard.serviceNames.${service.key}`) }}</span>
+  <AdminSection :title="t('admin.dashboard.widgets.services')" icon="lucide:heart-pulse" compact class="h-full">
+    <ul class="grid grid-cols-2 gap-2 text-xs">
+      <li
+        v-for="service in services"
+        :key="service.key"
+        class="flex items-center justify-between gap-2 rounded-lg border border-flixer-border/60 bg-flixer-background/40 px-2.5 py-1.5"
+      >
+        <span class="truncate font-medium text-flixer-text">{{ t(`admin.dashboard.serviceNames.${service.key}`) }}</span>
         <StatusPill :tone="service.ok ? 'good' : 'bad'">{{ service.ok ? t('admin.dashboard.online') : t('admin.dashboard.offline') }}</StatusPill>
       </li>
     </ul>
