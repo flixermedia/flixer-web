@@ -28,6 +28,8 @@ export function lastGate(): SetupGate | null {
 
 export function markSetupComplete(): void {
   confirmedReady = true
+  last = { kind: 'ready' }
+  prefetched = null
   localStorage.setItem(COMPLETED_HINT_KEY, '1')
 }
 

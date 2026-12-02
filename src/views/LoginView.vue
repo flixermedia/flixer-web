@@ -27,6 +27,7 @@ import { isNativeApp } from '../platform/serverConnection'
 import { getNativeBiometricCredentials, getNativeBiometricLoginStatus, removeNativeBiometricCredentials, saveNativeAccount, saveNativeBiometricCredentials, restoreNativeAccount } from '../platform/nativeAccount'
 import { beginNativePasskeyHandoff } from '../platform/passkeyHandoff'
 import { sanitizeRedirectTarget } from '../router/sessionRedirect'
+import { lastGate } from '../setup/setupGate'
 import { catchError } from '../utils/catchError'
 import { oauthInteractionPath } from '../router/oauthSignIn'
 import { getOidcInteractionClient } from '../api/oidc'
@@ -174,7 +175,10 @@ const SESSION_RECOVERY_INTERVAL_MS = 5_000
 let sessionRecoveryTimer: ReturnType<typeof setInterval> | undefined
 let sessionRecoveryInFlight = false
 
+const setupInProgress = computed(() => lastGate()?.kind === 'setup')
+
 function getPostLoginDestination(): string | undefined {
+  if (setupInProgress.value) return '/setup'
   return sanitizeRedirectTarget(route.query.redirect)
 }
 
@@ -872,7 +876,7 @@ function getRequestErrorMessage(error: unknown, registration: boolean): string {
                     <LoginForm v-else-if="!isRegistration" key="login" :oauth-sign-in="isOAuthSignIn" :oauth-client-name="oauthClientName"
                       :is-submitting="isSubmitting" :session-check-unavailable="sessionCheckUnavailable && !authFormDisabled"
                       :registration-enabled="registrationEnabled" :registration-status-error="registrationStatusError"
-                      :quick-connect-enabled="quickConnectEnabled" :can-resend="needsVerification"
+                      :quick-connect-enabled="quickConnectEnabled" :submit-label="setupInProgress ? t('setup.continueSetup') : undefined" :can-resend="needsVerification"
                       :is-resending="isResending" :initial-username="nativeUsername"
                       :biometric-available="biometricAvailable" :biometric-login-available="biometricLoginAvailable"
                       :hide-mode-switch="!isOAuthSignIn"

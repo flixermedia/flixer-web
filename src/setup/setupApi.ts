@@ -119,6 +119,19 @@ export async function completeSetup(): Promise<void> {
   await api.post('/setup/complete', {}, recoveryHeaders())
 }
 
+export async function resetSetup(keepCache = true, wipeDatabase = false): Promise<void> {
+  await api.post('/setup/reset', { confirm: 'RESET', keepCache, wipeDatabase }, recoveryHeaders())
+}
+
+export async function verifyProviderKey(payload: {
+  providerId: string
+  apiKey?: string
+  username?: string
+  password?: string
+}): Promise<{ ok: boolean; message?: string }> {
+  return (await api.post<{ ok: boolean; message?: string }>('/setup/providers/verify', payload, { timeout: 10_000, ...recoveryHeaders() })).data
+}
+
 export interface SetupFailure {
   message: string
   fields: Record<string, string>

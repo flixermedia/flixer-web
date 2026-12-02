@@ -17,7 +17,7 @@ export interface PickedFolder {
 
 defineOptions({ modalGroup: 'default' })
 
-const props = defineProps<{ library?: MediaLibrary }>()
+const props = defineProps<{ library?: MediaLibrary; initialRootId?: string }>()
 const { close, confirm } = useModalContext<PickedFolder[]>()
 const { t } = useI18n()
 
@@ -155,7 +155,11 @@ onMounted(async () => {
 
   libraries.value = result[1]
   roots.value = props.library ? result[0].filter((root) => props.library?.folders.some((folder) => folder.rootId === root.id)) : result[0]
-  if (roots.value.length === 1) openRoot(roots.value[0].id)
+  if (props.initialRootId && roots.value.some((root) => root.id === props.initialRootId)) {
+    openRoot(props.initialRootId)
+  } else if (roots.value.length === 1) {
+    openRoot(roots.value[0].id)
+  }
 })
 </script>
 

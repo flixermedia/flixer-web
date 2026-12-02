@@ -320,8 +320,17 @@ export async function deleteMediaLibrary(id: string): Promise<void> {
 	await api.delete(`/admin/media-libraries/${encodeURIComponent(id)}`);
 }
 
-export async function getNetworkShareSupport(): Promise<FlixerApiRouteData<"get", "/admin/network-shares/support">> {
-	const response = await api.get<FlixerApiRouteData<"get", "/admin/network-shares/support">>("/admin/network-shares/support");
+export interface NetworkShareSupport {
+	supported: boolean;
+	smb?: boolean;
+	nfs?: boolean;
+	webdav?: boolean;
+	s3?: boolean;
+	protocols?: NetworkShareProtocol[];
+}
+
+export async function getNetworkShareSupport(): Promise<NetworkShareSupport> {
+	const response = await api.get<NetworkShareSupport>("/admin/network-shares/support");
 	return response.data;
 }
 

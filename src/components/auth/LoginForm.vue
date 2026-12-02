@@ -17,6 +17,7 @@ const props = defineProps<{
   registrationEnabled: boolean | null
   registrationStatusError: string
   quickConnectEnabled?: boolean
+  submitLabel?: string
   canResend?: boolean
   isResending?: boolean
   initialUsername?: string
@@ -150,7 +151,7 @@ function handleSubmit() {
         type="submit"
         :disabled="isSubmitting"
       >
-        <span>{{ isSubmitting ? t('auth.signingIn') : t('auth.signInToFlixer') }}</span>
+        <span>{{ isSubmitting ? t('auth.signingIn') : (submitLabel || t('auth.signInToFlixer')) }}</span>
         <Icon v-if="!isSubmitting" icon="lucide:arrow-right" class="size-4" aria-hidden="true" />
         <span v-else class="size-4 animate-spin rounded-full border-2 border-white/40 border-t-white" aria-hidden="true"></span>
       </Button>

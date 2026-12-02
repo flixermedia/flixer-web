@@ -17,6 +17,7 @@ import { useWindowedList } from '../../composables/useWindowedList'
 import { copyToClipboard } from '../../utils/clipboard'
 import AdminSection from './AdminSection.vue'
 import AnalyticsTrendChart from './AnalyticsTrendChart.vue'
+import RequestLoggingSection from './RequestLoggingSection.vue'
 import { aggregateLoggingAnalytics, loggingApplicationCounts, type LoggingAnalytics, type LoggingBucketSize } from './loggingAnalytics'
 import { exactLoggingFilters, formatLogTime, loggingFilterFromHash, loggingFilterLink, loggingLevelClass, MAX_CORRELATION_EVENTS, MAX_LOG_EXPORT_EVENTS, mergeCorrelationPage, mergeLiveEvent, parseLoggingFilter, parseSavedLoggingFilters, saveLoggingFilter, serializeLoggingExport, type LoggingFilterPreset, type NamedLoggingFilter } from './loggingFilters'
 
@@ -1132,6 +1133,8 @@ onBeforeUnmount(() => {
   <div class="space-y-6">
     <p v-if="error" role="alert" class="rounded bg-red-500/10 p-3 text-sm text-red-300">{{ error }}</p>
     <p v-if="notice" role="status" class="rounded bg-green-500/10 p-3 text-sm">{{ notice }}</p>
+
+    <RequestLoggingSection />
 
     <AdminSection :title="t('admin.logging.configuration')" :description="t('admin.logging.configurationHelp')">
       <form class="grid gap-3 md:grid-cols-2" @submit.prevent="saveConfiguration">

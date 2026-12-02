@@ -4,7 +4,7 @@ import { createRouter, createWebHistory } from "vue-router";
 import { AUTH_INVALID_EVENT, AUTH_TOKEN_CHANGED_EVENT, clearAccessToken, getAccessToken, validateAccessToken } from "../api";
 import { useProfile } from "../composables/useProfile";
 import { i18n } from "../i18n";
-import { setSetupRequiredHandler, setupGuard } from "../setup/setupGate";
+import { lastGate, setSetupRequiredHandler, setupGuard } from "../setup/setupGate";
 import { getNativeServerUrl } from "../platform/serverConnection";
 import { setTvMode } from "../platform/tvMode";
 import { catchError } from "../utils/catchError";
@@ -472,6 +472,17 @@ router.beforeEach(async (to) => {
 		}
 	}
 
+	const gate = lastGate();
+	if (gate?.kind === "setup") {
+		const signInAllowed = to.name === "login" && gate.status.state !== "not_started";
+		if (to.name !== "setup" && !signInAllowed) {
+			return { name: "setup" };
+		}
+		if (isAuthRoute) {
+			return { name: "setup" };
+		}
+	}
+
 	return isAuthRoute ? (oauthInteractionPath(to.query.redirect) ?? { name: "home" }) : true;
 });
 
@@ -480,6 +491,13 @@ setSetupRequiredHandler(() => {
 });
 
 router.afterEach((to) => {
+	const gate = lastGate();
+	if (gate?.kind === "setup" && to.name !== "setup" && to.name !== "unavailable" && to.name !== "quick-setup") {
+		const signInAllowed = to.name === "login" && gate.status.state !== "not_started";
+		if (!signInAllowed) {
+			void router.replace({ name: "setup" });
+		}
+	}
 	document.title = to.name === "setup" ? i18n.global.t("setup.title") : to.name === "register" ? i18n.global.t("router.registerTitle") : to.name === "login" || to.name === "oauth-sign-in" ? i18n.global.t("router.loginTitle") : i18n.global.t("router.defaultTitle");
 });
 

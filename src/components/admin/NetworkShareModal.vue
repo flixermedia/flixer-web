@@ -4,7 +4,7 @@ import { Button } from '@ui-sdk/vue/button'
 import { Checkbox, CheckboxIndicator } from '@ui-sdk/vue/checkbox'
 import { Field, FieldDescription, FieldLabel } from '@ui-sdk/vue/field'
 import { Input } from '@ui-sdk/vue/input'
-import { ref } from 'vue'
+import { computed, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import UiPasswordInput from '../ui/UiPasswordInput.vue'
 import UiSelect from '../ui/UiSelect.vue'
@@ -15,15 +15,38 @@ import { catchError } from '../../utils/catchError'
 
 defineOptions({ modalGroup: 'default' })
 
-const props = defineProps<{ share?: NetworkShare }>()
+const props = defineProps<{
+  share?: NetworkShare
+  supportedProtocols?: NetworkShareProtocol[]
+  initialProtocol?: NetworkShareProtocol
+}>()
 
 const { close, confirm } = useModalContext<boolean>()
 const { t } = useI18n()
 
+const ALL_PROTOCOLS: Array<{ value: NetworkShareProtocol; label: string }> = [
+  { value: 'smb', label: 'SMB' },
+  { value: 'nfs', label: 'NFS' },
+  { value: 'webdav', label: 'WebDAV' },
+  { value: 's3', label: 'S3-compatible / MinIO' },
+]
+
+const protocols = computed(() => {
+  const allowed = props.supportedProtocols?.length ? props.supportedProtocols : ALL_PROTOCOLS.map((item) => item.value)
+  const visible = ALL_PROTOCOLS.filter((item) => allowed.includes(item.value) || props.share?.protocol === item.value)
+  return visible.length > 0 ? visible : ALL_PROTOCOLS
+})
+
+const defaultProtocol: NetworkShareProtocol =
+  props.share?.protocol ??
+  (props.initialProtocol && protocols.value.some((item) => item.value === props.initialProtocol)
+    ? props.initialProtocol
+    : protocols.value[0]?.value ?? 'nfs')
+
 const saving = ref(false)
 const formError = ref('')
 const name = ref(props.share?.name ?? '')
-const protocol = ref<NetworkShareProtocol>(props.share?.protocol ?? 'smb')
+const protocol = ref<NetworkShareProtocol>(defaultProtocol)
 const host = ref(props.share?.host ?? '')
 const shareName = ref(props.share?.share ?? '')
 const username = ref(props.share?.username ?? '')
@@ -32,13 +55,6 @@ const region = ref(props.share?.region ?? 'us-east-1')
 const password = ref('')
 const readOnly = ref(props.share?.readOnly ?? true)
 const inputClass = 'h-11 w-full rounded border border-flixer-border bg-flixer-surface/50 px-3.5 text-sm text-flixer-text outline-none placeholder:text-flixer-muted/70 focus:border-flixer-accent/60'
-
-const protocols: Array<{ value: NetworkShareProtocol; label: string }> = [
-  { value: 'smb', label: 'SMB' },
-  { value: 'nfs', label: 'NFS' },
-  { value: 'webdav', label: 'WebDAV' },
-  { value: 's3', label: 'S3-compatible / MinIO' },
-]
 
 function onProtocolChange() {
   if (protocol.value !== 'smb') readOnly.value = true

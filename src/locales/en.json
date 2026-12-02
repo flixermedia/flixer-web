@@ -3147,6 +3147,18 @@
       "dangerZoneDescription": "These actions affect server data and cannot be undone.",
       "clearMetadataCache": "Clear Metadata Cache",
       "resetPlaybackHistory": "Reset Playback History",
+      "resetSetupButton": "Reset to First Install",
+      "resetSetupDescription": "Reopens the setup wizard from the beginning. Existing accounts and database records are preserved, and you can choose whether to keep or clear cached images, subtitles, and provider metadata.",
+      "resetSetupKeepCache": "Keep media & provider cache",
+      "resetSetupKeepCacheHint": "Cached posters, thumbnails, subtitles, and provider data will be kept.",
+      "resetSetupClearCacheHint": "All cached posters, thumbnails, subtitles, and provider data will be permanently deleted.",
+      "resetSetupWipeDatabase": "Wipe database",
+      "resetSetupWipeDatabaseHint": "All accounts, libraries, media items, watch history, and settings in PostgreSQL will be permanently deleted.",
+      "resetSetupKeepDatabaseHint": "Existing accounts, libraries, and database records will be preserved.",
+      "resetSetupConfirmPlaceholder": "Type RESET to confirm",
+      "resetSetupConfirm": "Reset Flixer",
+      "resetSetupFailed": "Could not reset Flixer.",
+      "resetSetupDone": "Flixer has been reset to first install.",
       "loginBannerHint": "Shown above the sign-in form. Leave empty for none.",
       "serverLoadFailed": "Could not load server settings.",
       "serverSaved": "Server settings saved.",
@@ -3223,7 +3235,7 @@
       "updating": "Updating…",
       "confirm": "Update to the latest versions? The database is backed up first, then Flixer restarts and is briefly unavailable.",
       "notConfigured": "Updating from the dashboard is not set up. Start the stack with `docker compose up -d`.",
-      "developmentMode": "This updater is running in development mode. Native workspace checkouts cannot be updated or restored by the Compose updater.",
+      "developmentMode": "This updater is running in development mode. Native workspace checkouts cannot be updated or restored by the updater.",
       "started": "Update started. Flixer will restart shortly.",
       "allCurrent": "Everything is up to date.",
       "viewProgress": "View Progress",
@@ -4995,8 +5007,15 @@
     "retry": "Try Again",
     "back": "Back",
     "continue": "Continue",
-    "finish": "Finish",
+    "continueSetup": "Continue Setup",
+    "skipForNow": "Skip for now",
+    "finish": "Launch Flixer",
     "working": "Working…",
+    "optional": "Optional",
+    "skipped": "Skipped",
+    "edit": "Edit",
+    "advancedOptions": "Advanced options",
+    "customizedCount": "{count} customized",
     "testConnection": "Test Connection",
     "connectionOk": "Connection successful.",
     "connectionFailed": "The connection failed.",
@@ -5007,34 +5026,45 @@
     },
     "steps": {
       "welcome": "Welcome",
-      "database": "Database",
+      "database": "Database & Cache",
       "admin": "Administrator",
-      "urls": "Address",
+      "urls": "Server & Addresses",
+      "storage": "Network Storage",
+      "libraries": "Media Libraries",
+      "providers": "Metadata Providers",
+      "transcoding": "Playback & Transcoding",
+      "features": "Features & Integrations",
       "redis": "Redis",
       "services": "Services",
       "secrets": "Secrets",
       "recovered": "Done",
-      "finish": "Finish"
+      "finish": "Review & Launch"
     },
     "welcome": {
       "title": "Welcome to Flixer",
-      "description": "Let's get your server ready. This only takes a minute.",
-      "choose": "Setup Type",
-      "soon": "Coming Soon",
-      "quick": {
-        "title": "Quick Setup",
-        "description": "Connect the database, create your administrator account and finish. Everything else uses sensible defaults."
-      },
-      "advanced": {
-        "title": "Advanced Setup",
-        "description": "Control every service, secret and address yourself."
+      "description": "Let's get your personal media server ready in a few easy steps.",
+      "reassurance": "Only the core steps are required. You can skip any optional feature step and configure it anytime later in the Admin Dashboard.",
+      "pillars": {
+        "core": {
+          "title": "Core Infrastructure",
+          "description": "Connect PostgreSQL, create your admin account, and set your server address."
+        },
+        "control": {
+          "title": "Advanced Control",
+          "description": "Expand Advanced options on any page to customize Redis, proxies, or transcoding."
+        },
+        "optional": {
+          "title": "Stress-Free Onboarding",
+          "description": "Add libraries, AI, email, and requests now—or skip straight to launch."
+        }
       }
     },
     "database": {
-      "title": "Connect your database",
+      "title": "Database & Cache",
       "description": "Flixer stores your library and accounts in PostgreSQL.",
-      "url": "Connection URL",
+      "url": "PostgreSQL Connection URL",
       "hint": "Format: postgres://user:password{'@'}host:5432/database",
+      "advancedHint": "Redis cache, internal service URLs, and signing secrets",
       "notReady": "The database was saved but Flixer is still starting. Wait a moment and try Continue again.",
       "starting": "Connecting and preparing the database…"
     },
@@ -5044,20 +5074,229 @@
       "confirm": "Confirm Password",
       "mismatch": "The passwords do not match.",
       "exists": "An administrator account already exists.",
-      "verification": "This account needs email verification before it can be used. Verify it, then continue."
+      "verification": "This account needs email verification before it can be used. Verify it, then continue.",
+      "errors": {
+        "fixFields": "Please fix the highlighted fields above before continuing.",
+        "usernameLength": "Username must be at least 3 characters.",
+        "usernamePattern": "Username can only contain letters, numbers, dots, underscores, and hyphens.",
+        "emailInvalid": "Enter a valid email address.",
+        "passwordLength": "Password must be at least 8 characters."
+      },
+      "passkey": {
+        "title": "Set up a Passkey",
+        "description": "Sign in quickly and securely with Touch ID, Face ID, Windows Hello, or a security key.",
+        "nameLabel": "Passkey Name (optional)",
+        "defaultName": "Admin Passkey",
+        "added": "Passkey registered.",
+        "failed": "Could not register passkey. You can try again or toggle this off and add one later in Settings."
+      }
     },
     "urls": {
-      "title": "Where will you open Flixer?",
-      "description": "The address people use in their browser. It is also used for passkeys.",
+      "title": "Server & Addresses",
+      "description": "Name your server, choose how people reach it, and set access policies.",
+      "serverName": "Server Name",
+      "serverNameHint": "Shown on the sign-in screen and in apps.",
       "publicUrl": "Public Address",
       "hint": "Use the address you type in the browser. Passkeys need https unless it is localhost.",
       "insecureWarning": "Using an unencrypted HTTP address is not recommended for production. WebAuthn passkeys will not be available over plain HTTP.",
+      "registration": "Open Registration",
+      "registrationDesc": "Allow new users to sign up on their own.",
+      "quickConnect": "Quick Connect",
+      "quickConnectDesc": "Let TVs and mobile apps sign in with a short code.",
+      "advancedHint": "App URL, Passkeys, Login Banner, Trusted Proxies & Security",
       "appUrl": "Web app address",
       "appUrlHint": "Leave empty to use the address above.",
+      "passkeyRpName": "Passkey Display Name",
+      "passkeyRpNameHint": "Shown by browsers when saving a passkey.",
       "passkeyRpId": "Passkey Domain",
       "passkeyRpIdHint": "Leave empty to derive it from the address.",
       "passkeyOrigins": "Passkey Origins",
-      "passkeyOriginsHint": "Comma-separated https origins. Leave empty to use the web app address."
+      "passkeyOriginsHint": "Comma-separated https origins. Leave empty to use the web app address.",
+      "loginBanner": "Login Banner Message",
+      "loginBannerHint": "Optional welcome or notice shown on the sign-in screen.",
+      "emailVerification": "Require Email Verification",
+      "emailVerificationDesc": "New accounts must verify their email before signing in.",
+      "loginThrottle": "Brute-Force Protection",
+      "loginThrottleDesc": "Rate-limit repeated failed sign-in attempts.",
+      "trustedProxies": "Trusted Reverse Proxies",
+      "trustedProxiesDesc": "Trust X-Forwarded headers from your reverse proxy.",
+      "trustedProxyAddresses": "Proxy IP / CIDR Addresses"
+    },
+    "storage": {
+      "title": "Network Storage",
+      "description": "Connect network shares or remote object storage so Flixer can browse them as media roots—or skip if your media is local.",
+      "addShort": "Connect",
+      "configured": "Connected Storage",
+      "smbUnavailableNotice": "Direct SMB mounting is not supported in this host/container setup (such as Docker Desktop or WSL2). You can still connect NFS, WebDAV, or S3-compatible / MinIO storage below, or mount SMB on the host.",
+      "noneSupportedNotice": "Managed network share mounting is not available on this host. You can still use local or pre-mounted folders in the next step.",
+      "protocols": {
+        "smb": {
+          "title": "SMB / CIFS",
+          "description": "Windows, macOS, and NAS file shares (e.g. Samba, Synology, TrueNAS)."
+        },
+        "nfs": {
+          "title": "NFS",
+          "description": "Linux & NAS network file system exports."
+        },
+        "webdav": {
+          "title": "WebDAV",
+          "description": "Nextcloud, ownCloud, or any HTTP(S) WebDAV server."
+        },
+        "s3": {
+          "title": "S3-compatible / MinIO",
+          "description": "Amazon S3, MinIO, Cloudflare R2, or Backblaze B2 buckets."
+        }
+      }
+    },
+    "libraries": {
+      "title": "Media Libraries",
+      "description": "Point Flixer to your movies, TV shows, or music folders—or skip and add them later.",
+      "name": "Library Name",
+      "storageRoot": "Storage Location",
+      "folder": "Folder Path",
+      "browse": "Browse Server Folders",
+      "add": "Add Library",
+      "nameRequired": "Enter a name for the library.",
+      "folderRequired": "Choose or enter at least one folder path.",
+      "advancedHint": "Indexer language, metadata providers, and subtitle API key",
+      "language": "Metadata Language",
+      "subtitlesKey": "OpenSubtitles API Key",
+      "tmdbKey": "Custom TMDb API Key",
+      "types": {
+        "movies": "Movies",
+        "tv": "TV Shows",
+        "music": "Music",
+        "homeVideos": "Home Videos"
+      },
+      "providers": {
+        "tmdb": "Movies, TV metadata & artwork",
+        "introdb": "Skip intro & credits timestamps",
+        "musicbrainz": "Music albums & artists",
+        "unison": "Unified cross-provider matching"
+      }
+    },
+    "providers": {
+      "title": "Metadata & Subtitle Providers",
+      "description": "Connect as many providers as you'd like for rich artwork, descriptions, lyrics, intro skipping, and subtitles.",
+      "activeCount": "{enabled} of {total} providers active",
+      "activeHint": "More providers improve match accuracy and artwork.",
+      "enableAllFree": "Enable all free providers",
+      "freeBadge": "Free",
+      "keyRequiredDesc": "Requires a free API key from this provider.",
+      "subtitlesTitle": "OpenSubtitles",
+      "subtitlesDesc": "Automatic subtitle search and downloads.",
+      "moreProviders": "Additional Providers & Language",
+      "moreProvidersHint": "OMDb, Fanart.tv, AniDB, AniList, TheAudioDB, Discogs, IntroDB & language",
+      "configureTitle": "Configure {name}",
+      "configure": "Configure",
+      "editKey": "Edit Key",
+      "keyConfigured": "API key ready",
+      "noKeySet": "No API key set",
+      "keyRequiredError": "Enter an API key to enable this provider.",
+      "verifying": "Verifying…",
+      "verifyFailed": "Could not verify this API key."
+    },
+    "transcoding": {
+      "title": "Playback & Transcoding",
+      "description": "Choose hardware acceleration for smooth streaming on any device.",
+      "hwAccel": "Hardware Acceleration",
+      "originalQuality": "Allow Original Quality for Everyone",
+      "originalQualityDesc": "When off, only administrators can direct-play original quality streams.",
+      "advancedHint": "Encoder preset, CRF quality, limits, cropping & Widevine DRM",
+      "preset": "FFmpeg Preset",
+      "crf": "Quality (CRF)",
+      "maxConcurrent": "Max Concurrent Transcodes",
+      "maxBitrate": "Max Bitrate (kbps)",
+      "threads": "CPU Threads",
+      "cropMovies": "Auto-crop Movies",
+      "cropTv": "Auto-crop TV",
+      "cropTrailers": "Auto-crop Trailers",
+      "widevine": "Widevine DRM",
+      "widevineDesc": "Enable Widevine license server for protected playback.",
+      "widevineUrl": "License Server URL",
+      "hw": {
+        "none": {
+          "title": "Software (CPU)",
+          "desc": "Works everywhere, no GPU needed"
+        },
+        "nvenc": {
+          "title": "NVIDIA NVENC",
+          "desc": "Fast GeForce / Quadro GPU encoding"
+        },
+        "qsv": {
+          "title": "Intel Quick Sync",
+          "desc": "Integrated Intel GPU acceleration"
+        },
+        "vaapi": {
+          "title": "VA-API (Linux)",
+          "desc": "AMD / Intel on Linux hosts"
+        },
+        "videotoolbox": {
+          "title": "Apple VideoToolbox",
+          "desc": "macOS hardware acceleration"
+        },
+        "amf": {
+          "title": "AMD AMF",
+          "desc": "Radeon GPU acceleration"
+        }
+      }
+    },
+    "features": {
+      "title": "Features & Integrations",
+      "description": "Enable the Flixer capabilities you want out of the box.",
+      "advancedHint": "Chat & E2EE, voice/video calls, issue reports & telemetry",
+      "requests": {
+        "title": "Media Requests",
+        "description": "Let users request movies, shows, and music to be added.",
+        "autoApprove": "Automatically approve new requests"
+      },
+      "ai": {
+        "title": "Flixer AI",
+        "description": "Smart recommendations, search, and media assistant.",
+        "allowDownloads": "Allow automatic AI model downloads"
+      },
+      "email": {
+        "title": "Email & SMTP",
+        "description": "Send verification emails, invites, and password resets.",
+        "host": "SMTP Host",
+        "port": "SMTP Port",
+        "user": "Username",
+        "password": "Password",
+        "from": "From Address",
+        "secure": "Use TLS / SSL",
+        "test": "Send Test Email",
+        "sent": "Test email sent to {email}."
+      },
+      "notifications": {
+        "title": "Push Notifications",
+        "description": "Alert users about new media, requests, and messages.",
+        "newMedia": "Notify users when new media arrives"
+      },
+      "maintenance": {
+        "title": "Backups & Updates",
+        "description": "Keep your server backed up and up to date automatically.",
+        "backups": "Backup schedule",
+        "checkUpdates": "Check for updates",
+        "autoUpdate": "Install updates automatically"
+      },
+      "chat": {
+        "title": "Server Chat",
+        "description": "Built-in messaging between server members.",
+        "e2ee": "Enable end-to-end encryption (E2EE)"
+      },
+      "calls": {
+        "title": "Voice & Video Calls",
+        "description": "WebRTC calls and watch-together audio."
+      },
+      "issueReports": {
+        "title": "Issue Reports",
+        "description": "Let users flag playback, subtitle, or metadata problems."
+      },
+      "telemetry": {
+        "title": "Error Monitoring",
+        "description": "Send crash diagnostics to help improve Flixer.",
+        "logRequests": "Log successful API requests (verbose)"
+      }
     },
     "redis": {
       "title": "Connect Redis",
@@ -5082,32 +5321,44 @@
       "description": "Flixer is running again. Continue to sign in with your existing account."
     },
     "services": {
-      "title": "Connect Services",
-      "description": "Where Flixer reaches the indexer, the streamer, Meilisearch and the AI service. Each is checked before you continue.",
+      "title": "Internal Services",
+      "description": "Where Flixer reaches the indexer, the streamer, Meilisearch and the AI service.",
       "indexerUrl": "Indexer Address",
       "streamerInternalUrl": "Streamer address (internal)",
       "meilisearchUrl": "Meilisearch address",
-      "meilisearchHint": "The bundled Meilisearch is used by default. Change this only if you run it somewhere else.",
+      "meilisearchHint": "The bundled Meilisearch is used by default.",
       "aiUrl": "Flixer AI address",
-      "aiHint": "The bundled AI service is used by default. Change this only if you run it somewhere else.",
+      "aiHint": "The bundled AI service is used by default.",
       "streamerPublicUrl": "Streamer address for browsers (optional)",
-      "streamerPublicHint": "Optional. Only fill this in if browsers reach the streamer at a different address than they reach Flixer. Leave empty to stream through this site's own address (via your reverse proxy), which is right for most setups. Do not use an internal address like http://streamer:8091 here; browsers cannot reach it."
+      "streamerPublicHint": "Leave empty to stream through this site's own address.",
+      "testAll": "Test All Services"
     },
     "secrets": {
-      "title": "Secrets",
-      "description": "Flixer creates its signing secrets automatically. Regenerate one only if you think it has leaked.",
+      "title": "Signing Secrets",
+      "description": "Flixer creates its signing secrets automatically. Customize or regenerate only if needed.",
+      "jwt": "JWT Signing Secret",
+      "app": "Application Secret",
       "jwtSecret": "Sign-in Secret",
       "appSecret": "Service and streaming secret",
+      "generate": "Generate new random secret",
+      "willGenerate": "Will generate on save",
+      "keepExisting": "Leave empty to keep existing",
       "generated": "Generated and stored encrypted",
       "pending": "Will be generated when the server starts",
       "fromEnvironment": "Set by an environment variable",
       "regenerate": "Regenerate"
     },
     "finish_": {
-      "title": "Ready to go",
-      "description": "Review the summary and finish. You can change these settings later from the admin area.",
+      "title": "Review & Launch",
+      "description": "Everything is ready. Review your setup below or jump back to edit any step.",
       "configured": "Configured",
-      "missing": "Missing"
+      "missing": "Missing",
+      "status": {
+        "configured": "Configured",
+        "skipped": "Skipped",
+        "defaults": "Using defaults",
+        "missing": "Missing"
+      }
     },
     "unavailable": {
       "title": "Can't reach Flixer",

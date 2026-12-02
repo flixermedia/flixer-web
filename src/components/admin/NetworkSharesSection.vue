@@ -1,10 +1,10 @@
 <script setup lang="ts">
 import { openModal } from '@kolirt/vue-modal'
-import { onMounted, ref, watch } from 'vue'
+import { computed, onMounted, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import UiButton from '../ui/UiButton.vue'
 import AdminSkeleton from './AdminSkeleton.vue'
-import { deleteNetworkShare, getNetworkShareSupport, listNetworkShares, reconnectNetworkShare, type NetworkShare } from '../../api'
+import { deleteNetworkShare, getNetworkShareSupport, listNetworkShares, reconnectNetworkShare, type NetworkShare, type NetworkShareProtocol } from '../../api'
 import { confirmAction } from '../../composables/confirm'
 import { notify } from '../../composables/notify'
 import { describeRequestError } from '../../composables/useProfile'
@@ -22,8 +22,8 @@ const shares = ref<NetworkShare[]>([])
 const loading = ref(true)
 const error = ref('')
 const busyId = ref<string | null>(null)
-// Hidden where the host cannot mount shares (Docker Desktop), unless shares already exist and need managing.
-const supported = ref(true)
+const supportedProtocols = ref<NetworkShareProtocol[]>(['smb', 'nfs', 'webdav', 's3'])
+const supported = computed(() => supportedProtocols.value.length > 0)
 
 const TONES = { connected: 'good', connecting: 'warn', error: 'bad' } as const
 
@@ -42,7 +42,12 @@ async function load() {
 }
 
 async function openForm(share: NetworkShare | null) {
-  const saved = await openModal<boolean>(NetworkShareModal, { props: { share: share ?? undefined } }).catch(() => false)
+  const saved = await openModal<boolean>(NetworkShareModal, {
+    props: {
+      share: share ?? undefined,
+      supportedProtocols: supportedProtocols.value,
+    },
+  }).catch(() => false)
   if (!saved) return
   await load()
   emit('changed')
@@ -83,7 +88,13 @@ async function remove(share: NetworkShare) {
 onMounted(() => {
   void load()
   getNetworkShareSupport()
-    .then((result) => (supported.value = result.supported))
+    .then((result) => {
+      if (Array.isArray(result.protocols)) {
+        supportedProtocols.value = result.protocols
+      } else {
+        supportedProtocols.value = result.supported ? ['smb', 'nfs', 'webdav', 's3'] : ['nfs', 'webdav', 's3']
+      }
+    })
     .catch(() => undefined)
 })
 
