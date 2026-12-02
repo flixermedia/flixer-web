@@ -30,8 +30,18 @@ export const i18n = createI18n<[MessageSchema], string, false>({
   messages: { [SOURCE_LOCALE]: en },
 })
 
+const LOCALE_NAME_OVERRIDES: Record<string, string> = {
+  pcm: 'Naijá',
+  arz: 'مصري',
+  apc: 'شامي',
+  apd: 'سوداني',
+  pnb: 'پنجابی',
+  yue: '粵語',
+}
+
 /** Native name of a locale, e.g. "Deutsch" for "de". */
 export function localeName(code: string): string {
+  if (LOCALE_NAME_OVERRIDES[code]) return LOCALE_NAME_OVERRIDES[code]
   try {
     const name = new Intl.DisplayNames([code], { type: 'language' }).of(code)
     return name ? name.charAt(0).toLocaleUpperCase(code) + name.slice(1) : code
@@ -40,7 +50,20 @@ export function localeName(code: string): string {
   }
 }
 
-const COUNTRY_OVERRIDES: Record<string, string> = { en: 'gb', pt: 'pt', ar: 'sa', zh: 'cn' }
+const COUNTRY_OVERRIDES: Record<string, string> = {
+  en: 'gb',
+  pt: 'pt',
+  ar: 'sa',
+  zh: 'cn',
+  'zh-CN': 'cn',
+  yue: 'hk',
+  arz: 'eg',
+  apc: 'lb',
+  apd: 'sd',
+  pcm: 'ng',
+  pnb: 'pk',
+  tl: 'ph',
+}
 
 /** Lower-case ISO country code for a locale's flag, e.g. "de" -> "de", "pt-BR" -> "br". */
 export function localeCountry(code: string): string | undefined {

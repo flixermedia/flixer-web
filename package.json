@@ -22,6 +22,7 @@
     "format": "prettier --write src",
     "format:check": "prettier --check src",
     "i18n:check": "node --experimental-strip-types scripts/check-locales.ts",
+    "i18n:translate": "node --experimental-strip-types scripts/translate-locales.ts",
     "storybook": "NODE_OPTIONS=--max-old-space-size=8192 storybook dev -p 6006",
     "build-storybook": "NODE_OPTIONS=--max-old-space-size=8192 storybook build",
     "tunnel": "npx localtunnel --port 5173 --subdomain flixer-dev-zepli --local-https --allow-invalid-cert"
