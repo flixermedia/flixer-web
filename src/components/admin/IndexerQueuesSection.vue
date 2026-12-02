@@ -139,50 +139,56 @@ watch(live.data, (value) => {
 </script>
 
 <template>
-  <AdminSection :title="t('admin.indexer.queuesTitle')" :description="t('admin.indexer.queuesDescription')">
+  <AdminSection :title="t('admin.indexer.queuesTitle')" :description="t('admin.indexer.queuesDescription')" icon="lucide:layers">
     <template #actions>
-      <UiButton variant="danger" size="xs" class="mr-2" :disabled="clearingPending || cancelling || !anyPending || !status?.reachable" @click="clearPending">{{ t('admin.indexer.clearAllPending') }}</UiButton>
-      <UiButton variant="danger" size="xs" class="mr-2" :disabled="cancelling || clearingPending || !anyActive || !status?.reachable" @click="cancelRunning([...INDEXER_QUEUES])">{{ t('admin.indexer.cancelAllRunning') }}</UiButton>
-      <UiButton variant="primary" size="xs" :disabled="!dirty || saving || !status?.reachable" @click="saveWorkers">{{ t('admin.indexer.saveWorkers') }}</UiButton>
+      <div class="flex flex-wrap items-center gap-2">
+        <UiButton variant="danger" size="xs" :disabled="clearingPending || cancelling || !anyPending || !status?.reachable" @click="clearPending">{{ t('admin.indexer.clearAllPending') }}</UiButton>
+        <UiButton variant="danger" size="xs" :disabled="cancelling || clearingPending || !anyActive || !status?.reachable" @click="cancelRunning([...INDEXER_QUEUES])">{{ t('admin.indexer.cancelAllRunning') }}</UiButton>
+        <UiButton variant="primary" size="xs" :disabled="!dirty || saving || !status?.reachable" @click="saveWorkers">{{ t('admin.indexer.saveWorkers') }}</UiButton>
+      </div>
     </template>
 
-    <p v-if="error" role="alert" class="mb-3 text-sm text-red-300">{{ error }}</p>
-    <p v-else-if="status && !status.reachable" role="alert" class="mb-3 text-sm text-amber-300">{{ t('admin.indexer.offline') }}</p>
+    <p v-if="error" role="alert" class="mb-3 rounded-lg border border-red-400/30 bg-red-500/10 px-3 py-2 text-xs text-red-200">{{ error }}</p>
+    <p v-else-if="status && !status.reachable" role="alert" class="mb-3 rounded-lg border border-amber-400/30 bg-amber-500/10 px-3 py-2 text-xs text-amber-200">{{ t('admin.indexer.offline') }}</p>
 
-    <div class="overflow-x-auto">
-      <table class="w-full min-w-[40rem] text-left text-sm">
-        <thead class="text-xs text-flixer-muted">
+    <div class="overflow-x-auto rounded-xl border border-flixer-border/70 bg-flixer-background/40">
+      <table class="w-full min-w-[40rem] text-left text-xs">
+        <thead class="border-b border-flixer-border/60 bg-flixer-surface/50 text-[11px] uppercase tracking-wider text-flixer-muted">
           <tr>
-            <th class="py-2 pr-3 font-medium">{{ t('admin.indexer.queue') }}</th>
-            <th class="py-2 pr-3 font-medium">{{ t('admin.indexer.pending') }}</th>
-            <th class="py-2 pr-3 font-medium">{{ t('admin.indexer.active') }}</th>
-            <th class="py-2 pr-3 font-medium">{{ t('admin.indexer.retry') }}</th>
-            <th class="py-2 pr-3 font-medium">{{ t('admin.indexer.failed') }}</th>
-            <th class="py-2 pr-3 font-medium">{{ t('admin.indexer.workers') }}</th>
-            <th class="py-2 font-medium"></th>
+            <th class="px-4 py-2.5 font-semibold">{{ t('admin.indexer.queue') }}</th>
+            <th class="px-3 py-2.5 font-semibold">{{ t('admin.indexer.pending') }}</th>
+            <th class="px-3 py-2.5 font-semibold">{{ t('admin.indexer.active') }}</th>
+            <th class="px-3 py-2.5 font-semibold">{{ t('admin.indexer.retry') }}</th>
+            <th class="px-3 py-2.5 font-semibold">{{ t('admin.indexer.failed') }}</th>
+            <th class="px-3 py-2.5 font-semibold">{{ t('admin.indexer.workers') }}</th>
+            <th class="px-4 py-2.5 text-right font-semibold"></th>
           </tr>
         </thead>
-        <tbody>
-          <tr v-for="queue in INDEXER_QUEUES" :key="queue" class="border-t border-flixer-border">
-            <td class="py-2 pr-3">
-              <span class="font-medium">{{ t(`admin.indexer.queueNames.${queue}`) }}</span>
-              <StatusPill :tone="statsFor(queue)?.paused ? 'warn' : 'good'" class="ml-2">{{ statsFor(queue)?.paused ? t('admin.indexer.paused') : t('admin.indexer.running') }}</StatusPill>
+        <tbody class="divide-y divide-flixer-border/40">
+          <tr v-for="queue in INDEXER_QUEUES" :key="queue" class="transition hover:bg-white/[0.02]">
+            <td class="px-4 py-2.5">
+              <div class="flex items-center gap-2">
+                <span class="font-semibold text-flixer-text">{{ t(`admin.indexer.queueNames.${queue}`) }}</span>
+                <StatusPill :tone="statsFor(queue)?.paused ? 'warn' : 'good'">{{ statsFor(queue)?.paused ? t('admin.indexer.paused') : t('admin.indexer.running') }}</StatusPill>
+              </div>
             </td>
-            <td class="py-2 pr-3 tabular-nums">{{ statsFor(queue)?.pending ?? 0 }}</td>
-            <td class="py-2 pr-3 tabular-nums">{{ statsFor(queue)?.active ?? 0 }}</td>
-            <td class="py-2 pr-3 tabular-nums">{{ statsFor(queue)?.retry ?? 0 }}</td>
-            <td class="py-2 pr-3 tabular-nums" :class="(statsFor(queue)?.archived ?? 0) > 0 ? 'text-red-300' : ''">{{ statsFor(queue)?.archived ?? 0 }}</td>
-            <td class="py-2 pr-3">
-              <Input :model-value="workers[queue] === undefined ? '' : String(workers[queue])" type="number" min="1" :max="status?.maxConcurrency ?? 64" :aria-label="`${t('admin.indexer.workers')} ${t(`admin.indexer.queueNames.${queue}`)}`" class="w-20 rounded border border-flixer-border bg-flixer-background px-2 py-1 text-sm text-flixer-text" @input="dirty = true" @update:model-value="(v) => { workers[queue] = v === '' ? undefined : Number(v) }" />
+            <td class="px-3 py-2.5 font-mono font-medium tabular-nums text-flixer-text">{{ statsFor(queue)?.pending ?? 0 }}</td>
+            <td class="px-3 py-2.5 font-mono font-semibold tabular-nums" :class="(statsFor(queue)?.active ?? 0) > 0 ? 'text-flixer-accent' : 'text-flixer-text'">{{ statsFor(queue)?.active ?? 0 }}</td>
+            <td class="px-3 py-2.5 font-mono font-medium tabular-nums text-flixer-text">{{ statsFor(queue)?.retry ?? 0 }}</td>
+            <td class="px-3 py-2.5 font-mono font-semibold tabular-nums" :class="(statsFor(queue)?.archived ?? 0) > 0 ? 'text-rose-300' : 'text-flixer-muted'">{{ statsFor(queue)?.archived ?? 0 }}</td>
+            <td class="px-3 py-2.5">
+              <Input :model-value="workers[queue] === undefined ? '' : String(workers[queue])" type="number" min="1" :max="status?.maxConcurrency ?? 64" :aria-label="`${t('admin.indexer.workers')} ${t(`admin.indexer.queueNames.${queue}`)}`" class="h-8 w-20 rounded-lg border border-flixer-border/80 bg-flixer-surface/60 px-2.5 font-mono text-xs text-flixer-text outline-none focus:border-flixer-accent/60" @input="dirty = true" @update:model-value="(v) => { workers[queue] = v === '' ? undefined : Number(v) }" />
             </td>
-            <td class="py-2 text-right">
-              <UiButton variant="danger" size="xs" class="mr-2" :disabled="cancelling || (statsFor(queue)?.active ?? 0) + (statsFor(queue)?.pending ?? 0) === 0 || !status?.reachable" @click="cancelRunning([queue])">{{ t('admin.indexer.cancelRunning') }}</UiButton>
-              <UiButton variant="secondary" size="xs" :disabled="busyQueue === queue || !status?.reachable" @click="togglePause(queue)">{{ statsFor(queue)?.paused ? t('admin.indexer.resume') : t('admin.indexer.pause') }}</UiButton>
+            <td class="px-4 py-2.5 text-right">
+              <div class="inline-flex items-center gap-1.5">
+                <UiButton variant="danger" size="xs" :disabled="cancelling || (statsFor(queue)?.active ?? 0) + (statsFor(queue)?.pending ?? 0) === 0 || !status?.reachable" @click="cancelRunning([queue])">{{ t('admin.indexer.cancelRunning') }}</UiButton>
+                <UiButton variant="secondary" size="xs" :disabled="busyQueue === queue || !status?.reachable" @click="togglePause(queue)">{{ statsFor(queue)?.paused ? t('admin.indexer.resume') : t('admin.indexer.pause') }}</UiButton>
+              </div>
             </td>
           </tr>
         </tbody>
       </table>
     </div>
-    <p v-if="status?.maxConcurrency" class="mt-2 text-xs text-flixer-muted">{{ t('admin.indexer.workersHint', { max: status.maxConcurrency }) }}</p>
+    <p v-if="status?.maxConcurrency" class="mt-2.5 text-xs text-flixer-muted">{{ t('admin.indexer.workersHint', { max: status.maxConcurrency }) }}</p>
   </AdminSection>
 </template>

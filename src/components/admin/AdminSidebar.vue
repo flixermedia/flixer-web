@@ -13,7 +13,7 @@ const { t } = useI18n();
 const { open: openCommandPalette } = useAdminCommandPalette();
 const openSection = ref<AdminTabId | null>(props.active.tab);
 const isMac = typeof navigator !== "undefined" && /mac/i.test(navigator.platform || navigator.userAgent);
-const commandShortcut = isMac ? "⌘Space" : "Ctrl+Space";
+const commandShortcut = isMac ? "⌘ Space" : "Ctrl+Space";
 
 const mobilePages = computed(() => props.tabs.find((tab) => tab.id === props.active.tab)?.pages ?? []);
 
@@ -91,7 +91,7 @@ watch(
 				<Button type="button" class="flex h-9 w-full items-center gap-2 rounded border border-white/10 bg-white/5 px-3 text-xs text-flixer-muted transition hover:border-flixer-accent/40 hover:bg-white/10 hover:text-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-flixer-accent" @click="openCommandPalette()">
 					<Icon icon="lucide:search" class="size-3.5 shrink-0" aria-hidden="true" />
 					<span class="truncate">{{ t('admin.commandPalette.trigger') }}</span>
-					<kbd class="ml-auto rounded border border-white/15 bg-white/5 px-1.5 py-0.5 font-mono text-[10px]">{{ commandShortcut }}</kbd>
+					<kbd class="ml-auto inline-flex shrink-0 items-center justify-center rounded border border-white/15 bg-white/5 px-1.5 py-1 font-mono text-[10px] leading-none">{{ commandShortcut }}</kbd>
 				</Button>
 			</div>
 			<div class="admin-mobile-row flex gap-1 overflow-x-auto" role="tablist">
@@ -128,7 +128,7 @@ watch(
 			>
 				<Icon icon="lucide:search" class="size-4 shrink-0" aria-hidden="true" />
 				<span v-if="!compact" class="min-w-0 flex-1 truncate text-left">{{ t('admin.commandPalette.trigger') }}</span>
-				<kbd v-if="!compact" class="shrink-0 rounded border border-white/15 bg-white/5 px-1.5 py-0.5 font-mono text-[10px]">{{ commandShortcut }}</kbd>
+				<kbd v-if="!compact" class="inline-flex shrink-0 items-center justify-center rounded border border-white/15 bg-white/5 px-1.5 py-1 font-mono text-[10px] leading-none">{{ commandShortcut }}</kbd>
 			</Button>
 		</div>
 		<div class="relative hidden lg:block lg:min-h-0 lg:flex-1">

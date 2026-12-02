@@ -3,7 +3,9 @@ import { Button } from '@ui-sdk/vue/button'
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useLiveTopic } from '../../composables/useLive'
 import { useI18n } from 'vue-i18n'
+import AdminSection from './AdminSection.vue'
 import AdminSkeleton from './AdminSkeleton.vue'
+import StatusPill from './StatusPill.vue'
 import { cancelStreamSession, listStreamSessions, type StreamSession, type StreamSessionList } from '../../api'
 import { confirmAction } from '../../composables/confirm'
 import { notify } from '../../composables/notify'
@@ -105,92 +107,90 @@ onBeforeUnmount(() => clearInterval(timer))
 </script>
 
 <template>
-  <section aria-labelledby="streams-heading" class="admin-card p-3">
-    <div class="flex flex-wrap items-center justify-between gap-3">
-      <div>
-        <h2 id="streams-heading" class="text-base font-semibold">{{ t('admin.streams.title') }}</h2>
-        <p class="mt-1 text-sm text-flixer-muted">{{ t('admin.streams.description') }}</p>
-      </div>
-      <p v-if="data" class="rounded bg-white/10 px-3 py-1 text-xs font-semibold" aria-live="polite">{{ data.maxTranscodes > 0 ? t('admin.streams.slotUsage', { active: data.activeTranscodes, max: data.maxTranscodes }) : t('admin.streams.slotUsageUnlimited', { active: data.activeTranscodes }) }}</p>
-    </div>
+  <AdminSection :title="t('admin.streams.title')" :description="t('admin.streams.description')" icon="lucide:radio" class="h-full">
+    <template #actions>
+      <StatusPill v-if="data" :tone="data.activeTranscodes > 0 ? 'accent' : 'neutral'" class="font-mono tabular-nums" aria-live="polite">
+        {{ data.maxTranscodes > 0 ? t('admin.streams.slotUsage', { active: data.activeTranscodes, max: data.maxTranscodes }) : t('admin.streams.slotUsageUnlimited', { active: data.activeTranscodes }) }}
+      </StatusPill>
+    </template>
 
-    <p v-if="loadError" class="mt-2 text-sm text-red-300" role="alert">{{ loadError }}</p>
-    <AdminSkeleton v-else-if="!data" variant="cards" class="mt-2" />
-    <p v-else-if="!data.transcodingAvailable" class="mt-2 text-sm text-flixer-muted">{{ t('admin.streams.ffmpegUnavailable') }}</p>
-    <p v-else-if="sessions.length === 0" class="mt-2 text-sm text-flixer-muted">{{ t('admin.streams.noSessions') }}</p>
+    <p v-if="loadError" class="rounded-lg border border-red-400/30 bg-red-500/10 p-3 text-xs text-red-200" role="alert">{{ loadError }}</p>
+    <AdminSkeleton v-else-if="!data" variant="cards" />
+    <p v-else-if="!data.transcodingAvailable" class="rounded-lg border border-dashed border-flixer-border/70 p-4 text-center text-xs text-flixer-muted">{{ t('admin.streams.ffmpegUnavailable') }}</p>
+    <p v-else-if="sessions.length === 0" class="rounded-lg border border-dashed border-flixer-border/70 p-4 text-center text-xs text-flixer-muted">{{ t('admin.streams.noSessions') }}</p>
 
-    <ul v-else class="mt-2 flex flex-col gap-2">
-      <li v-for="session in sessions" :key="session.id" class="rounded border border-flixer-border bg-flixer-background/60 p-3">
+    <ul v-else class="flex flex-col gap-2.5">
+      <li v-for="session in sessions" :key="session.id" class="rounded-lg border border-flixer-border/60 bg-flixer-background/40 p-3.5">
         <div class="flex flex-wrap items-start justify-between gap-3">
           <div class="min-w-0">
-            <p class="truncate text-sm font-semibold" :title="session.file">{{ session.file }}</p>
-            <p class="mt-1 text-xs text-flixer-muted">
+            <p class="truncate text-sm font-semibold text-flixer-text" :title="session.file">{{ session.file }}</p>
+            <p class="mt-0.5 text-xs text-flixer-muted">
               {{ session.user?.displayName ?? t('admin.streams.unknownUser') }}
               <span v-if="session.user"> ({{ session.user.username }})</span>
               · {{ session.remoteAddr || t('admin.streams.unknownAddress') }}
             </p>
           </div>
           <div class="flex items-center gap-2">
-            <span class="rounded px-2.5 py-1 text-xs font-semibold" :class="session.running ? 'bg-emerald-500/20 text-emerald-300' : 'bg-white/10 text-flixer-muted'">{{ session.running ? t('admin.streams.encoding') : t('admin.streams.idle') }}</span>
-            <Button type="button" class="rounded bg-red-500/20 px-4 py-1.5 text-xs font-semibold text-red-200 transition hover:bg-red-500/30 disabled:cursor-wait disabled:opacity-60 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-flixer-accent" :disabled="cancellingId === session.id" @click="cancel(session)">
+            <StatusPill :tone="session.running ? 'good' : 'neutral'">{{ session.running ? t('admin.streams.encoding') : t('admin.streams.idle') }}</StatusPill>
+            <Button type="button" class="rounded-lg bg-red-500/20 px-3 py-1 text-xs font-semibold text-red-200 transition hover:bg-red-500/30 disabled:cursor-wait disabled:opacity-60 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-flixer-accent" :disabled="cancellingId === session.id" @click="cancel(session)">
               {{ cancellingId === session.id ? t('admin.streams.cancelling') : t('admin.streams.cancelStream') }}
             </Button>
           </div>
         </div>
 
-        <dl class="mt-2 grid grid-cols-2 gap-x-4 gap-y-2 text-xs sm:grid-cols-4">
+        <dl class="mt-3 grid grid-cols-2 gap-x-4 gap-y-2 text-xs sm:grid-cols-3">
           <div>
             <dt class="text-flixer-muted">{{ t('admin.streams.method') }}</dt>
-            <dd class="font-medium">{{ t(modeKeys[session.mode] ?? session.mode) }} · {{ session.delivery === 'hls' ? t('admin.streams.hls') : t('admin.streams.mp4Webm') }}</dd>
+            <dd class="font-medium text-flixer-text">{{ t(modeKeys[session.mode] ?? session.mode) }} · {{ session.delivery === 'hls' ? t('admin.streams.hls') : t('admin.streams.mp4Webm') }}</dd>
           </div>
           <div>
             <dt class="text-flixer-muted">{{ t('admin.streams.quality') }}</dt>
-            <dd class="font-medium">{{ quality(session) }}</dd>
+            <dd class="font-mono font-medium tabular-nums text-flixer-text">{{ quality(session) }}</dd>
           </div>
           <div>
             <dt class="text-flixer-muted">{{ t('admin.streams.position') }}</dt>
-            <dd class="font-medium">{{ formatClock(session.positionSeconds) }} / {{ formatClock(session.source.durationSeconds) }}</dd>
+            <dd class="font-mono font-medium tabular-nums text-flixer-text">{{ formatClock(session.positionSeconds) }} / {{ formatClock(session.source.durationSeconds) }}</dd>
           </div>
           <div>
             <dt class="text-flixer-muted">{{ t('admin.streams.runningFor') }}</dt>
-            <dd class="font-medium">{{ elapsed(session.startedAt) }}</dd>
+            <dd class="font-mono font-medium tabular-nums text-flixer-text">{{ elapsed(session.startedAt) }}</dd>
           </div>
           <div>
             <dt class="text-flixer-muted">{{ t('admin.streams.sent') }}</dt>
-            <dd class="font-medium">{{ formatBytes(session.bytesSent) }}</dd>
+            <dd class="font-mono font-medium tabular-nums text-flixer-text">{{ formatBytes(session.bytesSent) }}</dd>
           </div>
           <div>
             <dt class="text-flixer-muted">{{ t('admin.streams.source') }}</dt>
-            <dd class="font-medium">{{ session.source.videoCodec }} {{ session.source.width }}×{{ session.source.height }}</dd>
+            <dd class="font-mono font-medium tabular-nums text-flixer-text">{{ session.source.videoCodec }} {{ session.source.width }}×{{ session.source.height }}</dd>
           </div>
         </dl>
 
-        <Button type="button" class="mt-3 text-xs text-flixer-muted underline-offset-2 hover:text-flixer-text hover:underline" :aria-expanded="expandedId === session.id" @click="expandedId = expandedId === session.id ? null : session.id">
+        <Button type="button" class="mt-3 text-xs font-medium text-flixer-accent underline-offset-2 hover:underline focus-visible:outline-2 focus-visible:outline-flixer-accent" :aria-expanded="expandedId === session.id" @click="expandedId = expandedId === session.id ? null : session.id">
           {{ expandedId === session.id ? t('admin.streams.hideDetails') : t('admin.streams.showDetails') }}
         </Button>
-        <dl v-if="expandedId === session.id" class="mt-2 grid gap-2 text-xs">
-          <div>
+        <dl v-if="expandedId === session.id" class="mt-2.5 divide-y divide-flixer-border/40 rounded-lg border border-flixer-border/60 bg-flixer-background/40 px-3 text-xs">
+          <div class="flex items-center justify-between gap-4 py-1.5">
             <dt class="text-flixer-muted">{{ t('admin.streams.sessionId') }}</dt>
-            <dd class="break-all font-mono">{{ session.id }}</dd>
+            <dd class="break-all text-right font-mono text-flixer-text">{{ session.id }}</dd>
           </div>
-          <div>
+          <div class="flex items-center justify-between gap-4 py-1.5">
             <dt class="text-flixer-muted">{{ t('admin.streams.ffmpegPid') }}</dt>
-            <dd class="font-mono">{{ session.pid ?? t('admin.streams.noPid') }}</dd>
+            <dd class="font-mono tabular-nums text-flixer-text">{{ session.pid ?? t('admin.streams.noPid') }}</dd>
           </div>
-          <div>
+          <div class="flex items-center justify-between gap-4 py-1.5">
             <dt class="text-flixer-muted">{{ t('admin.streams.audioCodec') }}</dt>
-            <dd>{{ session.source.audioCodec ?? t('admin.streams.none') }}</dd>
+            <dd class="text-flixer-text">{{ session.source.audioCodec ?? t('admin.streams.none') }}</dd>
           </div>
-          <div>
+          <div class="flex items-center justify-between gap-4 py-1.5">
             <dt class="text-flixer-muted">{{ t('admin.streams.lastActivity') }}</dt>
-            <dd>{{ new Date(session.lastActivityAt).toLocaleTimeString() }}</dd>
+            <dd class="font-mono tabular-nums text-flixer-text">{{ new Date(session.lastActivityAt).toLocaleTimeString() }}</dd>
           </div>
-          <div>
+          <div class="flex items-center justify-between gap-4 py-1.5">
             <dt class="text-flixer-muted">{{ t('admin.streams.client') }}</dt>
-            <dd class="break-all">{{ session.userAgent || t('admin.streams.unknown') }}</dd>
+            <dd class="break-all text-right text-flixer-text">{{ session.userAgent || t('admin.streams.unknown') }}</dd>
           </div>
         </dl>
       </li>
     </ul>
-  </section>
+  </AdminSection>
 </template>

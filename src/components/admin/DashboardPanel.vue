@@ -44,7 +44,7 @@ import StreamSessionsPanel from './StreamSessionsPanel.vue'
 const { t } = useI18n()
 const { open: openCommandPalette } = useAdminCommandPalette()
 const isMac = typeof navigator !== 'undefined' && /mac/i.test(navigator.platform || navigator.userAgent)
-const commandShortcut = isMac ? '⌘Space' : 'Ctrl+Space'
+const commandShortcut = isMac ? '⌘ Space' : 'Ctrl+Space'
 
 // Must match the grid CSS below: rows are half a row (112px) tall with a 16px gap between all cells.
 const ROW_UNIT = 112
@@ -320,7 +320,7 @@ watch(live.data, (value) => {
         >
           <Icon icon="lucide:search" class="size-3.5 text-flixer-accent" aria-hidden="true" />
           <span>{{ t('admin.dashboard.commandBarButton') }}</span>
-          <kbd class="hidden rounded border border-white/15 bg-white/5 px-1.5 py-0.5 font-mono text-[10px] text-flixer-muted sm:inline-block">{{ commandShortcut }}</kbd>
+          <kbd class="hidden shrink-0 items-center justify-center rounded border border-white/15 bg-white/5 px-1.5 py-1 font-mono text-[10px] leading-none text-flixer-muted sm:inline-flex">{{ commandShortcut }}</kbd>
         </UiButton>
 
         <UiButton
