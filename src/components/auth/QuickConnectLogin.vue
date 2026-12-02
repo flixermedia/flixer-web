@@ -1,10 +1,13 @@
 <script setup lang="ts">
 import { Button } from '@ui-sdk/vue/button'
+import QRCode from 'qrcode'
 import { onBeforeUnmount, onMounted, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { pollQuickConnect, startQuickConnect, type QuickConnectStartResult } from '../../api/auth'
 import type { AuthResult } from 'flixer-api-client'
+import { isNativeApp } from '../../platform/serverConnection'
 import { catchError } from '../../utils/catchError'
+import { tvQuickConnectUrl } from './tvQuickConnectUrl'
 
 const emit = defineEmits<{
   authenticated: [result: AuthResult]
@@ -13,6 +16,7 @@ const emit = defineEmits<{
 
 const { t } = useI18n()
 const request = ref<QuickConnectStartResult | null>(null)
+const qrImage = ref('')
 const isStarting = ref(true)
 const errorMessage = ref('')
 const terminalMessage = ref('')
@@ -28,6 +32,17 @@ onBeforeUnmount(() => {
   if (pollTimer) clearTimeout(pollTimer)
 })
 
+async function updateQr(active: QuickConnectStartResult) {
+  const appUrl = active.appUrl || (!isNativeApp() ? window.location.origin : '')
+  if (!appUrl) return
+  try {
+    const image = await QRCode.toDataURL(tvQuickConnectUrl(appUrl, active.userCode), { errorCorrectionLevel: 'M', margin: 4, width: 240 })
+    if (!stopped) qrImage.value = image
+  } catch (error) {
+    console.error('[quick-connect] could not create QR code', error)
+  }
+}
+
 async function begin() {
   const [error, result] = await catchError(startQuickConnect())
   if (stopped) return
@@ -38,6 +53,7 @@ async function begin() {
     return
   }
   request.value = result
+  void updateQr(result)
   void poll()
 }
 
@@ -81,6 +97,7 @@ async function poll() {
           <span class="h-8 w-44 animate-pulse rounded bg-flixer-border/70"></span>
         </div>
         <p v-else class="mt-3 select-all font-mono text-3xl font-bold leading-9 tracking-[0.2em] text-flixer-text">{{ request!.userCode }}</p>
+        <img v-if="qrImage && !terminalMessage" :src="qrImage" :alt="t('auth.tvQrAlt')" class="mx-auto mt-4 w-44 max-w-full rounded bg-white p-1" />
         <p class="mt-3 text-xs text-flixer-muted">{{ t('auth.quickConnectMenuAdvice') }}</p>
       </div>
       <p v-if="isStarting" class="mt-5 flex items-center gap-2.5 text-sm text-flixer-muted" role="status">
