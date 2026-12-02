@@ -36,7 +36,7 @@ const saved = ref<Record<string, unknown>>({})
 const isLoading = ref(true)
 const isSaving = ref(false)
 
-const inputClass = 'mt-1 w-full h-11 rounded border border-flixer-border bg-flixer-surface/50 px-3.5 text-sm text-flixer-text outline-none placeholder:text-flixer-muted/70 focus:border-flixer-accent/60 disabled:opacity-60'
+const inputClass = 'mt-1.5 w-full h-10 rounded-lg border border-flixer-border/80 bg-flixer-surface/60 px-3 text-sm text-flixer-text outline-none placeholder:text-flixer-muted/70 focus:border-flixer-accent/60 disabled:opacity-60'
 
 function number(value: unknown, fallback: number): number {
   return typeof value === 'number' ? value : fallback
@@ -112,53 +112,68 @@ onMounted(load)
 
 <template>
   <div class="flex flex-col gap-6">
-    <AdminSection :title="t('admin.transcoding.title')" :description="t('admin.transcoding.description')">
+    <AdminSection :title="t('admin.transcoding.title')" :description="t('admin.transcoding.description')" icon="lucide:clapperboard">
       <template #actions>
         <UiButton variant="primary" size="xs" :disabled="isLoading || isSaving" @click="save">{{ t('common.save') }}</UiButton>
       </template>
       <AdminSkeleton v-if="isLoading" variant="fields" :rows="6" />
-      <div v-else class="grid gap-x-8 gap-y-4 md:grid-cols-2">
-        <label class="text-xs text-flixer-muted">
-          {{ t('admin.transcoding.hardwareAcceleration') }}
-          <UiSelect v-model="form.hwAccel" :options="HW_ACCEL.map((option) => ({ value: option.value, label: t(option.label) }))" class="mt-1" />
-          <span class="mt-1 block">{{ t('admin.transcoding.hardwareHint') }}</span>
-        </label>
-        <label class="text-xs text-flixer-muted">
-          {{ t('admin.transcoding.encoderPreset') }}
-          <UiSelect v-model="form.preset" :options="PRESETS.map(([value, key]) => ({ value, label: t(`admin.transcoding.${key}`) }))" class="mt-1" />
-          <span class="mt-1 block">{{ t('admin.transcoding.presetHint') }}</span>
-        </label>
-        <label class="text-xs text-flixer-muted">
-          {{ t('admin.transcoding.concurrentTranscodes') }}
-          <Input :model-value="form.maxConcurrent === '' ? '' : String(form.maxConcurrent)" type="number" min="0" max="100" :class="inputClass" @update:model-value="form.maxConcurrent = $event === '' ? '' : Number($event)" />
-          <span class="mt-1 block">{{ t('admin.transcoding.concurrentHint') }}</span>
-        </label>
-        <label class="text-xs text-flixer-muted">
-          {{ t('admin.transcoding.encodingThreads') }}
-          <Input :model-value="String(form.threads)" type="number" min="0" max="64" :class="inputClass" @update:model-value="form.threads = Number($event)" />
-          <span class="mt-1 block">{{ t('admin.transcoding.threadsHint') }}</span>
-        </label>
-        <div class="text-xs text-flixer-muted">
-          {{ t('admin.transcoding.constantRateFactor') }}: {{ form.crf }}
-          <Slider v-model:value="form.crf" :min="16" :max="32" class="mt-2 min-w-0" data-agent-hidden>
-            <SliderControl class="h-4 cursor-pointer">
-              <SliderTrack class="h-1 rounded-full bg-flixer-border">
-                <SliderIndicator class="bg-flixer-primary" />
-                <SliderThumb
-                  :aria-label="t('admin.transcoding.constantRateFactor')"
-                  :aria-describedby="crfHintId"
-                  class="border-0 bg-flixer-primary has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-flixer-primary"
-                />
-              </SliderTrack>
-            </SliderControl>
-          </Slider>
-          <span :id="crfHintId" class="mt-1 block">{{ t('admin.transcoding.crfHint') }}</span>
+      <div v-else class="flex flex-col gap-4">
+        <div class="rounded-xl border border-flixer-border/70 bg-flixer-background/40 p-4">
+          <div class="grid gap-4 md:grid-cols-2">
+            <label class="text-xs font-medium text-flixer-muted">
+              {{ t('admin.transcoding.hardwareAcceleration') }}
+              <UiSelect v-model="form.hwAccel" :options="HW_ACCEL.map((option) => ({ value: option.value, label: t(option.label) }))" class="mt-1.5" />
+              <span class="mt-1.5 block font-normal leading-5">{{ t('admin.transcoding.hardwareHint') }}</span>
+            </label>
+            <label class="text-xs font-medium text-flixer-muted">
+              {{ t('admin.transcoding.encoderPreset') }}
+              <UiSelect v-model="form.preset" :options="PRESETS.map(([value, key]) => ({ value, label: t(`admin.transcoding.${key}`) }))" class="mt-1.5" />
+              <span class="mt-1.5 block font-normal leading-5">{{ t('admin.transcoding.presetHint') }}</span>
+            </label>
+          </div>
         </div>
-        <label class="text-xs text-flixer-muted">
-          {{ t('admin.transcoding.maximumStreamingBitrate') }}
-          <Input :model-value="String(form.maxBitrateMbps)" type="number" min="0" step="0.5" :class="inputClass" @update:model-value="form.maxBitrateMbps = Number($event)" />
-          <span class="mt-1 block">{{ t('admin.transcoding.bitrateHint') }}</span>
-        </label>
+
+        <div class="rounded-xl border border-flixer-border/70 bg-flixer-background/40 p-4">
+          <div class="grid gap-4 md:grid-cols-2">
+            <div class="text-xs font-medium text-flixer-muted">
+              <div class="flex items-center justify-between gap-2">
+                <span>{{ t('admin.transcoding.constantRateFactor') }}</span>
+                <span class="rounded-full border border-flixer-accent/30 bg-flixer-primary/15 px-2 py-0.5 font-mono text-[11px] font-semibold tabular-nums text-flixer-accent">{{ form.crf }}</span>
+              </div>
+              <Slider v-model:value="form.crf" :min="16" :max="32" class="mt-3 min-w-0" data-agent-hidden>
+                <SliderControl class="h-4 cursor-pointer">
+                  <SliderTrack class="h-1.5 rounded-full bg-flixer-border">
+                    <SliderIndicator class="bg-flixer-primary" />
+                    <SliderThumb
+                      :aria-label="t('admin.transcoding.constantRateFactor')"
+                      :aria-describedby="crfHintId"
+                      class="border-0 bg-flixer-primary has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-flixer-primary"
+                    />
+                  </SliderTrack>
+                </SliderControl>
+              </Slider>
+              <span :id="crfHintId" class="mt-2 block font-normal leading-5">{{ t('admin.transcoding.crfHint') }}</span>
+            </div>
+
+            <label class="text-xs font-medium text-flixer-muted">
+              {{ t('admin.transcoding.maximumStreamingBitrate') }}
+              <Input :model-value="String(form.maxBitrateMbps)" type="number" min="0" step="0.5" :class="inputClass" @update:model-value="form.maxBitrateMbps = Number($event)" />
+              <span class="mt-1.5 block font-normal leading-5">{{ t('admin.transcoding.bitrateHint') }}</span>
+            </label>
+
+            <label class="text-xs font-medium text-flixer-muted">
+              {{ t('admin.transcoding.concurrentTranscodes') }}
+              <Input :model-value="form.maxConcurrent === '' ? '' : String(form.maxConcurrent)" type="number" min="0" max="100" :class="inputClass" @update:model-value="form.maxConcurrent = $event === '' ? '' : Number($event)" />
+              <span class="mt-1.5 block font-normal leading-5">{{ t('admin.transcoding.concurrentHint') }}</span>
+            </label>
+
+            <label class="text-xs font-medium text-flixer-muted">
+              {{ t('admin.transcoding.encodingThreads') }}
+              <Input :model-value="String(form.threads)" type="number" min="0" max="64" :class="inputClass" @update:model-value="form.threads = Number($event)" />
+              <span class="mt-1.5 block font-normal leading-5">{{ t('admin.transcoding.threadsHint') }}</span>
+            </label>
+          </div>
+        </div>
       </div>
     </AdminSection>
   </div>

@@ -2,6 +2,8 @@
 import { Field, FieldLabel } from '@ui-sdk/vue/field'
 import { Input } from '@ui-sdk/vue/input'
 import { computed, onMounted, ref } from 'vue'
+import AdminSection from './AdminSection.vue'
+import StatusPill from './StatusPill.vue'
 import UiButton from '../ui/UiButton.vue'
 import UiCheckbox from '../ui/UiCheckbox.vue'
 import UiSelect from '../ui/UiSelect.vue'
@@ -171,103 +173,100 @@ onMounted(() => void load())
 <template>
   <section class="space-y-6">
     <p class="sr-only" role="status" aria-live="polite">{{ actionMessage }}</p>
-    <p v-if="loadError" role="alert" class="rounded border border-red-400/30 bg-red-500/10 p-4 text-sm text-red-200">{{ loadError }}</p>
+    <p v-if="loadError" role="alert" class="rounded-lg border border-red-400/30 bg-red-500/10 p-4 text-xs text-red-200">{{ loadError }}</p>
 
-    <div v-if="isLoading && !data" class="admin-card p-8 text-sm text-flixer-muted" role="status">{{ t('admin.guide.loading') }}</div>
+    <div v-if="isLoading && !data" class="admin-card rounded-xl p-8 text-xs text-flixer-muted" role="status">{{ t('admin.guide.loading') }}</div>
     <div v-else-if="data" class="space-y-6">
-      <section class="admin-card space-y-4 p-5 sm:p-6">
-        <div>
-          <h2 class="text-lg font-semibold text-white">{{ t('admin.guide.sourcesTitle') }}</h2>
-          <p class="mt-1 text-sm text-flixer-muted">{{ t('admin.guide.sourcesDescription') }}</p>
-        </div>
-
-        <form class="grid gap-3 rounded border border-white/10 bg-white/[0.03] p-4 md:grid-cols-[9rem_minmax(10rem,1fr)_minmax(14rem,2fr)_auto]" @submit.prevent="addSource">
-          <Field class="space-y-1 text-xs text-flixer-muted">
+      <AdminSection :title="t('admin.guide.sourcesTitle')" :description="t('admin.guide.sourcesDescription')" icon="lucide:radio">
+        <form class="grid gap-3 rounded-xl border border-flixer-border/70 bg-flixer-background/40 p-4 md:grid-cols-[9rem_minmax(10rem,1fr)_minmax(14rem,2fr)_auto]" @submit.prevent="addSource">
+          <Field class="space-y-1 text-xs font-medium text-flixer-muted">
             <FieldLabel>{{ t('admin.guide.sourceKind') }}</FieldLabel>
             <UiSelect v-model="sourceKind" :options="sourceKindOptions" />
           </Field>
-          <label class="space-y-1 text-xs text-flixer-muted">
+          <label class="space-y-1 text-xs font-medium text-flixer-muted">
             <span>{{ t('admin.guide.sourceName') }}</span>
-            <Input v-model="sourceName" required maxlength="120" class="h-10 w-full rounded border border-white/10 bg-flixer-surface px-3 text-sm text-white" :placeholder="t('admin.guide.namePlaceholder')" />
+            <Input v-model="sourceName" required maxlength="120" class="h-10 w-full rounded-lg border border-flixer-border/80 bg-flixer-surface/60 px-3 text-sm text-flixer-text outline-none focus:border-flixer-accent/60" :placeholder="t('admin.guide.namePlaceholder')" />
           </label>
-          <label class="space-y-1 text-xs text-flixer-muted">
+          <label class="space-y-1 text-xs font-medium text-flixer-muted">
             <span>{{ t('admin.guide.sourceUrl') }}</span>
-            <Input v-model="sourceUrl" required type="url" class="h-10 w-full rounded border border-white/10 bg-flixer-surface px-3 text-sm text-white" :placeholder="t('admin.guide.urlPlaceholder')" />
+            <Input v-model="sourceUrl" required type="url" class="h-10 w-full rounded-lg border border-flixer-border/80 bg-flixer-surface/60 px-3 font-mono text-xs text-flixer-text outline-none focus:border-flixer-accent/60" :placeholder="t('admin.guide.urlPlaceholder')" />
           </label>
           <UiButton type="submit" variant="primary" size="sm" class="self-end" :disabled="sourceBusy === 'new'">{{ sourceBusy === 'new' ? t('admin.guide.adding') : t('admin.guide.addSource') }}</UiButton>
-          <p v-if="sourceErrors.new" class="text-sm text-red-300 md:col-span-full" role="alert">{{ sourceErrors.new }}</p>
+          <p v-if="sourceErrors.new" class="text-xs text-red-300 md:col-span-full" role="alert">{{ sourceErrors.new }}</p>
         </form>
 
-        <p v-if="data.sources.length === 0" class="rounded border border-white/10 p-4 text-sm text-flixer-muted">{{ t('admin.guide.noSources') }}</p>
-        <article v-for="source in data.sources" :key="source.id" class="space-y-3 rounded border border-white/10 bg-white/[0.02] p-4">
-          <div class="flex flex-wrap items-center justify-between gap-2">
-            <div class="flex items-center gap-2">
-              <span class="rounded bg-flixer-accent/15 px-2 py-1 text-[10px] font-bold uppercase tracking-wider text-flixer-accent">{{ t(`admin.guide.${source.kind}`) }}</span>
-              <span class="text-xs text-flixer-muted">{{ t('admin.guide.sourceCounts', { channels: source.channelCount, programmes: source.programmeCount }) }}</span>
-              <span v-if="source.isDefault" class="rounded bg-white/10 px-2 py-1 text-[10px] font-semibold text-flixer-muted">{{ t('admin.guide.defaultSource') }}</span>
+        <p v-if="data.sources.length === 0" class="mt-4 rounded-xl border border-dashed border-flixer-border/70 p-6 text-center text-xs text-flixer-muted">{{ t('admin.guide.noSources') }}</p>
+        <div class="mt-4 flex flex-col gap-3">
+          <article
+            v-for="source in data.sources"
+            :key="source.id"
+            class="space-y-3 rounded-xl border border-flixer-border/70 bg-flixer-background/40 p-4 transition hover:border-flixer-accent/40"
+          >
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <div class="flex flex-wrap items-center gap-2">
+                <StatusPill tone="accent">{{ t(`admin.guide.${source.kind}`) }}</StatusPill>
+                <span class="text-xs text-flixer-muted">{{ t('admin.guide.sourceCounts', { channels: source.channelCount, programmes: source.programmeCount }) }}</span>
+                <StatusPill v-if="source.isDefault" tone="neutral">{{ t('admin.guide.defaultSource') }}</StatusPill>
+              </div>
+              <UiCheckbox v-model="sourceDrafts[source.id].enabled" :label="t('admin.guide.enabled')" />
             </div>
-            <UiCheckbox v-model="sourceDrafts[source.id].enabled" :label="t('admin.guide.enabled')" />
-          </div>
-          <div class="grid gap-3 md:grid-cols-[minmax(10rem,1fr)_minmax(14rem,2fr)_6rem]">
-            <label class="space-y-1 text-xs text-flixer-muted">
-              <span>{{ t('admin.guide.sourceName') }}</span>
-              <Input v-model="sourceDrafts[source.id].name" maxlength="120" class="h-10 w-full rounded border border-white/10 bg-flixer-surface px-3 text-sm text-white" />
-            </label>
-            <label class="space-y-1 text-xs text-flixer-muted">
-              <span>{{ t('admin.guide.sourceUrl') }}</span>
-              <Input v-model="sourceDrafts[source.id].url" type="url" class="h-10 w-full rounded border border-white/10 bg-flixer-surface px-3 text-sm text-white" />
-            </label>
-            <label class="space-y-1 text-xs text-flixer-muted">
-              <span>{{ t('admin.guide.sortOrder') }}</span>
-              <Input :model-value="String(sourceDrafts[source.id].sortOrder)" type="number" min="0" class="h-10 w-full rounded border border-white/10 bg-flixer-surface px-3 text-sm text-white" @update:model-value="sourceDrafts[source.id].sortOrder = Number($event)" />
-            </label>
-          </div>
-          <div class="flex flex-wrap gap-2">
-            <UiButton type="button" variant="primary" size="xs" :disabled="sourceBusy !== ''" @click="saveSource(source)">{{ sourceBusy === source.id ? t('admin.guide.saving') : t('admin.guide.saveSource') }}</UiButton>
-            <UiButton type="button" variant="outline" size="xs" :disabled="sourceBusy !== ''" @click="refreshSource(source)">{{ sourceBusy === source.id ? t('admin.guide.refreshing') : t('admin.guide.refresh') }}</UiButton>
-            <UiButton type="button" variant="danger" size="xs" :disabled="sourceBusy !== '' || source.isDefault" @click="removeSource(source)">{{ t('admin.guide.deleteSource') }}</UiButton>
-            <span v-if="source.lastRefreshedAt" class="self-center text-xs text-flixer-muted">{{ t('admin.guide.lastRefreshed', { time: new Date(source.lastRefreshedAt).toLocaleString() }) }}</span>
-          </div>
-          <p v-if="source.lastError" class="rounded border border-red-400/20 bg-red-500/5 p-3 text-sm text-red-200" role="alert">{{ source.lastError }}</p>
-          <p v-if="sourceErrors[source.id]" class="text-sm text-red-300" role="alert">{{ sourceErrors[source.id] }}</p>
-        </article>
-      </section>
-
-      <section class="admin-card space-y-4 p-5 sm:p-6">
-        <div class="flex flex-wrap items-start justify-between gap-4">
-          <div>
-            <h2 class="text-lg font-semibold text-white">{{ t('admin.guide.channelsTitle') }}</h2>
-            <p class="mt-1 text-sm text-flixer-muted">{{ t('admin.guide.channelsDescription') }}</p>
-          </div>
-          <UiButton type="button" variant="primary" size="sm" :disabled="busyAction !== ''" @click="saveChannels">{{ busyAction === 'channels' ? t('admin.guide.saving') : t('admin.guide.saveChannels') }}</UiButton>
+            <div class="grid gap-3 md:grid-cols-[minmax(10rem,1fr)_minmax(14rem,2fr)_6rem]">
+              <label class="space-y-1 text-xs font-medium text-flixer-muted">
+                <span>{{ t('admin.guide.sourceName') }}</span>
+                <Input v-model="sourceDrafts[source.id].name" maxlength="120" class="h-10 w-full rounded-lg border border-flixer-border/80 bg-flixer-surface/60 px-3 text-sm text-flixer-text outline-none focus:border-flixer-accent/60" />
+              </label>
+              <label class="space-y-1 text-xs font-medium text-flixer-muted">
+                <span>{{ t('admin.guide.sourceUrl') }}</span>
+                <Input v-model="sourceDrafts[source.id].url" type="url" class="h-10 w-full rounded-lg border border-flixer-border/80 bg-flixer-surface/60 px-3 font-mono text-xs text-flixer-text outline-none focus:border-flixer-accent/60" />
+              </label>
+              <label class="space-y-1 text-xs font-medium text-flixer-muted">
+                <span>{{ t('admin.guide.sortOrder') }}</span>
+                <Input :model-value="String(sourceDrafts[source.id].sortOrder)" type="number" min="0" class="h-10 w-full rounded-lg border border-flixer-border/80 bg-flixer-surface/60 px-3 font-mono text-sm text-flixer-text outline-none focus:border-flixer-accent/60" @update:model-value="sourceDrafts[source.id].sortOrder = Number($event)" />
+              </label>
+            </div>
+            <div class="flex flex-wrap items-center gap-2 border-t border-flixer-border/40 pt-3">
+              <UiButton type="button" variant="primary" size="xs" :disabled="sourceBusy !== ''" @click="saveSource(source)">{{ sourceBusy === source.id ? t('admin.guide.saving') : t('admin.guide.saveSource') }}</UiButton>
+              <UiButton type="button" variant="secondary" size="xs" :disabled="sourceBusy !== ''" @click="refreshSource(source)">{{ sourceBusy === source.id ? t('admin.guide.refreshing') : t('admin.guide.refresh') }}</UiButton>
+              <UiButton type="button" variant="danger" size="xs" :disabled="sourceBusy !== '' || source.isDefault" @click="removeSource(source)">{{ t('admin.guide.deleteSource') }}</UiButton>
+              <span v-if="source.lastRefreshedAt" class="ml-auto text-xs text-flixer-muted">{{ t('admin.guide.lastRefreshed', { time: new Date(source.lastRefreshedAt).toLocaleString() }) }}</span>
+            </div>
+            <p v-if="source.lastError" class="rounded-lg border border-red-400/20 bg-red-500/10 p-3 text-xs text-red-200" role="alert">{{ source.lastError }}</p>
+            <p v-if="sourceErrors[source.id]" class="text-xs text-red-300" role="alert">{{ sourceErrors[source.id] }}</p>
+          </article>
         </div>
-        <p v-if="channelSaveError" role="alert" class="text-sm text-red-300">{{ channelSaveError }}</p>
-        <div v-if="sortedChannels.length" class="overflow-x-auto">
-          <table class="w-full min-w-[46rem] border-collapse text-left text-sm">
-            <thead>
-              <tr class="border-b border-white/10 text-xs uppercase tracking-wide text-flixer-muted">
-                <th class="px-3 py-2 font-semibold">{{ t('admin.guide.channelName') }}</th>
-                <th class="px-3 py-2 font-semibold">{{ t('admin.guide.sourceName') }}</th>
-                <th class="px-3 py-2 font-semibold">{{ t('admin.guide.enabled') }}</th>
-                <th class="w-24 px-3 py-2 font-semibold">{{ t('admin.guide.sortOrder') }}</th>
-                <th class="min-w-64 px-3 py-2 font-semibold">{{ t('admin.guide.iptvMapping') }}</th>
+      </AdminSection>
+
+      <AdminSection :title="t('admin.guide.channelsTitle')" :description="t('admin.guide.channelsDescription')" icon="lucide:tv">
+        <template #actions>
+          <UiButton type="button" variant="primary" size="xs" :disabled="busyAction !== ''" @click="saveChannels">{{ busyAction === 'channels' ? t('admin.guide.saving') : t('admin.guide.saveChannels') }}</UiButton>
+        </template>
+        <p v-if="channelSaveError" role="alert" class="mb-3 rounded-lg border border-red-400/30 bg-red-500/10 px-3 py-2 text-xs text-red-200">{{ channelSaveError }}</p>
+        <div v-if="sortedChannels.length" class="overflow-x-auto rounded-xl border border-flixer-border/70 bg-flixer-background/40">
+          <table class="w-full min-w-[46rem] border-collapse text-left text-xs">
+            <thead class="border-b border-flixer-border/60 bg-flixer-surface/50 text-[11px] uppercase tracking-wider text-flixer-muted">
+              <tr>
+                <th class="px-4 py-2.5 font-semibold">{{ t('admin.guide.channelName') }}</th>
+                <th class="px-3 py-2.5 font-semibold">{{ t('admin.guide.sourceName') }}</th>
+                <th class="px-3 py-2.5 font-semibold">{{ t('admin.guide.enabled') }}</th>
+                <th class="w-24 px-3 py-2.5 font-semibold">{{ t('admin.guide.sortOrder') }}</th>
+                <th class="min-w-64 px-4 py-2.5 font-semibold">{{ t('admin.guide.iptvMapping') }}</th>
               </tr>
             </thead>
-            <tbody>
-              <tr v-for="channel in sortedChannels" :key="channel.id" class="border-b border-white/[0.06] last:border-0">
-                <td class="px-3 py-3">
-                  <div class="flex items-center gap-2">
-                    <img v-if="channel.icon" :src="channel.icon" alt="" class="size-8 rounded bg-white/5 object-contain p-1" loading="lazy" />
+            <tbody class="divide-y divide-flixer-border/40">
+              <tr v-for="channel in sortedChannels" :key="channel.id" class="transition hover:bg-white/[0.02]">
+                <td class="px-4 py-2.5">
+                  <div class="flex items-center gap-2.5">
+                    <img v-if="channel.icon" :src="channel.icon" alt="" class="size-8 rounded-lg bg-white/5 object-contain p-1" loading="lazy" />
                     <div class="min-w-0">
-                      <p class="truncate font-medium text-white">{{ channel.name }}</p>
-                      <p class="truncate text-xs text-flixer-muted">{{ channel.id }}</p>
+                      <p class="truncate font-semibold text-flixer-text">{{ channel.name }}</p>
+                      <p class="truncate font-mono text-[11px] text-flixer-muted">{{ channel.id }}</p>
                     </div>
                   </div>
                 </td>
-                <td class="px-3 py-3 text-xs text-flixer-muted">{{ channel.sourceName }}</td>
-                <td class="px-3 py-3"><UiCheckbox v-model="channelDrafts[channel.id].enabled" :aria-label="t('admin.guide.enableChannel', { channel: channel.name })" /></td>
-                <td class="px-3 py-3"><Input :model-value="String(channelDrafts[channel.id].sortOrder)" type="number" min="0" class="h-9 w-20 rounded border border-white/10 bg-flixer-surface px-2 text-sm text-white" :aria-label="t('admin.guide.channelOrder', { channel: channel.name })" @update:model-value="channelDrafts[channel.id].sortOrder = Number($event)" /></td>
-                <td class="px-3 py-3">
+                <td class="px-3 py-2.5 text-xs text-flixer-muted">{{ channel.sourceName }}</td>
+                <td class="px-3 py-2.5"><UiCheckbox v-model="channelDrafts[channel.id].enabled" :aria-label="t('admin.guide.enableChannel', { channel: channel.name })" /></td>
+                <td class="px-3 py-2.5"><Input :model-value="String(channelDrafts[channel.id].sortOrder)" type="number" min="0" class="h-9 w-20 rounded-lg border border-flixer-border/80 bg-flixer-surface/60 px-2.5 font-mono text-xs text-flixer-text outline-none focus:border-flixer-accent/60" :aria-label="t('admin.guide.channelOrder', { channel: channel.name })" @update:model-value="channelDrafts[channel.id].sortOrder = Number($event)" /></td>
+                <td class="px-4 py-2.5">
                   <UiSelect
                     :model-value="channelDrafts[channel.id].iptvChannelId ?? ''"
                     :aria-label="t('admin.guide.mapChannel', { channel: channel.name })"
@@ -287,24 +286,20 @@ onMounted(() => void load())
             </tbody>
           </table>
         </div>
-        <p v-else class="rounded border border-white/10 p-4 text-sm text-flixer-muted">{{ t('admin.guide.noChannels') }}</p>
-      </section>
+        <p v-else class="rounded-xl border border-dashed border-flixer-border/70 p-6 text-center text-xs text-flixer-muted">{{ t('admin.guide.noChannels') }}</p>
+      </AdminSection>
 
-      <section class="admin-card space-y-4 p-5 sm:p-6">
-        <div>
-          <h2 class="text-lg font-semibold text-white">{{ t('admin.guide.settingsTitle') }}</h2>
-          <p class="mt-1 text-sm text-flixer-muted">{{ t('admin.guide.settingsDescription') }}</p>
-        </div>
-        <form class="flex flex-wrap items-end gap-3" @submit.prevent="saveSettings">
-          <label class="space-y-1 text-xs text-flixer-muted">
+      <AdminSection :title="t('admin.guide.settingsTitle')" :description="t('admin.guide.settingsDescription')" icon="lucide:sliders-horizontal">
+        <form class="flex flex-wrap items-end gap-3 rounded-xl border border-flixer-border/70 bg-flixer-background/40 p-4" @submit.prevent="saveSettings">
+          <label class="space-y-1 text-xs font-medium text-flixer-muted">
             <span>{{ t('admin.guide.regionalThreshold') }}</span>
-            <Input :model-value="String(regionalMergeThresholdPercent)" type="number" min="1" max="100" required class="h-10 w-32 rounded border border-white/10 bg-flixer-surface px-3 text-sm text-white" @update:model-value="regionalMergeThresholdPercent = Number($event)" />
+            <Input :model-value="String(regionalMergeThresholdPercent)" type="number" min="1" max="100" required class="h-10 w-32 rounded-lg border border-flixer-border/80 bg-flixer-surface/60 px-3 font-mono text-sm text-flixer-text outline-none focus:border-flixer-accent/60" @update:model-value="regionalMergeThresholdPercent = Number($event)" />
           </label>
           <span class="pb-2 text-sm text-flixer-muted">%</span>
           <UiButton type="submit" variant="primary" size="sm" :disabled="busyAction !== ''">{{ busyAction === 'settings' ? t('admin.guide.saving') : t('admin.guide.saveSettings') }}</UiButton>
         </form>
-        <p v-if="settingsSaveError" role="alert" class="text-sm text-red-300">{{ settingsSaveError }}</p>
-      </section>
+        <p v-if="settingsSaveError" role="alert" class="mt-3 text-xs text-red-300">{{ settingsSaveError }}</p>
+      </AdminSection>
     </div>
 
     <UiButton v-if="loadError" type="button" variant="secondary" size="sm" @click="load">{{ t('admin.guide.retry') }}</UiButton>
