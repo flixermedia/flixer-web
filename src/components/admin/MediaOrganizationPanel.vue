@@ -2,7 +2,6 @@
 import { openModal } from "@kolirt/vue-modal";
 import { Input } from "@ui-sdk/vue/input";
 import { computed, onMounted, ref, watch } from "vue";
-import AdminSection from "./AdminSection.vue";
 import PasswordPromptModal from "../ui/PasswordPromptModal.vue";
 import UiButton from "../ui/UiButton.vue";
 import UiCheckbox from "../ui/UiCheckbox.vue";
@@ -24,10 +23,11 @@ const reconciling = ref(false);
 const selectedPlanId = ref("");
 const loading = ref(true);
 const busy = ref(false);
+const advancedOpen = ref(false);
 const passwordPromptOpen = ref(false);
 const error = ref("");
 const visibleMoves = computed(() => plan.value?.moves.slice(0, 200) ?? []);
-const inputClass = "min-w-0 w-full rounded border border-flixer-border bg-flixer-background px-3 py-2 font-mono text-sm text-flixer-text";
+const inputClass = "min-w-0 w-full rounded-lg border border-flixer-border/80 bg-flixer-surface/60 px-3 py-2 font-mono text-xs text-flixer-text outline-none transition focus:border-flixer-accent/60";
 
 function displayError(cause: unknown) {
 	if (typeof cause === "object" && cause !== null && "response" in cause) {
@@ -249,60 +249,106 @@ onMounted(() => void load());
 </script>
 
 <template>
-	<AdminSection title="Media organization" description="Preview file moves for a library. Existing media mounts remain read-only unless the deployment is explicitly changed.">
-		<template #actions>
-			<label class="flex items-center gap-2 text-xs text-flixer-muted">
-				Library
-				<UiSelect
-					v-model="libraryId"
-					:disabled="loading || busy"
-					:options="libraries.map((library) => ({ value: library.id, label: library.name }))"
-				/>
-			</label>
-		</template>
-		<p v-if="error" role="alert" class="mb-3 text-sm text-red-300">{{ error }}</p>
-		<div class="mb-4 grid gap-3 sm:grid-cols-2">
-			<UiCheckbox
-				v-model="organizationWritesEnabled"
-				label="Allow organization writes"
-				description="Required to execute or roll back file moves for this library."
-				:disabled="busy || loading"
-			/>
-			<UiCheckbox
-				v-model="nfoWritesEnabled"
-				label="Write NFO corrections on save"
-				description="Updates or creates sidecar NFO files when an admin saves media metadata."
-				:disabled="busy || loading"
-			/>
-		</div>
-		<div class="mb-4 flex flex-wrap items-center gap-3">
-			<UiButton type="button" variant="outline" size="xs" :disabled="busy || loading" @click="saveWritePermissions">Save write permissions</UiButton>
-			<p class="text-xs text-amber-200">A writable host or share mount is still required. Writes are disabled by default.</p>
+	<section class="admin-card flex flex-col rounded-xl p-5">
+		<div class="flex flex-wrap items-start justify-between gap-3">
+			<div class="flex min-w-0 items-start gap-3">
+				<span class="mt-0.5 flex size-8 shrink-0 items-center justify-center rounded-lg bg-flixer-primary/15 text-flixer-accent ring-1 ring-flixer-accent/20">
+					<Icon icon="lucide:folder-git-2" class="size-4" aria-hidden="true" />
+				</span>
+				<div class="min-w-0">
+					<div class="flex flex-wrap items-center gap-2">
+						<h2 class="truncate text-[15px] font-semibold tracking-tight text-flixer-text">Media organization</h2>
+						<span class="rounded-full border border-flixer-accent/40 bg-flixer-primary/15 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wider text-flixer-accent">
+							Early Access
+						</span>
+					</div>
+					<p class="mt-0.5 text-xs leading-5 text-flixer-muted">
+						Advanced tool to preview file moves for a library. Existing media mounts remain read-only unless the deployment is explicitly changed.
+					</p>
+				</div>
+			</div>
+
+			<div class="flex shrink-0 flex-wrap items-center gap-2">
+				<UiButton
+					type="button"
+					variant="outline"
+					size="xs"
+					:aria-expanded="advancedOpen"
+					@click="advancedOpen = !advancedOpen"
+				>
+					<span>{{ advancedOpen ? "Hide advanced" : "Open advanced" }}</span>
+					<Icon icon="lucide:chevron-down" class="size-3.5 transition-transform" :class="advancedOpen && 'rotate-180'" aria-hidden="true" />
+				</UiButton>
+			</div>
 		</div>
 
-		<div class="grid gap-3 md:grid-cols-2">
-			<label class="flex min-w-0 flex-col gap-1 text-xs text-flixer-muted">
-				Movies
-				<Input v-model="templates.movie" :class="inputClass" aria-label="Movie path template" />
-			</label>
-			<label class="flex min-w-0 flex-col gap-1 text-xs text-flixer-muted">
-				Series folder
-				<Input v-model="templates.series" :class="inputClass" aria-label="Series path template" />
-			</label>
-			<label class="flex min-w-0 flex-col gap-1 text-xs text-flixer-muted">
-				Episodes
-				<Input v-model="templates.episode" :class="inputClass" aria-label="Episode path template" />
-			</label>
-			<label class="flex min-w-0 flex-col gap-1 text-xs text-flixer-muted">
-				Music tracks
-				<Input v-model="templates.music" :class="inputClass" aria-label="Music path template" />
-			</label>
-		</div>
-		<p class="mt-2 text-xs text-flixer-muted">Placeholders: movie {title}, {year}, {filename}; series {seriesTitle}, {seriesYear}; episode {season}, {episode}, {filename}; music {artist}, {album}, {year}, {trackNumber}, {title}, {extension}. File templates must include {filename}, except music may compose a name from {title} and {extension}.</p>
+		<div
+			class="grid transition-[grid-template-rows,opacity] duration-250 ease-out motion-reduce:transition-none"
+			:class="advancedOpen ? 'mt-4 grid-rows-[1fr] border-t border-flixer-border/50 pt-4 opacity-100' : 'grid-rows-[0fr] opacity-0'"
+			:inert="!advancedOpen"
+		>
+		<div class="min-h-0 overflow-hidden flex flex-col gap-4">
+			<div class="flex flex-wrap items-center justify-between gap-3">
+				<span class="text-xs font-semibold uppercase tracking-wider text-flixer-muted">Target library</span>
+				<label class="flex items-center gap-2 text-xs text-flixer-muted">
+					Library
+					<UiSelect
+						v-model="libraryId"
+						:disabled="loading || busy"
+						:options="libraries.map((library) => ({ value: library.id, label: library.name }))"
+					/>
+				</label>
+			</div>
+			<p v-if="error" role="alert" class="rounded-lg border border-red-400/30 bg-red-500/10 px-3 py-2 text-xs text-red-200">{{ error }}</p>
 
-		<div class="mt-4 flex flex-wrap gap-2">
-			<UiButton type="button" variant="secondary" size="sm" :disabled="busy || loading" @click="saveTemplates">Save templates</UiButton>
-			<UiButton type="button" variant="primary" size="sm" :disabled="busy || loading" @click="createPlan">Create preview</UiButton>
+		<div class="flex flex-col gap-4">
+			<div class="rounded-xl border border-flixer-border/70 bg-flixer-background/40 p-4">
+				<div class="grid gap-3 sm:grid-cols-2">
+					<UiCheckbox
+						v-model="organizationWritesEnabled"
+						label="Allow organization writes"
+						description="Required to execute or roll back file moves for this library."
+						:disabled="busy || loading"
+					/>
+					<UiCheckbox
+						v-model="nfoWritesEnabled"
+						label="Write NFO corrections on save"
+						description="Updates or creates sidecar NFO files when an admin saves media metadata."
+						:disabled="busy || loading"
+					/>
+				</div>
+				<div class="mt-3 flex flex-wrap items-center gap-3 border-t border-flixer-border/40 pt-3">
+					<UiButton type="button" variant="outline" size="xs" :disabled="busy || loading" @click="saveWritePermissions">Save write permissions</UiButton>
+					<p class="text-xs text-amber-200/90">A writable host or share mount is still required. Writes are disabled by default.</p>
+				</div>
+			</div>
+
+			<div class="rounded-xl border border-flixer-border/70 bg-flixer-background/40 p-4">
+				<div class="grid gap-3 md:grid-cols-2">
+					<label class="flex min-w-0 flex-col gap-1.5 text-xs font-medium text-flixer-muted">
+						Movies
+						<Input v-model="templates.movie" :class="inputClass" aria-label="Movie path template" />
+					</label>
+					<label class="flex min-w-0 flex-col gap-1.5 text-xs font-medium text-flixer-muted">
+						Series folder
+						<Input v-model="templates.series" :class="inputClass" aria-label="Series path template" />
+					</label>
+					<label class="flex min-w-0 flex-col gap-1.5 text-xs font-medium text-flixer-muted">
+						Episodes
+						<Input v-model="templates.episode" :class="inputClass" aria-label="Episode path template" />
+					</label>
+					<label class="flex min-w-0 flex-col gap-1.5 text-xs font-medium text-flixer-muted">
+						Music tracks
+						<Input v-model="templates.music" :class="inputClass" aria-label="Music path template" />
+					</label>
+				</div>
+				<p class="mt-3 text-xs leading-5 text-flixer-muted">Placeholders: movie {title}, {year}, {filename}; series {seriesTitle}, {seriesYear}; episode {season}, {episode}, {filename}; music {artist}, {album}, {year}, {trackNumber}, {title}, {extension}. File templates must include {filename}, except music may compose a name from {title} and {extension}.</p>
+
+				<div class="mt-3 flex flex-wrap gap-2 border-t border-flixer-border/40 pt-3">
+					<UiButton type="button" variant="secondary" size="sm" :disabled="busy || loading" @click="saveTemplates">Save templates</UiButton>
+					<UiButton type="button" variant="primary" size="sm" :disabled="busy || loading" @click="createPlan">Create preview</UiButton>
+				</div>
+			</div>
 		</div>
 
 		<div v-if="settings?.plans.length" class="mt-6 border-t border-flixer-border pt-4">
@@ -342,7 +388,7 @@ onMounted(() => void load());
 				</div>
 			</div>
 			<p v-if="plan.error" role="alert" class="mt-2 break-words text-sm text-red-300">{{ plan.error }}</p>
-			<div class="mt-3 max-h-96 overflow-auto rounded border border-flixer-border">
+			<div class="mt-3 max-h-96 overflow-auto rounded-xl border border-flixer-border/70 bg-flixer-background/40">
 				<table class="w-full min-w-[42rem] border-collapse text-left text-xs">
 					<thead class="sticky top-0 bg-flixer-background text-flixer-muted">
 						<tr>
@@ -373,5 +419,7 @@ onMounted(() => void load());
 				<li v-for="event in plan.audit" :key="event.id" class="py-1">{{ event.createdAt }} · {{ event.action }}</li>
 			</ol>
 		</div>
-	</AdminSection>
+		</div>
+		</div>
+	</section>
 </template>

@@ -26,6 +26,7 @@ const supportedProtocols = ref<NetworkShareProtocol[]>(['smb', 'nfs', 'webdav', 
 const supported = computed(() => supportedProtocols.value.length > 0)
 
 const TONES = { connected: 'good', connecting: 'warn', error: 'bad' } as const
+const PROTOCOL_ICONS = { smb: 'lucide:server', nfs: 'lucide:hard-drive', webdav: 'lucide:globe', s3: 'lucide:database' } as const
 
 async function load() {
   try {
@@ -105,32 +106,45 @@ watch(live.data, (value) => {
 </script>
 
 <template>
-  <AdminSection v-if="supported || shares.length > 0" :title="t('admin.networkShares.title')" :description="t('admin.networkShares.description')">
+  <AdminSection v-if="supported || shares.length > 0" :title="t('admin.networkShares.title')" :description="t('admin.networkShares.description')" icon="lucide:hard-drive">
     <template #actions>
-      <UiButton v-if="supported" type="button" variant="primary" size="xs" @click="openForm(null)">{{ t('admin.networkShares.add') }}</UiButton>
+      <UiButton v-if="supported" type="button" variant="primary" size="xs" @click="openForm(null)">
+        <Icon icon="lucide:plus" class="size-3.5" aria-hidden="true" />
+        <span>{{ t('admin.networkShares.add') }}</span>
+      </UiButton>
     </template>
 
-    <p v-if="error" role="alert" class="mb-3 text-sm text-red-300">{{ error }}</p>
+    <p v-if="error" role="alert" class="mb-3 rounded-lg border border-red-400/30 bg-red-500/10 px-3 py-2 text-xs text-red-200">{{ error }}</p>
 
     <AdminSkeleton v-if="loading && shares.length === 0" variant="cards" />
     <ul v-else class="flex flex-col gap-3">
-      <li v-for="share in shares" :key="share.id" class="rounded border border-flixer-border bg-flixer-background/60 p-4">
-        <div class="flex flex-wrap items-start justify-between gap-3">
-          <div class="min-w-0">
-            <p class="text-sm font-semibold">
-              {{ share.name }} <StatusPill :tone="TONES[share.status]" class="ml-2">{{ t(`admin.networkShares.status.${share.status}`) }}</StatusPill>
-            </p>
-            <p class="mt-1 truncate font-mono text-xs text-flixer-muted">{{ share.protocol.toUpperCase() }} · {{ share.host }} / {{ share.share }}</p>
+      <li
+        v-for="share in shares"
+        :key="share.id"
+        class="rounded-xl border border-flixer-border/70 bg-flixer-background/40 p-4 transition hover:border-flixer-accent/40"
+      >
+        <div class="flex flex-wrap items-center justify-between gap-3">
+          <div class="flex min-w-0 items-center gap-3">
+            <span class="flex size-9 shrink-0 items-center justify-center rounded-lg bg-flixer-primary/15 text-flixer-accent ring-1 ring-flixer-accent/20">
+              <Icon :icon="PROTOCOL_ICONS[share.protocol]" class="size-4" aria-hidden="true" />
+            </span>
+            <div class="min-w-0">
+              <div class="flex flex-wrap items-center gap-2">
+                <p class="truncate text-sm font-semibold text-flixer-text">{{ share.name }}</p>
+                <StatusPill :tone="TONES[share.status]">{{ t(`admin.networkShares.status.${share.status}`) }}</StatusPill>
+              </div>
+              <p class="mt-0.5 truncate font-mono text-xs text-flixer-muted">{{ share.protocol.toUpperCase() }} · {{ share.host }} / {{ share.share }}</p>
+            </div>
           </div>
-          <div class="flex items-center gap-2">
+          <div class="flex flex-wrap items-center gap-2">
             <UiButton type="button" variant="secondary" size="xs" :disabled="busyId === share.id" @click="reconnect(share)">{{ t('admin.networkShares.reconnect') }}</UiButton>
             <UiButton type="button" variant="secondary" size="xs" :disabled="busyId === share.id" @click="openForm(share)">{{ t('admin.networkShares.manage') }}</UiButton>
             <UiButton type="button" variant="danger" size="xs" :disabled="busyId === share.id" @click="remove(share)">{{ t('admin.networkShares.delete') }}</UiButton>
           </div>
         </div>
-        <p v-if="share.status === 'error' && share.error" class="mt-2 text-xs text-red-300">{{ share.error }}</p>
+        <p v-if="share.status === 'error' && share.error" class="mt-2.5 rounded-lg border border-red-400/20 bg-red-500/10 px-3 py-1.5 text-xs text-red-200">{{ share.error }}</p>
       </li>
-      <li v-if="!loading && shares.length === 0 && !error" class="rounded border border-dashed border-flixer-border p-6 text-center text-sm text-flixer-muted">{{ t('admin.networkShares.empty') }}</li>
+      <li v-if="!loading && shares.length === 0 && !error" class="rounded-xl border border-dashed border-flixer-border/70 p-6 text-center text-xs text-flixer-muted">{{ t('admin.networkShares.empty') }}</li>
     </ul>
   </AdminSection>
 </template>

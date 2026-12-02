@@ -28,6 +28,14 @@ const scans = ref<Record<string, IndexerScan>>({});
 const indexerReachable = ref(true);
 const scanningId = ref<string | null>(null);
 
+const LIBRARY_ICONS: Record<MediaLibrary["type"], string> = {
+	movies: "lucide:film",
+	tvshows: "lucide:tv",
+	music: "lucide:music",
+	homevideos: "lucide:video",
+	mixed: "lucide:folders",
+};
+
 function isRunning(scan?: IndexerScan) {
 	return scan?.state === "scanning" || scan?.state === "indexing";
 }
@@ -176,22 +184,39 @@ watch(live.data, (status) => {
 <template>
 	<div class="flex flex-col gap-6">
 		<NetworkSharesSection @changed="load" />
-		<AdminSection :title="t('admin.libraries.title')" :description="t('admin.libraries.description')">
+		<AdminSection :title="t('admin.libraries.title')" :description="t('admin.libraries.description')" icon="lucide:folder-heart">
 			<template #actions>
-				<UiButton variant="primary" size="xs" @click="openForm(null)">{{ t("admin.libraries.addLibrary") }}</UiButton>
+				<UiButton variant="primary" size="xs" @click="openForm(null)">
+					<Icon icon="lucide:plus" class="size-3.5" aria-hidden="true" />
+					<span>{{ t("admin.libraries.addLibrary") }}</span>
+				</UiButton>
 			</template>
 
-			<p v-if="error" role="alert" class="mb-3 text-sm text-red-300">{{ error }}</p>
-			<p v-if="!indexerReachable" class="mb-3 text-sm text-amber-300">{{ t("admin.libraries.indexerOffline") }}</p>
+			<p v-if="error" role="alert" class="mb-3 rounded-lg border border-red-400/30 bg-red-500/10 px-3 py-2 text-xs text-red-200">{{ error }}</p>
+			<p v-if="!indexerReachable" class="mb-3 rounded-lg border border-amber-400/30 bg-amber-500/10 px-3 py-2 text-xs text-amber-200">{{ t("admin.libraries.indexerOffline") }}</p>
 
 			<AdminSkeleton v-if="loading && libraries.length === 0" variant="cards" />
 			<ul v-else class="flex flex-col gap-3">
-				<li v-for="lib in libraries" :key="lib.id" class="rounded border border-flixer-border bg-flixer-background/60 p-4">
+				<li
+					v-for="lib in libraries"
+					:key="lib.id"
+					class="rounded-xl border border-flixer-border/70 bg-flixer-background/40 p-4 transition hover:border-flixer-accent/40"
+				>
 					<div class="flex flex-wrap items-start justify-between gap-3">
-						<p class="text-sm font-semibold">
-							{{ lib.name }} <StatusPill tone="accent" class="ml-2">{{ t(`admin.libraries.types.${lib.type}`) }}</StatusPill>
-						</p>
-						<div class="flex flex-wrap items-center gap-2">
+						<div class="flex min-w-0 items-center gap-3">
+							<span class="flex size-9 shrink-0 items-center justify-center rounded-lg bg-flixer-primary/15 text-flixer-accent ring-1 ring-flixer-accent/20">
+								<Icon :icon="LIBRARY_ICONS[lib.type] ?? 'lucide:folder'" class="size-4" aria-hidden="true" />
+							</span>
+							<div class="min-w-0">
+								<div class="flex flex-wrap items-center gap-2">
+									<p class="truncate text-sm font-semibold text-flixer-text">{{ lib.name }}</p>
+									<StatusPill tone="accent">{{ t(`admin.libraries.types.${lib.type}`) }}</StatusPill>
+								</div>
+								<p class="mt-0.5 text-xs text-flixer-muted">{{ t("admin.dashboard.itemCount", { count: lib.folders.length }) }}</p>
+							</div>
+						</div>
+
+						<div class="flex flex-wrap items-center gap-1.5">
 							<UiButton variant="primary" size="xs" :disabled="!indexerReachable || scanningId === lib.id || isRunning(scans[lib.id])" @click="scan(lib, false)">{{ t("admin.libraries.scan") }}</UiButton>
 							<UiButton variant="secondary" size="xs" :disabled="!indexerReachable || scanningId === lib.id || isRunning(scans[lib.id])" @click="openFolderScan(lib)">{{ t("admin.libraries.scanFolders") }}</UiButton>
 							<UiButton variant="secondary" size="xs" :disabled="!indexerReachable || scanningId === lib.id || isRunning(scans[lib.id])" @click="openRescan(lib)">{{ t("admin.libraries.rescan") }}</UiButton>
@@ -200,25 +225,30 @@ watch(live.data, (status) => {
 							<UiButton variant="danger" size="xs" :disabled="deletingId === lib.id" @click="remove(lib)">{{ t("admin.libraries.deleteLibrary") }}</UiButton>
 						</div>
 					</div>
-					<div v-if="scans[lib.id]" class="mt-3" role="status">
-						<div class="flex items-center justify-between text-xs text-flixer-muted">
-							<span :class="scans[lib.id].state === 'failed' ? 'text-red-300' : ''"
-								>{{ scanLabel(scans[lib.id]) }}<template v-if="scans[lib.id].failed > 0"> · {{ t("admin.libraries.scanFailedItems", { failed: scans[lib.id].failed }) }}</template></span
-							>
-							<span v-if="isRunning(scans[lib.id])">{{ scanPercent(scans[lib.id]) }}%</span>
+
+					<div v-if="scans[lib.id]" class="mt-3 rounded-lg border border-flixer-border/60 bg-flixer-surface/60 px-3 py-2" role="status">
+						<div class="flex items-center justify-between gap-2 text-xs text-flixer-muted">
+							<span :class="scans[lib.id].state === 'failed' ? 'text-red-300' : ''">
+								{{ scanLabel(scans[lib.id]) }}<template v-if="scans[lib.id].failed > 0"> · {{ t("admin.libraries.scanFailedItems", { failed: scans[lib.id].failed }) }}</template>
+							</span>
+							<span v-if="isRunning(scans[lib.id])" class="font-mono font-semibold tabular-nums text-flixer-accent">{{ scanPercent(scans[lib.id]) }}%</span>
 						</div>
-						<div v-if="isRunning(scans[lib.id])" class="mt-1 h-1.5 overflow-hidden rounded bg-white/10">
-							<div class="h-full bg-flixer-primary transition-all" :style="{ width: `${scanPercent(scans[lib.id])}%` }"></div>
+						<div v-if="isRunning(scans[lib.id])" class="mt-1.5 h-1.5 overflow-hidden rounded-full bg-white/10">
+							<div class="h-full rounded-full bg-linear-to-r from-flixer-primary to-flixer-cyan transition-all" :style="{ width: `${scanPercent(scans[lib.id])}%` }"></div>
 						</div>
 					</div>
-					<ul class="mt-3 grid gap-1">
-						<li v-for="folder in lib.folders" :key="`${folder.rootId}/${folder.path}`" class="flex items-center gap-2 text-xs">
-							<span class="truncate font-mono text-flixer-muted">{{ folder.location }}</span>
+
+					<ul class="mt-3 divide-y divide-flixer-border/40 rounded-lg border border-flixer-border/50 bg-flixer-surface/40 px-3">
+						<li v-for="folder in lib.folders" :key="`${folder.rootId}/${folder.path}`" class="flex items-center justify-between gap-2 py-1.5 text-xs">
+							<span class="flex min-w-0 items-center gap-2">
+								<Icon icon="lucide:folder" class="size-3.5 shrink-0 text-flixer-muted" aria-hidden="true" />
+								<span class="truncate font-mono text-flixer-muted">{{ folder.location }}</span>
+							</span>
 							<StatusPill v-if="!folder.available" tone="bad">{{ t("admin.libraries.unavailable") }}</StatusPill>
 						</li>
 					</ul>
 				</li>
-				<li v-if="!loading && libraries.length === 0 && !error" class="rounded border border-dashed border-flixer-border p-6 text-center text-sm text-flixer-muted">{{ t("admin.libraries.empty") }}</li>
+				<li v-if="!loading && libraries.length === 0 && !error" class="rounded-xl border border-dashed border-flixer-border/70 p-6 text-center text-xs text-flixer-muted">{{ t("admin.libraries.empty") }}</li>
 			</ul>
 		</AdminSection>
 		<MediaOrganizationPanel v-if="libraries.length" :libraries="libraries" />
