@@ -24,23 +24,25 @@ export function initializeTvViewport(): void {
 }
 
 export function initializeTvZoomControls(): () => void {
+	let active = true;
 	const onKeydown = (event: KeyboardEvent) => {
-		if (!isTvMode.value || !(event.ctrlKey || event.metaKey) || event.altKey) return;
+		if (!active || !isTvMode.value || !(event.ctrlKey || event.metaKey) || event.altKey) return;
 		if (["+", "=", "-", "_", "0", "Add", "Subtract"].includes(event.key) || ["NumpadAdd", "NumpadSubtract", "Numpad0"].includes(event.code)) {
 			event.preventDefault();
 		}
 	};
 	const onWheel = (event: WheelEvent) => {
-		if (isTvMode.value && (event.ctrlKey || event.metaKey)) event.preventDefault();
+		if (active && isTvMode.value && (event.ctrlKey || event.metaKey)) event.preventDefault();
 	};
 	const onGesture = (event: Event) => {
-		if (isTvMode.value) event.preventDefault();
+		if (active && isTvMode.value) event.preventDefault();
 	};
 	window.addEventListener("keydown", onKeydown, true);
 	window.addEventListener("wheel", onWheel, { passive: false, capture: true });
 	window.addEventListener("gesturestart", onGesture, { passive: false, capture: true });
 	window.addEventListener("gesturechange", onGesture, { passive: false, capture: true });
 	return () => {
+		active = false;
 		window.removeEventListener("keydown", onKeydown, true);
 		window.removeEventListener("wheel", onWheel, true);
 		window.removeEventListener("gesturestart", onGesture, true);
