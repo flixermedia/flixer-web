@@ -235,7 +235,31 @@ export async function stopAdminScheduledTask(id: string): Promise<void> {
   await apiRequest({ method: 'POST', url: `/admin/scheduled-tasks/${encodeURIComponent(id)}/stop` })
 }
 
-export async function listStreamSessions(): Promise<StreamSessionList> {
+export interface StreamerGpuDevice {
+  index: number
+  name: string
+  vendor: string
+  utilizationPct?: number
+  encoderPct?: number
+  decoderPct?: number
+  memoryUsedMb?: number
+  memoryTotalMb?: number
+  temperatureC?: number
+}
+
+export interface StreamerGpuStatus {
+  hwAccel: string
+  enabled: boolean
+  available: boolean
+  reason?: string
+  devices: StreamerGpuDevice[]
+}
+
+export type StreamerWithGpu = AdminOverview['server']['streamer'] & {
+  gpu?: StreamerGpuStatus
+}
+
+export async function listStreamSessions(): Promise<StreamSessionList & { gpu?: StreamerGpuStatus }> {
   const response = await api.get<StreamSessionList>('/admin/streams')
   return response.data
 }

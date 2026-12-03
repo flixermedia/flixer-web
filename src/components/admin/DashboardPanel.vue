@@ -16,6 +16,7 @@ import ViewingAnalyticsWidget from './dashboard/ViewingAnalyticsWidget.vue'
 import AddWidgetModal from './AddWidgetModal.vue'
 import BackupsWidget from './dashboard/BackupsWidget.vue'
 import ContentMixWidget from './dashboard/ContentMixWidget.vue'
+import GpuWidget from './dashboard/GpuWidget.vue'
 import InvitesWidget from './dashboard/InvitesWidget.vue'
 import IssuesWidget from './dashboard/IssuesWidget.vue'
 import LibrariesWidget from './dashboard/LibrariesWidget.vue'
@@ -80,7 +81,7 @@ const orderOf = computed(() => new Map([...layout.value].sort((a, b) => a.y - b.
 const rows = computed(() => rowCount(layout.value) + (editing.value ? EXTRA_ROWS : 0))
 const changed = computed(() => !sameGrid(draft.value, saved.value))
 
-const COMPONENTS = { stats: StatsWidget, server: ServerWidget, storage: StorageWidget, activity: ActivityWidget, uptime: UptimeWidget, transcoding: TranscodingWidget, libraries: LibrariesWidget, 'content-mix': ContentMixWidget, services: ServicesWidget } as const
+const COMPONENTS = { stats: StatsWidget, server: ServerWidget, storage: StorageWidget, activity: ActivityWidget, uptime: UptimeWidget, transcoding: TranscodingWidget, gpu: GpuWidget, libraries: LibrariesWidget, 'content-mix': ContentMixWidget, services: ServicesWidget } as const
 const STANDALONE = {
   queues: QueuesWidget,
   updates: UpdatesWidget,

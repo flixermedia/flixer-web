@@ -12,6 +12,7 @@ export const WIDGET_CATALOG = [
   { id: 'uptime', category: 'overview', w: 1, h: 2, keywords: ['version', 'running', 'time', 'node'] },
   { id: 'streams', category: 'streaming', w: 3, h: 4, keywords: ['sessions', 'playback', 'cancel', 'transcode'] },
   { id: 'transcoding', category: 'streaming', w: 1, h: 2, keywords: ['ffmpeg', 'slots', 'load', 'encode'] },
+  { id: 'gpu', category: 'streaming', w: 1, h: 2, keywords: ['gpu', 'nvenc', 'vaapi', 'qsv', 'amf', 'vram', 'hardware', 'encode'] },
   { id: 'libraries', category: 'libraries', w: 1, h: 3, keywords: ['folders', 'items', 'size'] },
   { id: 'content-mix', category: 'libraries', w: 2, h: 3, keywords: ['movies', 'series', 'music', 'distribution', 'chart'] },
   { id: 'queues', category: 'libraries', w: 1, h: 2, keywords: ['indexer', 'workers', 'tasks', 'failed', 'pending'] },
