@@ -76,6 +76,7 @@ async function handleStationClick(station: RadioStationSummary) {
           {{ title }}
         </h2>
         <span
+          v-if="!gutter"
           class="rounded border border-flixer-border/80 bg-flixer-surface px-2 py-0.5 text-xs font-medium tabular-nums text-flixer-muted"
         >
           {{ filteredStations.length }}
