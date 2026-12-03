@@ -1351,12 +1351,16 @@ onBeforeUnmount(() => {
         <Icon icon="lucide:list-video" class="size-6" aria-hidden="true" />
       </Button>
       <Button v-if="cropAllowed" type="button"
-        class="h-auto shrink-0 rounded border-0 bg-transparent px-2 py-1 text-xs font-semibold text-white hover:bg-white/15 disabled:opacity-60"
-        :class="showQueue ? '' : 'ml-auto'" :disabled="cropUnavailable" :aria-pressed="cropEnabled"
-        :title="cropUnavailable ? t('player.cropUnavailable') : t('player.cropBars')"
+        class="grid size-9 shrink-0 place-items-center rounded border-0 p-0 transition hover:bg-white/15 focus-visible:outline-2 focus-visible:outline-flixer-accent disabled:opacity-40"
+        :class="[
+          showQueue && !mini && !live && !standalone ? '' : 'ml-auto',
+          cropEnabled && !cropUnavailable ? 'bg-white/15 text-flixer-accent' : 'bg-transparent text-white/90 hover:text-white',
+        ]"
+        :disabled="cropUnavailable" :aria-pressed="cropEnabled"
+        :aria-label="cropUnavailable ? t('player.cropUnavailable') : `${t('player.cropBars')}: ${cropEnabled ? t('player.cropOn') : t('player.cropOff')}`"
+        :title="cropUnavailable ? t('player.cropUnavailable') : `${t('player.cropBars')}: ${cropEnabled ? t('player.cropOn') : t('player.cropOff')}`"
         @click="cropEnabled = !cropEnabled">
-        {{ cropUnavailable ? t('player.cropUnavailable') : `${t('player.cropBars')}: ${cropEnabled ? t('player.cropOn')
-          : t('player.cropOff')}` }}
+        <Icon icon="lucide:crop" class="size-5" aria-hidden="true" />
       </Button>
     </div>
 
