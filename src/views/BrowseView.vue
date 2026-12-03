@@ -13,6 +13,7 @@ import CardGridSkeleton from '../components/ui/CardGridSkeleton.vue'
 import PersonAvatar from '../components/ui/PersonAvatar.vue'
 import Skeleton from '../components/ui/Skeleton.vue'
 import MobileTabBar from '../components/home/MobileTabBar.vue'
+import RadioStationsSection from '../components/radio/RadioStationsSection.vue'
 import { getMobileTabs } from '../composables/homeNav'
 import { notify } from '../composables/notify'
 import { useInfiniteScroll } from '../composables/useInfiniteScroll'
@@ -355,6 +356,8 @@ onBeforeUnmount(() => {
         </div>
       </div>
 
+      <RadioStationsSection v-if="kind === 'music'" :gutter="false" class="mt-6 border-b border-flixer-border/40 pb-6" />
+
       <div v-if="filtersOpen && kind !== 'music'" id="browse-filters"
         class="mt-4 rounded border border-flixer-border/80 bg-flixer-surface/65 p-4 sm:p-5">
         <div class="mb-4 flex flex-wrap items-center justify-between gap-3 border-b border-flixer-border/50 pb-3">
@@ -531,6 +534,17 @@ onBeforeUnmount(() => {
       </div>
 
       <div class="mt-6" aria-live="polite">
+        <div v-if="kind === 'music'" class="mb-3 flex items-center gap-2.5">
+          <h2 class="text-lg font-semibold tracking-tight text-flixer-text">
+            {{ showingArtists ? t('browse.artists') : t('browse.albums') }}
+          </h2>
+          <span
+            v-if="!isLoading && total > 0"
+            class="rounded border border-flixer-border/80 bg-flixer-surface px-2 py-0.5 text-xs font-medium tabular-nums text-flixer-muted"
+          >
+            {{ total.toLocaleString() }}
+          </span>
+        </div>
         <p v-if="failed" class="text-sm text-red-400" role="alert">{{ t('browse.error') }}</p>
         <CardGridSkeleton v-else-if="isLoading && itemCount === 0" :square="kind === 'music'" />
         <p v-else-if="itemCount === 0" class="text-sm text-flixer-muted">{{ t('browse.empty') }}</p>

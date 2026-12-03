@@ -3,6 +3,9 @@ import { computed, onBeforeUnmount, onMounted, ref, watch } from "vue";
 import { useI18n } from "vue-i18n";
 import { RouterLink, useRouter } from "vue-router";
 import { AUDIO_BITRATES, ORIGINAL_AUDIO_QUALITY, useAudioPlayer } from "../../composables/useAudioPlayer";
+import { useAccess } from "../../composables/useAccess";
+import { controlAdminRadioStation } from "../../api/radio";
+import { useRadioPlayerStore } from "../../stores/radioPlayer";
 import { notify } from "../../composables/notify";
 import { useParty } from "../../composables/useParty";
 import AuthImage from "../ui/AuthImage.vue";
@@ -21,6 +24,10 @@ import UiButton from "../ui/UiButton.vue";
 const { t } = useI18n();
 const router = useRouter();
 const player = useAudioPlayer();
+const radio = useRadioPlayerStore();
+const { isAdmin } = useAccess();
+const isDev = import.meta.env.DEV;
+const djCueBusy = ref(false);
 const party = useParty();
 const partyBusy = ref(false);
 const queueOpen = ref(false);
@@ -32,8 +39,33 @@ const hostingListen = computed(() => party.isHost.value && party.party.value?.ki
 const canParty = computed(() => !party.party.value || hostingListen.value);
 const { current, isPlaying, isLoading, currentTime, duration, volume, shuffle, repeat, lyricsOpen } = player;
 
-const visible = computed(() => current.value !== null && !lyricsOpen.value);
+const radioActive = computed(() => radio.isPlaying || radio.isConnecting);
+const visible = computed(() => (current.value !== null || radioActive.value) && !lyricsOpen.value);
 const progress = computed(() => (duration.value > 0 ? (currentTime.value / duration.value) * 100 : 0));
+const radioDuration = computed(() => radio.nowPlaying.track?.durationSeconds ?? 0);
+const radioProgress = computed(() =>
+	radioDuration.value > 0 ? Math.min(100, (radio.elapsedSeconds / radioDuration.value) * 100) : 0,
+);
+
+watch(current, (track) => {
+	if (track && radioActive.value) {
+		radio.stop();
+	}
+});
+
+async function triggerRadioDjCue() {
+	const stationId = radio.activeStationId;
+	if (!stationId || djCueBusy.value) return;
+	djCueBusy.value = true;
+	try {
+		await controlAdminRadioStation(stationId, "skip_to_dj_cue");
+		notify.success("Jumped to 20s before DJ cue");
+	} catch (error) {
+		notify.error(error instanceof Error ? error.message : "Failed to jump to DJ cue");
+	} finally {
+		djCueBusy.value = false;
+	}
+}
 
 watch(visible, (value) => document.documentElement.classList.toggle("has-mini-player", value), { immediate: true });
 
@@ -108,7 +140,7 @@ onBeforeUnmount(() => {
 
 <template>
 	<div
-		v-if="visible && current"
+		v-if="visible && (radioActive || current)"
 		data-haptic
 		class="tv-mini-player fixed inset-x-0 bottom-[calc(var(--tabbar-height,0px)+0.5rem)] z-40 px-3 lg:bottom-3 lg:px-6"
 		role="region"
@@ -118,10 +150,157 @@ onBeforeUnmount(() => {
 			class="mx-auto max-w-6xl overflow-visible rounded-xl border border-white/12 bg-flixer-surface/85 shadow-[0_16px_48px_rgba(0,0,0,0.65)] backdrop-blur-2xl"
 		>
 			<div class="h-0.5 overflow-hidden rounded-t-xl bg-white/10 sm:hidden" aria-hidden="true">
-				<div class="h-full bg-flixer-accent transition-[width] duration-150" :style="{ width: `${progress}%` }"></div>
+				<div
+					class="h-full bg-flixer-accent transition-[width] duration-150"
+					:style="{ width: `${radioActive ? radioProgress : progress}%` }"
+				></div>
 			</div>
 
-			<div class="flex items-center justify-between gap-2 px-3 py-2 sm:gap-4 sm:px-4 sm:py-2.5 md:grid md:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] md:gap-6">
+			<!-- Radio Station Live Player Mode -->
+			<div
+				v-if="radioActive"
+				class="flex items-center justify-between gap-2 px-3 py-2 sm:gap-4 sm:px-4 sm:py-2.5 md:grid md:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] md:gap-6"
+			>
+				<!-- Left: Track Album Art / Station Poster & Info -->
+				<div class="flex min-w-0 flex-1 items-center gap-3">
+					<Button
+						type="button"
+						class="size-10 shrink-0 overflow-hidden rounded-lg border-0 bg-flixer-background p-0 ring-1 ring-white/10 transition hover:bg-flixer-background hover:ring-white/25 md:size-11"
+						:aria-label="t('music.lyrics')"
+						@click="router.push({ name: 'lyrics' })"
+					>
+						<AuthImage
+							v-if="radio.nowPlaying.track?.hasCover"
+							scope="library"
+							:item-id="radio.nowPlaying.track.id"
+							:width="96"
+							alt=""
+						/>
+						<img
+							v-else-if="radio.activeStation"
+							:src="radio.activeStation.posterUrl"
+							:alt="radio.activeStation.name"
+							class="size-full object-cover"
+						/>
+					</Button>
+					<div class="min-w-0">
+						<div class="flex items-center gap-2">
+							<p class="truncate text-sm font-semibold text-white">
+								{{ radio.nowPlaying.track?.title ?? radio.nowPlaying.stationName }}
+							</p>
+							<span class="inline-flex shrink-0 items-center gap-1 rounded-full bg-emerald-500/20 px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-wider text-emerald-300">
+								<span class="size-1.5 rounded-full bg-emerald-400 animate-pulse" />
+								LIVE
+							</span>
+						</div>
+						<p v-if="radio.nowPlaying.djSpeaking" class="truncate text-xs text-flixer-accent">
+							DJ On Air{{ radio.nowPlaying.djTranscript ? `: ${radio.nowPlaying.djTranscript}` : "" }}
+						</p>
+						<p v-else class="truncate text-xs text-flixer-muted">
+							{{ radio.nowPlaying.track?.artist ?? radio.nowPlaying.stationTagline }}
+							<span v-if="radio.nowPlaying.stationName" class="text-white/40">
+								· {{ radio.nowPlaying.stationName }}
+							</span>
+						</p>
+					</div>
+				</div>
+
+				<!-- Center: Live Controls & Elapsed -->
+				<div class="flex flex-col items-center gap-1.5">
+					<div class="flex items-center gap-2">
+						<Button
+							type="button"
+							class="grid size-9 place-items-center rounded-full border-0 bg-white p-0 text-flixer-background shadow-md transition hover:scale-105 hover:bg-white/90 active:scale-95"
+							:aria-label="radio.isPlaying ? t('music.pause') : t('music.play')"
+							@click="radio.stop()"
+						>
+							<span
+								v-if="radio.isConnecting"
+								class="size-4 animate-spin rounded-full border-2 border-flixer-background/30 border-t-flixer-background"
+								aria-hidden="true"
+							></span>
+							<Icon v-else icon="lucide:pause" class="size-4" aria-hidden="true" />
+						</Button>
+						<UiButton
+							v-if="isAdmin && isDev && radio.activeStationId"
+							variant="secondary"
+							size="xs"
+							class="hidden h-7 px-2 text-[11px] sm:inline-flex"
+							:disabled="djCueBusy"
+							@click="triggerRadioDjCue"
+						>
+							Dev: 20s Before DJ
+						</UiButton>
+					</div>
+
+					<div
+						v-if="radioDuration > 0"
+						class="hidden w-[22rem] max-w-[36vw] items-center gap-2 text-[11px] text-flixer-muted sm:flex"
+					>
+						<span class="w-9 text-right tabular-nums">{{ formatTime(radio.elapsedSeconds) }}</span>
+						<div class="h-1 flex-1 overflow-hidden rounded-full bg-white/15">
+							<div
+								class="h-full rounded-full bg-emerald-400 transition-[width] duration-300"
+								:style="{ width: `${radioProgress}%` }"
+							></div>
+						</div>
+						<span class="w-9 tabular-nums">{{ formatTime(radioDuration) }}</span>
+					</div>
+				</div>
+
+				<!-- Right: Lyrics, Volume, Close -->
+				<div class="flex items-center justify-end gap-1">
+					<UiButton
+						variant="ghost"
+						size="icon-sm"
+						pill
+						icon="lucide:mic-2"
+						class="text-white/75"
+						:aria-label="t('music.lyrics')"
+						:title="t('music.lyrics')"
+						@click="router.push({ name: 'lyrics' })"
+					/>
+
+					<div class="hidden items-center gap-1.5 pl-1 lg:flex">
+						<UiButton
+							variant="ghost"
+							size="icon-sm"
+							pill
+							:icon="radio.muted || radio.volume === 0 ? 'lucide:volume-x' : radio.volume < 0.5 ? 'lucide:volume-1' : 'lucide:volume-2'"
+							class="text-white/75"
+							:aria-label="t('music.volume')"
+							@click="radio.toggleMute()"
+						/>
+						<Slider
+							:min="0"
+							:max="1"
+							:step="0.01"
+							:value="radio.muted ? 0 : radio.volume"
+							class="group w-20 min-w-0"
+							@value-change="value => typeof value === 'number' && radio.setVolume(value)"
+						>
+							<SliderControl class="h-3 cursor-pointer">
+								<SliderTrack class="h-1 rounded-full bg-white/15">
+									<SliderIndicator class="rounded-full bg-white group-hover:bg-flixer-accent" />
+									<SliderThumb :aria-label="t('music.volume')" class="size-3 rounded-full border-0 bg-white opacity-0 transition-opacity group-hover:opacity-100" />
+								</SliderTrack>
+							</SliderControl>
+						</Slider>
+					</div>
+
+					<UiButton
+						variant="ghost"
+						size="icon-sm"
+						pill
+						icon="lucide:x"
+						:aria-label="t('music.close')"
+						@click="radio.stop()"
+					/>
+				</div>
+			</div>
+
+			<!-- Personal Music Queue Player Mode -->
+			<div v-else-if="current" class="flex items-center justify-between gap-2 px-3 py-2 sm:gap-4 sm:px-4 sm:py-2.5 md:grid md:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] md:gap-6">
 				<!-- Left: Track Info -->
 				<div class="flex min-w-0 flex-1 items-center gap-3">
 					<Button

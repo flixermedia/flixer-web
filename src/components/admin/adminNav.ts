@@ -13,6 +13,7 @@ export const ADMIN_TABS = {
 	mail: ["mailOverview", "mailDomains", "mailInboxes", "mailMessages", "mailTemplates"],
 	communications: ["chatSettings", "callSettings"],
 	videoPlayer: ["playerSettings", "widevine"],
+	radio: ["radioStations", "radioAi", "radioElevenLabs", "radioCache"],
 	payments: ["payments", "paymentsCatalog", "paymentsSales"],
 	advertising: ["advertisements"],
 	plugins: ["plugins"],

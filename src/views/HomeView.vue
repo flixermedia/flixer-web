@@ -5,6 +5,7 @@ import MediaCard from '../components/home/MediaCard.vue'
 import MediaRow from '../components/home/MediaRow.vue'
 import HomeSkeleton from '../components/home/HomeSkeleton.vue'
 import MobileTabBar from '../components/home/MobileTabBar.vue'
+import RadioStationsSection from '../components/radio/RadioStationsSection.vue'
 import UserMediaListModal from '../components/home/UserMediaListModal.vue'
 import { openModal } from '@kolirt/vue-modal'
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
@@ -292,6 +293,7 @@ onMounted(() => {
             :to="libraryRoute(library.type)" :item-id="library.cover?.itemId" :image-index="library.cover?.index"
             :version="library.cover?.updatedAt" :blurhash="library.cover?.blurhash" />
         </MediaRow>
+        <RadioStationsSection key="radio-stations" />
         <MediaRow key="continue" v-if="content.continueWatching.length > 0" :title="t('home.continueWatching')">
           <MediaCard v-for="entry in content.continueWatching" :key="entry.id" variant="landscape" :title="entry.title"
             :subtitle="entry.subtitle ?? undefined" :to="{ name: 'media-item', params: { id: entry.id } }"

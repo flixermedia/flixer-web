@@ -5,12 +5,15 @@ import { useI18n } from "vue-i18n";
 import { activeLineIndex, instrumentalDotCount, isInstrumentalCue, type LyricLine, type ParsedLyrics } from "../../composables/lrc";
 import { createLineSpringFrames } from "../../composables/lyricMotion";
 
-const props = defineProps<{
+const props = withDefaults(defineProps<{
 	lyrics: ParsedLyrics;
 	currentTime: number;
 	duration: number;
 	paused: boolean;
-}>();
+	seekable?: boolean;
+}>(), {
+	seekable: true,
+});
 const emit = defineEmits<{ seek: [time: number] }>();
 const { t } = useI18n();
 const scroller = ref<HTMLElement | null>(null);
@@ -77,6 +80,7 @@ function onScrollKey(event: KeyboardEvent) {
 }
 
 function seekToLine(index: number) {
+	if (!props.seekable) return;
 	const time = props.lyrics.lines[index]?.time;
 	if (time === null || time === undefined || !Number.isFinite(time)) return;
 	clearTimeout(resumeTimer);
@@ -136,9 +140,9 @@ onBeforeUnmount(() => {
 			<li v-for="(line, index) in lyrics.lines" :key="index"
 				:ref="(element) => { if (element) lineRefs[index] = element as HTMLElement; }"
 				class="lyric-line" :class="{ 'is-active': index === activeIndex, 'is-past': index < activeIndex, 'is-distant': Math.abs(index - activeIndex) > 1, 'is-instrumental': isInstrumentalCue(line.text) }">
-				<Button type="button" class="lyric-button" :aria-current="index === activeIndex ? 'true' : undefined"
+				<Button type="button" class="lyric-button" :class="{ 'is-readonly': !seekable }" :aria-current="index === activeIndex ? 'true' : undefined"
 					:aria-label="isInstrumentalCue(line.text) ? t('music.instrumental') : undefined"
-					:disabled="line.time === null" @click="seekToLine(index)">
+					:disabled="line.time === null || !seekable" @click="seekToLine(index)">
 					<span v-if="isInstrumentalCue(line.text)" class="instrumental-dots" aria-hidden="true">
 						<span v-for="dot in 3" :key="dot" :class="{ 'is-lit': dot <= instrumentalDotCount(lyrics.lines, index, playbackTime) }" />
 					</span>
@@ -207,7 +211,8 @@ onBeforeUnmount(() => {
 	transform: scale(1);
 	text-shadow: 0 0 14px rgb(255 255 255 / 15%);
 }
-.lyric-button:hover, .lyric-button:focus-visible { color: white; filter: none; }
+.lyric-button.is-readonly { cursor: default; }
+.lyric-button:not(.is-readonly):hover, .lyric-button:not(.is-readonly):focus-visible { color: white; filter: none; }
 .lyric-button:focus-visible { outline: 2px solid white; outline-offset: 3px; }
 .is-active .lyric-word {
 	color: transparent;

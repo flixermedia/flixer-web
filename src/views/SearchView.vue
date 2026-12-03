@@ -13,6 +13,7 @@ import MediaCard from '../components/home/MediaCard.vue'
 import CardGridSkeleton from '../components/ui/CardGridSkeleton.vue'
 import InfiniteScrollSentinel from '../components/ui/InfiniteScrollSentinel.vue'
 import MobileTabBar from '../components/home/MobileTabBar.vue'
+import RadioStationsSection from '../components/radio/RadioStationsSection.vue'
 import { getMobileTabs } from '../composables/homeNav'
 import { useInfiniteScroll } from '../composables/useInfiniteScroll'
 import { useWindowedList } from '../composables/useWindowedList'
@@ -404,6 +405,7 @@ function subtitleOf(item: SearchCard) {
       </div>
 
       <div class="mt-10" aria-live="polite">
+        <RadioStationsSection v-if="trimmed" :query="trimmed" :gutter="false" class="mb-8" />
         <p v-if="tooShort" class="text-center text-sm text-flixer-muted">{{ t('search.hint') }}</p>
         <CardGridSkeleton
           v-else-if="isLoading && results.length === 0 && externalResults.length === 0 && pluginItemCount === 0" />

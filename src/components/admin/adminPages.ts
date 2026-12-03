@@ -44,6 +44,10 @@ const Backups = lazy(() => import("./BackupsPanel.vue"));
 const Ai = lazy(() => import("./AiPanel.vue"));
 const Widevine = lazy(() => import("./DrmSettingsPage.vue"));
 const PlayerSettings = lazy(() => import("./PlayerSettingsSection.vue"));
+const RadioStations = lazy(() => import("./radio/RadioStationsPanel.vue"));
+const RadioAi = lazy(() => import("./radio/RadioAiPanel.vue"));
+const RadioElevenLabs = lazy(() => import("./radio/RadioElevenLabsPanel.vue"));
+const RadioCache = lazy(() => import("./radio/RadioCachePanel.vue"));
 const ChatEncryption = lazy(() => import("./ChatEncryptionSettingsSection.vue"));
 const Calls = lazy(() => import("./CallSettingsSection.vue"));
 const Plugins = lazy(() => import("./PluginsPanel.vue"));
@@ -118,6 +122,10 @@ export const ADMIN_PAGE_BLOCKS: Record<AdminPageId, PageBlock[]> = {
 	backups: [{ component: Backups }],
 	playerSettings: [{ component: PlayerSettings }],
 	widevine: [{ component: Widevine }],
+	radioStations: [{ component: RadioStations }],
+	radioAi: [{ component: RadioAi }],
+	radioElevenLabs: [{ component: RadioElevenLabs }],
+	radioCache: [{ component: RadioCache }],
 	chatSettings: [{ component: ChatEncryption }],
 	callSettings: [{ component: Calls }],
 	plugins: [{ component: Plugins }],

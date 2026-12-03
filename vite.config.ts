@@ -2,7 +2,7 @@ import tailwindcss from "@tailwindcss/vite";
 import basicSsl from "@vitejs/plugin-basic-ssl";
 import vue from "@vitejs/plugin-vue";
 import { existsSync, readFileSync, renameSync } from "node:fs";
-import { createLogger, defineConfig, loadEnv, type ProxyOptions } from "vite";
+import { createLogger, defineConfig, loadEnv, type ProxyOptions, type ServerWatchOptions } from "vite";
 import { VitePWA, type ManifestOptions } from "vite-plugin-pwa";
 import type { GenerateSWOptions } from "workbox-build";
 
@@ -23,6 +23,10 @@ const hasOriginCert = existsSync(certPath) && existsSync(keyPath);
 const env = loadEnv("development", process.cwd(), "VITE_");
 const apiProxyTarget = env.VITE_API_PROXY_TARGET || "http://localhost:8083";
 const streamerProxyTarget = env.VITE_STREAMER_PROXY_TARGET || "http://localhost:8091";
+
+const watch: ServerWatchOptions = {
+	ignored: ["**/locales/**"],
+};
 
 const proxyOptions: Record<string, string | ProxyOptions> = {
 	"/.well-known/oauth-authorization-server/api/oidc": { target: apiProxyTarget, xfwd: true },
@@ -203,5 +207,6 @@ export default defineConfig({
 		allowedHosts: true,
 		...(hasOriginCert ? { https: { cert: readFileSync(certPath), key: readFileSync(keyPath) } } : {}),
 		proxy: proxyOptions,
+		watch: watch,
 	},
 });

@@ -1380,6 +1380,32 @@
       },
       "serverDeleteConfirm": "Remove {name}? Invitations for this server and their history are removed as well."
     },
+    "radio": {
+      "stations": {
+        "title": "Flixer Radio — Stations",
+        "description": "Create and manage multiple radio stations with custom genres, artists, libraries, posters, and idle or 24/7 scheduling."
+      },
+      "ai": {
+        "title": "Flixer Radio — AI Continuity & DJ",
+        "description": "Configure flixer-ai track continuity, lightweight DJ script generation, and ducking."
+      },
+      "voice": {
+        "title": "Flixer Radio — Voice",
+        "description": "Configure DJ voice provider (Flixer AI or ElevenLabs), voice selection, speed, and reusable phrase caching."
+      },
+      "monitor": {
+        "title": "Live Broadcast Monitor",
+        "description": "Inspect active listeners, current track, and trigger live controls."
+      },
+      "cache": {
+        "title": "Reusable Phrase Cache",
+        "description": "Individual spoken phrases cached on disk and reused across broadcasts."
+      },
+      "advancedCache": {
+        "title": "Advanced Cache Settings",
+        "description": "Configure maximum disk cache size and automatic expiration of unused phrases."
+      }
+    },
     "playerSettings": {
       "title": "Remove black bars",
       "description": "Automatically detect and crop embedded black bars during playback.",
@@ -1442,6 +1468,10 @@
       "paymentsSales": "Orders, refunds, subscriptions and complimentary access.",
       "playerSettings": "Configure video player behavior for your server.",
       "widevine": "Configure and test Widevine playback.",
+      "radioStations": "Create, edit, and control multiple radio stations, schedules, and posters.",
+      "radioAi": "Configure flixer-ai track continuity, DJ script generation, and ducking.",
+      "radioElevenLabs": "Configure DJ voice provider (Flixer AI or ElevenLabs), voice selection, speed, and phrase reuse.",
+      "radioCache": "Monitor live listeners and manage cached ElevenLabs speech phrases.",
       "drmTesting": "Check browser support and test a DRM-protected stream.",
       "chatSettings": "Configure the default encryption policy for new conversations.",
       "callSettings": "Configure audio and video calls, STUN and TURN relays."
@@ -1468,6 +1498,7 @@
       "payments": "Payments",
       "drm": "DRM",
       "videoPlayer": "Video Player",
+      "radio": "Flixer Radio",
       "communications": "Communications"
     },
     "cloud": {
@@ -3689,6 +3720,10 @@
       "mailTemplates": "Templates",
       "playerSettings": "Player Settings",
       "widevine": "DRM",
+      "radioStations": "Stations",
+      "radioAi": "AI & DJ",
+      "radioElevenLabs": "Voice",
+      "radioCache": "Cache & Live Monitor",
       "drmTesting": "Testing",
       "chatSettings": "Chat",
       "callSettings": "Audio & Video Calls"
