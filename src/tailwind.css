@@ -209,11 +209,15 @@ body:has(.auth-page--fit) {
 	input:autofill,
 	input:-webkit-autofill,
 	input:-webkit-autofill:hover,
-	input:-webkit-autofill:focus {
-		-webkit-box-shadow: 0 0 0 1000px var(--color-flixer-surface) inset;
+	input:-webkit-autofill:focus,
+	textarea:autofill,
+	textarea:-webkit-autofill,
+	select:autofill,
+	select:-webkit-autofill {
 		-webkit-text-fill-color: var(--color-flixer-text) !important;
 		color: var(--color-flixer-text) !important;
 		caret-color: var(--color-flixer-text);
+		transition: background-color 999999s ease-in-out 0s, color 999999s ease-in-out 0s;
 	}
 }
 
