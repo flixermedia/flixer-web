@@ -21,7 +21,7 @@ const props = defineProps<{
   musicLibraries: MediaLibrary[]
 }>()
 
-const { close } = useModalContext<boolean>()
+const { close, confirm } = useModalContext<boolean>()
 
 const isEdit = Boolean(props.station)
 const saving = ref(false)
@@ -118,7 +118,7 @@ async function saveStation() {
       await createAdminRadioStation(payload)
       notify.success('Station created')
     }
-    close(true)
+    confirm(true)
   } catch (error) {
     notify.error(error instanceof Error ? error.message : 'Failed to save station')
   } finally {
@@ -171,7 +171,7 @@ async function resetPoster() {
         <ModalTitle class="text-lg font-semibold text-flixer-text">
           {{ isEdit ? 'Edit Radio Station' : 'New Radio Station' }}
         </ModalTitle>
-        <UiButton variant="ghost" size="icon-sm" icon="lucide:x" aria-label="Close" @click="close(false)" />
+        <UiButton variant="ghost" size="icon-sm" icon="lucide:x" aria-label="Close" @click="close()" />
       </div>
 
       <div class="min-h-0 flex-1 overflow-y-auto px-6 py-5 space-y-6">
@@ -370,7 +370,7 @@ async function resetPoster() {
       </div>
 
       <div class="shrink-0 flex justify-end gap-2 border-t border-flixer-border/70 px-6 py-4">
-        <UiButton variant="secondary" @click="close(false)">Cancel</UiButton>
+        <UiButton variant="secondary" @click="close()">Cancel</UiButton>
         <UiButton variant="primary" :disabled="saving" @click="saveStation">
           {{ saving ? 'Saving...' : isEdit ? 'Save Changes' : 'Create Station' }}
         </UiButton>

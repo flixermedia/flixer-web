@@ -93,7 +93,7 @@ onBeforeUnmount(() => {
 		<div v-if="isRadioMode ? (radio.nowPlaying.track?.hasCover || radio.activeStation) : current?.art"
 			class="lyrics-art-background pointer-events-none absolute inset-0 scale-125 opacity-30 blur-3xl"
 			aria-hidden="true">
-			<AuthImage v-if="isRadioMode && radio.nowPlaying.track?.hasCover" scope="library" :item-id="radio.nowPlaying.track.id" :width="128" alt="" />
+			<AuthImage v-if="isRadioMode && radio.nowPlaying.track?.hasCover" scope="library" :item-id="radio.nowPlaying.track.id" :index="0" :width="128" alt="" />
 			<img v-else-if="isRadioMode && radio.activeStation" :src="radio.activeStation.posterUrl" alt="" class="size-full object-cover" />
 			<AuthImage v-else-if="current?.art" scope="library" :item-id="current.art.itemId" :index="current.art.index"
 				:version="current.art.version" :width="128" alt="" />
@@ -121,7 +121,7 @@ onBeforeUnmount(() => {
 			<div class="w-[min(72vw,38vh)] text-center">
 				<div
 					class="aspect-square w-full overflow-hidden rounded border border-white/10 bg-flixer-surface shadow-2xl shadow-black/60">
-					<AuthImage v-if="isRadioMode && radio.nowPlaying.track?.hasCover" scope="library" :item-id="radio.nowPlaying.track.id" :width="512" :alt="activeTitle" />
+					<AuthImage v-if="isRadioMode && radio.nowPlaying.track?.hasCover" scope="library" :item-id="radio.nowPlaying.track.id" :index="0" :width="512" :alt="activeTitle" />
 					<img v-else-if="isRadioMode && radio.activeStation" :src="radio.activeStation.posterUrl" :alt="activeTitle" class="size-full object-cover" />
 					<AuthImage v-else-if="current?.art" scope="library" :item-id="current.art.itemId"
 						:index="current.art.index" :version="current.art.version" :width="512"
@@ -144,7 +144,7 @@ onBeforeUnmount(() => {
 			<div class="flex shrink-0 items-center gap-4 md:w-72 md:flex-col md:items-start lg:w-96">
 				<div
 					class="aspect-square w-20 shrink-0 overflow-hidden rounded border border-white/10 bg-flixer-surface shadow-2xl shadow-black/60 md:w-[min(100%,38vh)]">
-					<AuthImage v-if="isRadioMode && radio.nowPlaying.track?.hasCover" scope="library" :item-id="radio.nowPlaying.track.id" :width="512" :alt="activeTitle" />
+					<AuthImage v-if="isRadioMode && radio.nowPlaying.track?.hasCover" scope="library" :item-id="radio.nowPlaying.track.id" :index="0" :width="512" :alt="activeTitle" />
 					<img v-else-if="isRadioMode && radio.activeStation" :src="radio.activeStation.posterUrl" :alt="activeTitle" class="size-full object-cover" />
 					<AuthImage v-else-if="current?.art" scope="library" :item-id="current.art.itemId"
 						:index="current.art.index" :version="current.art.version" :width="512"

@@ -3,7 +3,7 @@ import { computed, onBeforeUnmount, onMounted, ref, watch } from "vue";
 import { useI18n } from "vue-i18n";
 import { RouterLink, useRouter } from "vue-router";
 import { AUDIO_BITRATES, ORIGINAL_AUDIO_QUALITY, useAudioPlayer } from "../../composables/useAudioPlayer";
-import { useAccess } from "../../composables/useAccess";
+import { useProfile } from "../../composables/useProfile";
 import { controlAdminRadioStation } from "../../api/radio";
 import { useRadioPlayerStore } from "../../stores/radioPlayer";
 import { notify } from "../../composables/notify";
@@ -25,7 +25,8 @@ const { t } = useI18n();
 const router = useRouter();
 const player = useAudioPlayer();
 const radio = useRadioPlayerStore();
-const { isAdmin } = useAccess();
+const { profile } = useProfile();
+const isAdmin = computed(() => profile.value?.role === "admin");
 const isDev = import.meta.env.DEV;
 const djCueBusy = ref(false);
 const party = useParty();
@@ -173,6 +174,7 @@ onBeforeUnmount(() => {
 							v-if="radio.nowPlaying.track?.hasCover"
 							scope="library"
 							:item-id="radio.nowPlaying.track.id"
+							:index="0"
 							:width="96"
 							alt=""
 						/>
