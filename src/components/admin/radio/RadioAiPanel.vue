@@ -26,6 +26,7 @@ const djMaxTokens = ref(180)
 const djStationMentionChance = ref(0.3)
 const djUseLlm = ref(true)
 const duckingVolume = ref(0.18)
+const djVoiceVolume = ref(1.0)
 
 onMounted(async () => {
   try {
@@ -37,6 +38,7 @@ onMounted(async () => {
     if (typeof map.get('radio_dj_station_mention_chance') === 'number') djStationMentionChance.value = map.get('radio_dj_station_mention_chance') as number
     djUseLlm.value = map.get('radio_dj_use_llm') !== false
     if (typeof map.get('radio_ducking_volume') === 'number') duckingVolume.value = map.get('radio_ducking_volume') as number
+    if (typeof map.get('radio_dj_voice_volume') === 'number') djVoiceVolume.value = map.get('radio_dj_voice_volume') as number
   } catch (error) {
     notify.error(error instanceof Error ? error.message : 'Failed to load AI & DJ settings')
   } finally {
@@ -54,6 +56,7 @@ async function saveAll() {
       updateSetting('radio_dj_station_mention_chance', Math.max(0, Math.min(1, Number(djStationMentionChance.value) || 0))),
       updateSetting('radio_dj_use_llm', djUseLlm.value),
       updateSetting('radio_ducking_volume', Math.max(0.05, Math.min(0.8, Number(duckingVolume.value) || 0.18))),
+      updateSetting('radio_dj_voice_volume', Math.max(0.1, Math.min(2.0, Number(djVoiceVolume.value) || 1.0))),
     ])
     notify.success('Flixer Radio AI & DJ settings saved.')
   } catch (error) {
@@ -102,6 +105,10 @@ async function saveAll() {
         <label class="space-y-1.5 text-sm">
           <span class="font-medium text-flixer-text">Music Ducking Volume While DJ Speaks ({{ Math.round(duckingVolume * 100) }}%)</span>
           <input v-model.number="duckingVolume" type="range" min="0.05" max="0.60" step="0.01" class="w-full accent-flixer-primary" :disabled="loading" />
+        </label>
+        <label class="space-y-1.5 text-sm">
+          <span class="font-medium text-flixer-text">DJ Voice Volume ({{ Math.round(djVoiceVolume * 100) }}%)</span>
+          <input v-model.number="djVoiceVolume" type="range" min="0.10" max="2.00" step="0.05" class="w-full accent-flixer-primary" :disabled="loading" />
         </label>
       </div>
     </div>
