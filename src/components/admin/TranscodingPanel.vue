@@ -33,7 +33,7 @@ const PRESETS = [
 
 const { t } = useI18n()
 const crfHintId = useId()
-const form = reactive({ hwAccel: 'none', preset: 'veryfast', crf: 23, threads: 0, maxBitrateMbps: 0, maxConcurrent: '' as number | '' })
+const form = reactive({ hwAccel: 'none', preset: 'veryfast', crf: 23, threads: 0, maxBitrateMbps: 0, maxConcurrent: '' as number | '', gpuDevices: null as string[] | null })
 const saved = ref<Record<string, unknown>>({})
 const capabilities = ref<TranscodingCapabilities | null>(null)
 const testResult = ref<TranscodingTestResult | null>(null)
@@ -45,6 +45,21 @@ const inputClass = 'mt-1.5 w-full h-10 rounded-lg border border-flixer-border/80
 
 const capabilityMap = computed(() => new Map((capabilities.value?.encoders ?? []).map((entry) => [entry.id, entry])))
 const selectedCapability = computed(() => capabilityMap.value.get(form.hwAccel))
+const matchingGpus = computed(() => (capabilities.value?.gpus ?? []).filter((gpu) => gpu.hwAccel === form.hwAccel))
+
+function isGpuSelected(id: string): boolean {
+  if (form.gpuDevices === null) return true
+  return form.gpuDevices.includes(id)
+}
+
+function toggleGpuDevice(id: string) {
+  const allIds = matchingGpus.value.map((gpu) => gpu.id)
+  if (allIds.length === 0) return
+  const current = form.gpuDevices === null ? allIds : form.gpuDevices.filter((entry) => allIds.includes(entry))
+  const next = current.includes(id) ? current.filter((entry) => entry !== id) : [...current, id]
+  if (next.length === 0) return
+  form.gpuDevices = next.length === allIds.length ? null : next
+}
 const hwOptions = computed(() =>
   HW_ACCEL.map((option) => {
     const cap = capabilityMap.value.get(option.value)
@@ -81,6 +96,9 @@ async function load() {
       form.threads = number(values.transcode_threads, 0)
       form.maxBitrateMbps = number(values.transcode_max_bitrate_kbps, 0) / 1000
       form.maxConcurrent = typeof values.transcode_max_concurrent === 'number' ? values.transcode_max_concurrent : ''
+      form.gpuDevices = Array.isArray(values.transcode_gpu_devices)
+        ? values.transcode_gpu_devices.filter((entry): entry is string => typeof entry === 'string' && entry.trim().length > 0)
+        : null
     }
   } finally {
     isLoading.value = false
@@ -135,12 +153,13 @@ async function save() {
     ['transcode_threads', Number(form.threads)],
     ['transcode_max_bitrate_kbps', bitrate],
     ['transcode_max_concurrent', concurrent],
+    ['transcode_gpu_devices', form.gpuDevices],
   ]
   isSaving.value = true
   try {
     let requestError: Error | undefined
     for (const [key, value] of changes) {
-      if (saved.value[key] !== value) {
+      if (JSON.stringify(saved.value[key] ?? null) !== JSON.stringify(value ?? null)) {
         const [error] = await catchError(updateSetting(key, value))
         if (error) {
           requestError = error
@@ -237,6 +256,50 @@ onMounted(load)
               <UiSelect v-model="form.preset" :options="PRESETS.map(([value, key]) => ({ value, label: t(`admin.transcoding.${key}`) }))" class="mt-1.5" />
               <span class="mt-1.5 block font-normal leading-5">{{ t('admin.transcoding.presetHint') }}</span>
             </label>
+          </div>
+
+          <div v-if="matchingGpus.length > 0" class="mt-4 border-t border-flixer-border/60 pt-4">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <p class="text-xs font-medium text-flixer-text">{{ t('admin.transcoding.gpuDevicesLabel') }}</p>
+                <p class="mt-0.5 text-xs text-flixer-muted">{{ t('admin.transcoding.gpuDevicesHint') }}</p>
+              </div>
+              <UiButton
+                v-if="form.gpuDevices !== null"
+                variant="secondary"
+                size="xs"
+                @click="form.gpuDevices = null"
+              >
+                {{ t('admin.transcoding.gpuDevicesAll') }}
+              </UiButton>
+            </div>
+            <div class="mt-3 grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
+              <button
+                v-for="gpu in matchingGpus"
+                :key="gpu.id"
+                type="button"
+                role="checkbox"
+                :aria-checked="isGpuSelected(gpu.id)"
+                class="flex items-center justify-between gap-3 rounded-lg border px-3 py-2 text-left text-xs transition"
+                :class="
+                  isGpuSelected(gpu.id)
+                    ? 'border-flixer-accent/60 bg-flixer-primary/15 text-flixer-text'
+                    : 'border-flixer-border/60 bg-flixer-surface/40 text-flixer-muted hover:border-flixer-border'
+                "
+                @click="toggleGpuDevice(gpu.id)"
+              >
+                <span class="min-w-0">
+                  <span class="block truncate font-semibold">{{ gpu.name }}</span>
+                  <span class="block font-mono text-[10px] opacity-75">GPU {{ gpu.id }}</span>
+                </span>
+                <Icon
+                  :icon="isGpuSelected(gpu.id) ? 'lucide:check-square' : 'lucide:square'"
+                  class="size-4 shrink-0"
+                  :class="isGpuSelected(gpu.id) ? 'text-flixer-accent' : 'text-flixer-muted'"
+                  aria-hidden="true"
+                />
+              </button>
+            </div>
           </div>
         </div>
 

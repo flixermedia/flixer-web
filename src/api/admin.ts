@@ -276,12 +276,20 @@ export interface TranscodeEncoderCapability {
   reason?: string
 }
 
+export interface TranscodeGpuDevice {
+  id: string
+  name: string
+  vendor: string
+  hwAccel: string
+}
+
 export interface TranscodingCapabilities {
   reachable: boolean
   ffmpegAvailable: boolean
   ffmpegVersion?: string
   vaapiDevices: string[]
   selectedVaapiDevice?: string
+  gpus?: TranscodeGpuDevice[]
   encoders: TranscodeEncoderCapability[]
   recommendedHwAccel: string
 }
