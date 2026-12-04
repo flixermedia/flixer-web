@@ -1268,6 +1268,15 @@
   "admin": {
     "title": "Admin Dashboard",
     "subtitle": "Monitor and manage this Flixer server.",
+    "docs": {
+      "title": "Admin Documentation",
+      "openHelp": "Open {feature} documentation",
+      "openFeature": "Open in Admin",
+      "allFeatures": "All Admin Features",
+      "notFoundTitle": "Documentation not found",
+      "notFoundBody": "No documentation page exists for \"{page}\". Choose a feature from the list to view its guide.",
+      "viewOverview": "View Dashboard Docs"
+    },
     "invites": {
       "title": "Invitations",
       "description": "Create invite links that let people create an account even while public registration is off. Paid registration applies unless an invite waives it.",

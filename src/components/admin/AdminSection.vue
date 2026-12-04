@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import AdminHelpButton from './AdminHelpButton.vue'
+
 defineProps<{ title: string; description?: string; icon?: string; compact?: boolean }>()
 </script>
 
@@ -18,8 +20,9 @@ defineProps<{ title: string; description?: string; icon?: string; compact?: bool
           <p v-if="description" class="mt-0.5 text-xs leading-5 text-flixer-muted">{{ description }}</p>
         </div>
       </div>
-      <div v-if="$slots.actions" class="flex shrink-0 flex-wrap items-center gap-2">
+      <div class="flex shrink-0 flex-wrap items-center gap-2">
         <slot name="actions" />
+        <AdminHelpButton />
       </div>
     </div>
     <div class="flex-1" :class="compact ? 'mt-2.5' : 'mt-4'">

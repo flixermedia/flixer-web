@@ -11,6 +11,7 @@ import { useLiveTopic } from '../../composables/useLive'
 import { describeRequestError } from '../../composables/useProfile'
 import { catchError } from '../../utils/catchError'
 import ActivityWidget from './dashboard/ActivityWidget.vue'
+import AdminHelpButton from './AdminHelpButton.vue'
 import AdvertisementAnalyticsWidget from './dashboard/AdvertisementAnalyticsWidget.vue'
 import ViewingAnalyticsWidget from './dashboard/ViewingAnalyticsWidget.vue'
 import AddWidgetModal from './AddWidgetModal.vue'
@@ -386,6 +387,7 @@ watch(live.data, (value) => {
           <Icon icon="lucide:layout-dashboard" class="size-3.5" aria-hidden="true" />
           <span>{{ t('admin.dashboard.customize') }}</span>
         </UiButton>
+        <AdminHelpButton />
       </div>
     </div>
 

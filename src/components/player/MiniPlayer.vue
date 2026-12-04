@@ -3,8 +3,6 @@ import { computed, onBeforeUnmount, onMounted, ref, watch } from "vue";
 import { useI18n } from "vue-i18n";
 import { RouterLink, useRouter } from "vue-router";
 import { AUDIO_BITRATES, ORIGINAL_AUDIO_QUALITY, useAudioPlayer } from "../../composables/useAudioPlayer";
-import { useProfile } from "../../composables/useProfile";
-import { controlAdminRadioStation } from "../../api/radio";
 import { useRadioPlayerStore } from "../../stores/radioPlayer";
 import { notify } from "../../composables/notify";
 import { useParty } from "../../composables/useParty";
@@ -25,10 +23,6 @@ const { t } = useI18n();
 const router = useRouter();
 const player = useAudioPlayer();
 const radio = useRadioPlayerStore();
-const { profile } = useProfile();
-const isAdmin = computed(() => profile.value?.role === "admin");
-const isDev = import.meta.env.DEV;
-const djCueBusy = ref(false);
 const party = useParty();
 const partyBusy = ref(false);
 const queueOpen = ref(false);
@@ -53,20 +47,6 @@ watch(current, (track) => {
 		radio.stop();
 	}
 });
-
-async function triggerRadioDjCue() {
-	const stationId = radio.activeStationId;
-	if (!stationId || djCueBusy.value) return;
-	djCueBusy.value = true;
-	try {
-		await controlAdminRadioStation(stationId, "skip_to_dj_cue");
-		notify.success("Jumped to 20s before DJ cue");
-	} catch (error) {
-		notify.error(error instanceof Error ? error.message : "Failed to jump to DJ cue");
-	} finally {
-		djCueBusy.value = false;
-	}
-}
 
 watch(visible, (value) => document.documentElement.classList.toggle("has-mini-player", value), { immediate: true });
 
@@ -223,16 +203,6 @@ onBeforeUnmount(() => {
 							></span>
 							<Icon v-else icon="lucide:pause" class="size-4" aria-hidden="true" />
 						</Button>
-						<UiButton
-							v-if="isAdmin && isDev && radio.activeStationId"
-							variant="secondary"
-							size="xs"
-							class="hidden h-7 px-2 text-[11px] sm:inline-flex"
-							:disabled="djCueBusy"
-							@click="triggerRadioDjCue"
-						>
-							Dev: 20s Before DJ
-						</UiButton>
 					</div>
 
 					<div

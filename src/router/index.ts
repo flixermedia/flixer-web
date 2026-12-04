@@ -272,6 +272,12 @@ const router = createRouter({
 			meta: { requiresAuth: true, requiresAdmin: true },
 		},
 		{
+			path: "/admin/docs/:page?",
+			name: "admin-docs",
+			component: () => import("../views/AdminDocView.vue"),
+			meta: { requiresAuth: true, requiresAdmin: true },
+		},
+		{
 			path: "/admin/cloud/callback",
 			name: "admin-cloud-callback",
 			component: () => import("../views/AdminCloudCallbackView.vue"),
