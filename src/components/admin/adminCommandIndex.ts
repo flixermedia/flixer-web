@@ -107,6 +107,8 @@ const STATIC_SECTIONS: StaticSectionEntry[] = [
   { id: 'setting:providers:themesEnabled', kind: 'setting', tab: 'providers', page: 'themes', titleKey: 'admin.themes.enabled', keywords: ['theme songs', 'toggle'] },
   { id: 'section:providers:trailers', kind: 'section', tab: 'providers', page: 'trailerCache', titleKey: 'admin.trailers.title', subtitleKey: 'admin.trailers.description', keywords: ['trailers', 'youtube', 'cache', 'previews'] },
   { id: 'setting:providers:trailersCache', kind: 'setting', tab: 'providers', page: 'trailerCache', titleKey: 'admin.trailers.cache', keywords: ['trailers', 'cache', 'toggle'] },
+  { id: 'section:providers:trickplay', kind: 'section', tab: 'providers', page: 'trickplay', titleKey: 'admin.trickplay.title', subtitleKey: 'admin.trickplay.description', keywords: ['trickplay', 'thumbnails', 'sprites', 'scrubbing', 'gpu', 'cpu'] },
+  { id: 'setting:providers:trickplayEnabled', kind: 'setting', tab: 'providers', page: 'trickplay', titleKey: 'admin.trickplay.enabled', keywords: ['trickplay', 'toggle'] },
 
   // Requests
   { id: 'section:requests:general', kind: 'section', tab: 'requests', page: 'requests', titleKey: 'admin.requests.generalTitle', keywords: ['overseerr', 'jellyseerr', 'radarr', 'sonarr', 'lidarr'] },

@@ -43,6 +43,7 @@ export const ADMIN_PAGE_ICONS: Record<AdminPageId, string> = {
   themes: 'lucide:palette',
   appearance: 'lucide:paintbrush',
   trailerCache: 'lucide:film',
+  trickplay: 'lucide:images',
   requests: 'lucide:message-square',
   tickets: 'lucide:life-buoy',
   notifications: 'lucide:bell',

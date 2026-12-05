@@ -23,6 +23,7 @@ const Subtitles = lazy(() => import("./IndexerSubtitlesSection.vue"));
 const Appearance = lazy(() => import("./AppearanceSection.vue"));
 const ThemeSongs = lazy(() => import("./ThemeSongsSection.vue"));
 const TrailerCache = lazy(() => import("./TrailerSettingsSection.vue"));
+const TrickplaySettings = lazy(() => import("./TrickplaySettingsSection.vue"));
 const Requests = lazy(() => import("./RequestsPanel.vue"));
 const IssueReports = lazy(() => import("./IssueReportsPanel.vue"));
 const IssueReportSettings = lazy(() => import("./IssueReportSettingsPanel.vue"));
@@ -98,6 +99,7 @@ export const ADMIN_PAGE_BLOCKS: Record<AdminPageId, PageBlock[]> = {
 	themes: [{ component: ThemeSongs }],
 	appearance: [{ component: Appearance }],
 	trailerCache: [{ component: TrailerCache }],
+	trickplay: [{ component: TrickplaySettings }],
 	requests: [{ component: Requests }],
 	tickets: [{ component: IssueReports }],
 	notifications: [{ component: Notifications }],
