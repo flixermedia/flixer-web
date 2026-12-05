@@ -1,13 +1,14 @@
 <script setup lang="ts">
+import { openModal } from '@kolirt/vue-modal'
 import { Input } from '@ui-sdk/vue/input'
 import { computed, onMounted, reactive, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { INDEXER_PROVIDERS, listSettings, updateSetting, type IndexerProviderSetting } from '../../api'
 import { notify } from '../../composables/notify'
 import { describeRequestError } from '../../composables/useProfile'
+import ProviderSetupModal, { type ProviderSetupResult } from '../../setup/providers/ProviderSetupModal.vue'
 import { catchError } from '../../utils/catchError'
 import UiButton from '../ui/UiButton.vue'
-import UiPasswordInput from '../ui/UiPasswordInput.vue'
 import AdminSection from './AdminSection.vue'
 import AdminToggle from './AdminToggle.vue'
 import StatusPill from './StatusPill.vue'
@@ -34,8 +35,6 @@ const saving = ref(false)
 const error = ref('')
 
 const enabledCount = computed(() => INDEXER_PROVIDERS.filter((provider) => providers[provider.id]?.enabled).length)
-const inputClass =
-  'mt-1.5 h-10 w-full rounded-lg border border-flixer-border/80 bg-flixer-surface/60 px-3 text-sm text-flixer-text outline-none transition placeholder:text-flixer-muted/70 focus:border-flixer-accent/60 disabled:opacity-60'
 
 async function load() {
   try {
@@ -94,6 +93,49 @@ async function save() {
   }
 }
 
+async function openProviderModal(provider: (typeof INDEXER_PROVIDERS)[number], persistImmediately = true): Promise<boolean> {
+  const state = providers[provider.id]
+  const result = await openModal<ProviderSetupResult>(ProviderSetupModal, {
+    props: {
+      providerId: provider.id,
+      title: t(`admin.indexer.providerNames.${provider.id}`),
+      keyed: provider.keyed,
+      optionalKey: provider.optionalKey,
+      hasKey: state.hasKey,
+      initialApiKey: state.apiKey,
+      initialAppId: state.appId,
+    },
+  }).catch(() => null)
+
+  if (!result) return false
+  state.apiKey = result.apiKey
+  if (result.appId !== undefined) state.appId = result.appId
+  if (persistImmediately) {
+    state.enabled = true
+    await save()
+  }
+  return true
+}
+
+async function handleToggle(provider: (typeof INDEXER_PROVIDERS)[number], nextValue: boolean): Promise<void> {
+  const state = providers[provider.id]
+  if (!nextValue) {
+    state.enabled = false
+    await save()
+    return
+  }
+  if (!provider.keyed && !provider.optionalKey) {
+    state.enabled = true
+    await save()
+    return
+  }
+  const saved = await openProviderModal(provider, false)
+  if (saved) {
+    state.enabled = true
+    await save()
+  }
+}
+
 onMounted(load)
 </script>
 
@@ -116,27 +158,20 @@ onMounted(load)
         :class="providers[provider.id].enabled ? 'border-flixer-accent/40 bg-flixer-background/60' : 'border-flixer-border/70 bg-flixer-background/30'"
       >
         <AdminToggle
-          v-model="providers[provider.id].enabled"
+          :model-value="providers[provider.id].enabled"
           :label="t(`admin.indexer.providerNames.${provider.id}`)"
           :description="provider.keyed ? undefined : provider.optionalKey ? t('admin.indexer.optionalKeyDescription') : t('admin.indexer.noKeyNeeded')"
           :badge="provider.keyed ? t('admin.indexer.keyRequired') : undefined"
+          @update:model-value="handleToggle(provider, $event)"
         />
 
-        <div v-if="(provider.keyed || provider.optionalKey) && providers[provider.id].enabled" class="mt-3 space-y-2.5 border-t border-flixer-border/40 pt-3">
-          <label v-if="provider.id === 'lrclib'" class="block text-xs font-medium text-flixer-muted">
-            App ID
-            <Input v-model="providers[provider.id].appId" autocomplete="off" aria-label="LRCLIB App ID" placeholder="LRCLIB App ID" :class="inputClass" />
-          </label>
-          <div>
-            <UiPasswordInput
-              v-model="providers[provider.id].apiKey"
-              auto-complete="off"
-              :aria-label="`${t(`admin.indexer.providerNames.${provider.id}`)} ${t('admin.indexer.apiKey')}`"
-              :placeholder="providers[provider.id].hasKey ? '••••••••' : t('admin.indexer.apiKeyPlaceholder')"
-            />
-            <p v-if="providers[provider.id].hasKey" class="mt-1.5 text-xs text-emerald-300/90">{{ t('admin.indexer.keyStored') }}</p>
-            <p v-else-if="provider.keyed" class="mt-1.5 text-xs text-amber-300">{{ t('admin.indexer.needsKey') }}</p>
-          </div>
+        <div v-if="(provider.keyed || provider.optionalKey) && providers[provider.id].enabled" class="mt-3 flex items-center justify-between gap-2 border-t border-flixer-border/40 pt-3">
+          <p v-if="providers[provider.id].hasKey" class="text-xs text-emerald-300/90">{{ t('admin.indexer.keyStored') }}</p>
+          <p v-else-if="provider.keyed" class="text-xs text-amber-300">{{ t('admin.indexer.needsKey') }}</p>
+          <p v-else class="text-xs text-flixer-muted">{{ t('admin.indexer.optionalKeyDescription') }}</p>
+          <UiButton type="button" variant="secondary" size="xs" :disabled="saving || loading" @click="openProviderModal(provider)">
+            {{ t('common.configure', 'Configure') }}
+          </UiButton>
         </div>
       </article>
     </div>
