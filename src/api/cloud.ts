@@ -31,6 +31,7 @@ export interface CloudEntitlementStatus {
   lastSyncAttemptAt: string | null
   lastError: string | null
   cloudWebUrl: string
+  cloudApiUrl: string
 }
 
 export interface SupportChatAttachment {
@@ -96,7 +97,11 @@ export async function disconnectCloud(): Promise<CloudEntitlementStatus> {
   return response.data
 }
 
-export async function updateCloudSettings(payload: { autoSyncEnabled: boolean }): Promise<CloudEntitlementStatus> {
+export async function updateCloudSettings(payload: {
+  autoSyncEnabled?: boolean
+  cloudWebUrl?: string
+  cloudApiUrl?: string
+}): Promise<CloudEntitlementStatus> {
   const response = await api.post<CloudEntitlementStatus>('/admin/cloud/settings', payload)
   return response.data
 }

@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { Button } from '@ui-sdk/vue/button'
+import { Input } from '@ui-sdk/vue/input'
 import { computed, onMounted, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import {
@@ -22,6 +23,9 @@ const status = ref<CloudEntitlementStatus | null>(null)
 const isLoading = ref(true)
 const isBusy = ref(false)
 const isSavingSettings = ref(false)
+const isSavingEndpoints = ref(false)
+const cloudWebUrlInput = ref('')
+const cloudApiUrlInput = ref('')
 
 const primaryButton = 'rounded bg-flixer-primary px-4 py-1.5 text-xs font-semibold text-white transition hover:bg-flixer-primary/80 disabled:opacity-60'
 const secondaryButton = 'rounded border border-flixer-border bg-flixer-background px-3 py-1.5 text-xs font-semibold text-flixer-text transition hover:bg-flixer-surface disabled:opacity-60'
@@ -51,6 +55,8 @@ async function load() {
       notify.error(describeRequestError(error, t('admin.cloud.loadFailed')))
     } else if (data) {
       status.value = data
+      cloudWebUrlInput.value = data.cloudWebUrl
+      cloudApiUrlInput.value = data.cloudApiUrl
     }
   } finally {
     isLoading.value = false
@@ -121,6 +127,26 @@ async function toggleAutoSync(enabled: boolean) {
     }
   } finally {
     isSavingSettings.value = false
+  }
+}
+
+async function saveEndpoints(reset = false) {
+  isSavingEndpoints.value = true
+  try {
+    const payload = reset
+      ? { cloudWebUrl: '', cloudApiUrl: '' }
+      : { cloudWebUrl: cloudWebUrlInput.value.trim(), cloudApiUrl: cloudApiUrlInput.value.trim() }
+    const [error, data] = await catchError(updateCloudSettings(payload))
+    if (error) {
+      notify.error(describeRequestError(error, t('admin.cloud.settingsSaveFailed')))
+    } else if (data) {
+      status.value = data
+      cloudWebUrlInput.value = data.cloudWebUrl
+      cloudApiUrlInput.value = data.cloudApiUrl
+      notify.success(reset ? 'Cloud endpoints reset to defaults.' : 'Cloud endpoints saved.')
+    }
+  } finally {
+    isSavingEndpoints.value = false
   }
 }
 
@@ -315,6 +341,43 @@ onMounted(load)
             <div class="text-flixer-muted">{{ t('admin.cloud.offlineGracePeriod') }}</div>
             <div class="mt-0.5 text-flixer-text">{{ t('admin.cloud.graceDays', { days: status?.gracePeriodDays ?? 7 }) }}</div>
           </div>
+        </div>
+      </div>
+    </AdminSection>
+
+    <AdminSection
+      title="Cloud Endpoints"
+      description="Override the Flixer Cloud web and API URLs used by this server. Custom endpoints must use Flixer's signed entitlements key."
+      icon="lucide:globe"
+    >
+      <AdminSkeleton v-if="isLoading" variant="fields" :rows="2" />
+
+      <div v-else class="grid gap-4 text-xs">
+        <div class="grid gap-3 sm:grid-cols-2">
+          <div class="space-y-1.5">
+            <label class="block font-medium text-flixer-text">Flixer Cloud Web URL</label>
+            <Input
+              v-model="cloudWebUrlInput"
+              placeholder="https://cloud.flixer.dev"
+              :disabled="isSavingEndpoints"
+            />
+          </div>
+          <div class="space-y-1.5">
+            <label class="block font-medium text-flixer-text">Flixer Cloud API URL</label>
+            <Input
+              v-model="cloudApiUrlInput"
+              placeholder="https://cloud.flixer.dev/api"
+              :disabled="isSavingEndpoints"
+            />
+          </div>
+        </div>
+        <div class="flex flex-wrap items-center gap-2">
+          <Button type="button" :class="primaryButton" :disabled="isSavingEndpoints" @click="saveEndpoints(false)">
+            {{ isSavingEndpoints ? 'Saving…' : 'Save endpoints' }}
+          </Button>
+          <Button type="button" :class="secondaryButton" :disabled="isSavingEndpoints" @click="saveEndpoints(true)">
+            Reset to defaults
+          </Button>
         </div>
       </div>
     </AdminSection>
