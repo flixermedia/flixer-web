@@ -70,6 +70,7 @@ export const ADMIN_PAGE_ICONS: Record<AdminPageId, string> = {
   paymentsSales: 'lucide:receipt',
   plugins: 'lucide:puzzle',
   cloud: 'lucide:cloud',
+  flixerDatabase: 'lucide:database',
   prioritySupport: 'lucide:headset',
   server: 'lucide:server',
   webhooks: 'lucide:webhook',

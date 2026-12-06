@@ -53,6 +53,7 @@ const ChatEncryption = lazy(() => import("./ChatEncryptionSettingsSection.vue"))
 const Calls = lazy(() => import("./CallSettingsSection.vue"));
 const Plugins = lazy(() => import("./PluginsPanel.vue"));
 const Cloud = lazy(() => import("./CloudPanel.vue"));
+const FlixerDatabase = lazy(() => import("./FlixerDatabasePanel.vue"));
 const PrioritySupport = lazy(() => import("./PrioritySupportPanel.vue"));
 const PaymentSettings = lazy(() => import("./payments/PaymentSettingsPanel.vue"));
 const PaymentCatalog = lazy(() => import("./payments/PaymentCatalogPanel.vue"));
@@ -132,6 +133,7 @@ export const ADMIN_PAGE_BLOCKS: Record<AdminPageId, PageBlock[]> = {
 	callSettings: [{ component: Calls }],
 	plugins: [{ component: Plugins }],
 	cloud: [{ component: Cloud }],
+	flixerDatabase: [{ component: FlixerDatabase }],
 	prioritySupport: [{ component: PrioritySupport }],
 	payments: [{ component: PaymentSettings }],
 	paymentsCatalog: [{ component: PaymentCatalog }],

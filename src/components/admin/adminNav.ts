@@ -3,7 +3,7 @@ export const ADMIN_TABS = {
 	dashboard: ["overview"],
 	library: ["libraries", "media", "tasks", "duplicateSuggestions", "transcoding", "search"],
 	guide: ["guide"],
-	providers: ["metadata", "themes", "trailerCache", "trickplay"],
+	providers: ["metadata", "flixerDatabase", "themes", "trailerCache", "trickplay"],
 	users: ["users", "invites", "apikeys", "oauth"],
 	requests: ["requests"],
 	issues: ["tickets", "issueReports"],
