@@ -11,7 +11,7 @@ import AdminSkeleton from './AdminSkeleton.vue'
 import AdminToggle from './AdminToggle.vue'
 import UiButton from '../ui/UiButton.vue'
 
-interface FlixerDatabaseSettingValue {
+type FlixerDatabaseSettingValue = {
   contributeEnabled?: boolean
   readEnabled?: boolean
   endpointUrl?: string
@@ -66,38 +66,29 @@ onMounted(load)
     title="Flixer Database"
     description="Community-powered metadata, lyrics, intro timings, and WebP image cache shared across Flixer servers."
   >
-    <AdminSkeleton v-if="loading" />
+    <AdminSkeleton v-if="loading" variant="toggles" :rows="2" />
     <div v-else class="space-y-4">
       <div class="rounded-lg border border-flixer-border bg-flixer-surface/40 p-4 space-y-4">
-        <div class="flex items-start justify-between gap-4">
-          <div>
-            <h3 class="text-sm font-semibold text-flixer-text">Contribute metadata to Flixer Database</h3>
-            <p class="mt-0.5 text-xs text-flixer-muted">
-              Enabled by default. Automatically shares anonymous metadata, lyrics, intro/outro segments, and WebP (q=75) artwork fetched from upstream providers.
-            </p>
-          </div>
-          <AdminToggle v-model="contributeEnabled" aria-label="Contribute metadata to Flixer Database" />
-        </div>
+        <AdminToggle
+          v-model="contributeEnabled"
+          label="Contribute metadata to Flixer Database"
+          description="Enabled by default. Automatically shares anonymous metadata, lyrics, intro/outro segments, and WebP (q=75) artwork fetched from upstream providers."
+        />
 
-        <div class="border-t border-flixer-border pt-4 flex items-start justify-between gap-4">
-          <div>
-            <div class="flex items-center gap-2">
-              <h3 class="text-sm font-semibold text-flixer-text">Read from Flixer Database first</h3>
-              <span
-                class="rounded px-1.5 py-0.5 text-[10px] font-medium"
-                :class="isCloudConnected ? 'bg-emerald-500/20 text-emerald-200' : 'bg-amber-500/20 text-amber-200'"
-              >
-                {{ isCloudConnected ? 'Flixer Cloud Connected' : 'Requires Flixer Cloud' }}
-              </span>
-            </div>
-            <p class="mt-0.5 text-xs text-flixer-muted">
-              Intercepts IMDB, TheTVDB, TheAudioDB, Discogs, MusicBrainz, LRCLIB, TheIntroDB, Unison, IntroDB, and TMDB lookups, returning cached results immediately and falling back only for missing pieces.
-            </p>
+        <div class="border-t border-flixer-border pt-4 space-y-2">
+          <div class="flex items-center gap-2">
+            <span
+              class="rounded px-1.5 py-0.5 text-[10px] font-medium"
+              :class="isCloudConnected ? 'bg-emerald-500/20 text-emerald-200' : 'bg-amber-500/20 text-amber-200'"
+            >
+              {{ isCloudConnected ? 'Flixer Cloud Connected' : 'Requires Flixer Cloud' }}
+            </span>
           </div>
           <AdminToggle
             v-model="readEnabled"
             :disabled="!isCloudConnected"
-            aria-label="Read from Flixer Database first"
+            label="Read from Flixer Database first"
+            description="Intercepts IMDB, TheTVDB, TheAudioDB, Discogs, MusicBrainz, LRCLIB, TheIntroDB, Unison, IntroDB, and TMDB lookups, returning cached results immediately and falling back only for missing pieces."
           />
         </div>
 
