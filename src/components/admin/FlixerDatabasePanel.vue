@@ -1,5 +1,4 @@
 <script setup lang="ts">
-import { Input } from '@ui-sdk/vue/input'
 import { computed, onMounted, ref } from 'vue'
 import { listSettings, updateSetting } from '../../api'
 import { getCloudStatus, type CloudEntitlementStatus } from '../../api/cloud'
@@ -22,7 +21,7 @@ const saving = ref(false)
 const cloudStatus = ref<CloudEntitlementStatus | null>(null)
 const contributeEnabled = ref(true)
 const readEnabled = ref(true)
-const endpointUrl = ref('')
+const existingValue = ref<FlixerDatabaseSettingValue | null>(null)
 
 const isCloudConnected = computed(() => Boolean(cloudStatus.value?.connected && !cloudStatus.value?.stale))
 
@@ -32,9 +31,9 @@ async function load() {
     const [settings, cloud] = await Promise.all([listSettings(), getCloudStatus()])
     cloudStatus.value = cloud
     const stored = settings.find((s) => s.key === 'indexer_flixer_database')?.value as FlixerDatabaseSettingValue | undefined
+    existingValue.value = stored ?? null
     contributeEnabled.value = stored?.contributeEnabled !== false
     readEnabled.value = stored?.readEnabled !== false
-    endpointUrl.value = typeof stored?.endpointUrl === 'string' ? stored.endpointUrl : ''
   } catch (err) {
     notify.error(describeRequestError(err, 'Failed to load Flixer Database settings.'))
   } finally {
@@ -45,9 +44,9 @@ async function load() {
 async function save() {
   saving.value = true
   const payload: FlixerDatabaseSettingValue = {
+    ...(existingValue.value ?? {}),
     contributeEnabled: contributeEnabled.value,
     readEnabled: isCloudConnected.value ? readEnabled.value : false,
-    ...(endpointUrl.value.trim() ? { endpointUrl: endpointUrl.value.trim() } : {}),
   }
   const [err] = await catchError(updateSetting('indexer_flixer_database', payload))
   saving.value = false
@@ -94,15 +93,6 @@ onMounted(load)
 
         <div v-if="!isCloudConnected" class="rounded border border-amber-500/30 bg-amber-500/10 p-3 text-xs text-amber-200">
           Connect your Flixer Cloud account under the <strong>Cloud</strong> tab to enable reading from Flixer Database.
-        </div>
-
-        <div class="border-t border-flixer-border pt-4 space-y-1.5">
-          <label class="block text-xs font-medium text-flixer-text">Custom Flixer Database URL (optional)</label>
-          <Input
-            v-model="endpointUrl"
-            placeholder="https://cloud.flixer.dev/api"
-            class="max-w-md"
-          />
         </div>
       </div>
 

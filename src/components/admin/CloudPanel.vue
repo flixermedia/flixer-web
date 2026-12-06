@@ -3,6 +3,7 @@ import { Button } from '@ui-sdk/vue/button'
 import { Input } from '@ui-sdk/vue/input'
 import { computed, onMounted, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
+import { listSettings, updateSetting } from '../../api'
 import {
   disconnectCloud,
   getCloudStatus,
@@ -26,6 +27,8 @@ const isSavingSettings = ref(false)
 const isSavingEndpoints = ref(false)
 const cloudWebUrlInput = ref('')
 const cloudApiUrlInput = ref('')
+const flixerDbUrlInput = ref('')
+const flixerDbSetting = ref<Record<string, unknown>>({})
 
 const primaryButton = 'rounded bg-flixer-primary px-4 py-1.5 text-xs font-semibold text-white transition hover:bg-flixer-primary/80 disabled:opacity-60'
 const secondaryButton = 'rounded border border-flixer-border bg-flixer-background px-3 py-1.5 text-xs font-semibold text-flixer-text transition hover:bg-flixer-surface disabled:opacity-60'
@@ -50,7 +53,19 @@ function formatDate(iso: string | null): string {
 async function load() {
   isLoading.value = true
   try {
-    const [error, data] = await catchError(getCloudStatus())
+    const [settingsRes, cloudRes] = await Promise.all([
+      catchError(listSettings()),
+      catchError(getCloudStatus()),
+    ])
+    const [, settings] = settingsRes
+    const [error, data] = cloudRes
+    if (settings) {
+      const storedDb = settings.find((s) => s.key === 'indexer_flixer_database')?.value
+      if (storedDb && typeof storedDb === 'object' && !Array.isArray(storedDb)) {
+        flixerDbSetting.value = storedDb as Record<string, unknown>
+        flixerDbUrlInput.value = typeof flixerDbSetting.value.endpointUrl === 'string' ? flixerDbSetting.value.endpointUrl : ''
+      }
+    }
     if (error) {
       notify.error(describeRequestError(error, t('admin.cloud.loadFailed')))
     } else if (data) {
@@ -136,13 +151,24 @@ async function saveEndpoints(reset = false) {
     const payload = reset
       ? { cloudWebUrl: '', cloudApiUrl: '' }
       : { cloudWebUrl: cloudWebUrlInput.value.trim(), cloudApiUrl: cloudApiUrlInput.value.trim() }
-    const [error, data] = await catchError(updateCloudSettings(payload))
-    if (error) {
-      notify.error(describeRequestError(error, t('admin.cloud.settingsSaveFailed')))
+    const nextDbSetting: Record<string, unknown> = { ...flixerDbSetting.value }
+    if (reset || !flixerDbUrlInput.value.trim()) {
+      delete nextDbSetting.endpointUrl
+    } else {
+      nextDbSetting.endpointUrl = flixerDbUrlInput.value.trim()
+    }
+    const [[error, data], [dbErr]] = await Promise.all([
+      catchError(updateCloudSettings(payload)),
+      catchError(updateSetting('indexer_flixer_database', nextDbSetting)),
+    ])
+    if (error || dbErr) {
+      notify.error(describeRequestError(error ?? dbErr, t('admin.cloud.settingsSaveFailed')))
     } else if (data) {
       status.value = data
       cloudWebUrlInput.value = data.cloudWebUrl
       cloudApiUrlInput.value = data.cloudApiUrl
+      flixerDbSetting.value = nextDbSetting
+      flixerDbUrlInput.value = typeof nextDbSetting.endpointUrl === 'string' ? nextDbSetting.endpointUrl : ''
       notify.success(reset ? 'Cloud endpoints reset to defaults.' : 'Cloud endpoints saved.')
     }
   } finally {
@@ -353,7 +379,7 @@ onMounted(load)
       <AdminSkeleton v-if="isLoading" variant="fields" :rows="2" />
 
       <div v-else class="grid gap-4 text-xs">
-        <div class="grid gap-3 sm:grid-cols-2">
+        <div class="grid gap-3 sm:grid-cols-3">
           <div class="space-y-1.5">
             <label class="block font-medium text-flixer-text">Flixer Cloud Web URL</label>
             <Input
@@ -366,6 +392,14 @@ onMounted(load)
             <label class="block font-medium text-flixer-text">Flixer Cloud API URL</label>
             <Input
               v-model="cloudApiUrlInput"
+              placeholder="https://cloud.flixer.dev/api"
+              :disabled="isSavingEndpoints"
+            />
+          </div>
+          <div class="space-y-1.5">
+            <label class="block font-medium text-flixer-text">Custom Flixer Database URL (optional)</label>
+            <Input
+              v-model="flixerDbUrlInput"
               placeholder="https://cloud.flixer.dev/api"
               :disabled="isSavingEndpoints"
             />
