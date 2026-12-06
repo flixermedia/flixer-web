@@ -1436,6 +1436,7 @@
       "duplicateSuggestions": "Review exact provider-ID duplicate suggestions.",
       "transcoding": "Control how Flixer converts media for playback.",
       "metadata": "Choose where titles, artwork and details come from.",
+      "flixerDatabase": "Configure community metadata, lyrics, intro timings, and artwork sharing.",
       "subtitles": "Configure subtitle providers and languages.",
       "themes": "Manage theme songs for shows and movies.",
       "appearance": "Customize the look and feel of Flixer for everyone.",
@@ -3714,6 +3715,7 @@
       "nextPage": "Next"
     },
     "pages": {
+      "flixerDatabase": "Flixer Database",
       "invites": "Invites",
       "logging": "Logging",
       "payments": "Payments",
