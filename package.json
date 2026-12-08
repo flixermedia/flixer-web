@@ -1,7 +1,7 @@
 {
   "name": "flixer",
   "private": true,
-  "version": "0.13.27",
+  "version": "0.13.28",
   "type": "module",
   "scripts": {
     "dev": "vite",
@@ -70,6 +70,7 @@
     "nuxt-charts": "^3.2.0",
     "pinia": "^4.1.0",
     "qrcode": "^1.5.4",
+    "quick-liquid": "^0.2.0",
     "reka-ui": "^2.11.0",
     "semver": "^7.8.6",
     "shaka-player": "^5.3.4",

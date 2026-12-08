@@ -17,6 +17,7 @@ import { copyToClipboard } from "../../utils/clipboard";
 import { Button } from "@ui-sdk/vue/button";
 import { Slider, SliderControl, SliderIndicator, SliderThumb, SliderTrack } from "@ui-sdk/vue/slider";
 import { isTvMode } from "../../platform/tvMode";
+import { useLiquidGlass } from "../../composables/useLiquidGlass";
 import UiButton from "../ui/UiButton.vue";
 
 const { t } = useI18n();
@@ -28,6 +29,12 @@ const partyBusy = ref(false);
 const queueOpen = ref(false);
 const moreOpen = ref(false);
 const moreRoot = ref<HTMLElement | null>(null);
+const glassSurface = ref<HTMLElement | null>(null);
+const { isActive: liquidGlassActive } = useLiquidGlass(glassSurface, {
+	material: "regular",
+	quality: "medium",
+	borderRadius: 12,
+});
 const lastNonZeroVolume = ref(1);
 
 const hostingListen = computed(() => party.isHost.value && party.party.value?.kind === "music");
@@ -128,9 +135,11 @@ onBeforeUnmount(() => {
 		:aria-label="t('music.player')"
 	>
 		<div
-			class="mx-auto max-w-6xl overflow-visible rounded-xl border border-white/12 bg-flixer-surface/85 shadow-[0_16px_48px_rgba(0,0,0,0.65)] backdrop-blur-2xl"
+			class="relative mx-auto max-w-6xl overflow-visible rounded-xl border shadow-[0_16px_48px_rgba(0,0,0,0.65)]"
+			:class="liquidGlassActive ? 'border-transparent bg-flixer-surface/35 backdrop-blur-none' : 'border-white/12 bg-flixer-surface/85 backdrop-blur-2xl'"
 		>
-			<div class="h-0.5 overflow-hidden rounded-t-xl bg-white/10 sm:hidden" aria-hidden="true">
+			<div v-if="liquidGlassActive" ref="glassSurface" class="pointer-events-none absolute inset-0 z-0 rounded-[inherit]" aria-hidden="true"></div>
+			<div class="relative z-10 h-0.5 overflow-hidden rounded-t-xl bg-white/10 sm:hidden" aria-hidden="true">
 				<div
 					class="h-full bg-flixer-accent transition-[width] duration-150"
 					:style="{ width: `${radioActive ? radioProgress : progress}%` }"
@@ -140,7 +149,7 @@ onBeforeUnmount(() => {
 			<!-- Radio Station Live Player Mode -->
 			<div
 				v-if="radioActive"
-				class="flex items-center justify-between gap-2 px-3 py-2 sm:gap-4 sm:px-4 sm:py-2.5 md:grid md:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] md:gap-6"
+				class="relative z-10 flex items-center justify-between gap-2 px-3 py-2 sm:gap-4 sm:px-4 sm:py-2.5 md:grid md:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] md:gap-6"
 			>
 				<!-- Left: Track Album Art / Station Poster & Info -->
 				<div class="flex min-w-0 flex-1 items-center gap-3">
@@ -272,7 +281,7 @@ onBeforeUnmount(() => {
 			</div>
 
 			<!-- Personal Music Queue Player Mode -->
-			<div v-else-if="current" class="flex items-center justify-between gap-2 px-3 py-2 sm:gap-4 sm:px-4 sm:py-2.5 md:grid md:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] md:gap-6">
+			<div v-else-if="current" class="relative z-10 flex items-center justify-between gap-2 px-3 py-2 sm:gap-4 sm:px-4 sm:py-2.5 md:grid md:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] md:gap-6">
 				<!-- Left: Track Info -->
 				<div class="flex min-w-0 flex-1 items-center gap-3">
 					<Button

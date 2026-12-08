@@ -13,6 +13,7 @@ import UiButton from '../ui/UiButton.vue'
 type FlixerDatabaseSettingValue = {
   contributeEnabled?: boolean
   readEnabled?: boolean
+  requireComplete?: boolean
   endpointUrl?: string
 }
 
@@ -21,6 +22,7 @@ const saving = ref(false)
 const cloudStatus = ref<CloudEntitlementStatus | null>(null)
 const contributeEnabled = ref(true)
 const readEnabled = ref(true)
+const requireComplete = ref(true)
 const existingValue = ref<FlixerDatabaseSettingValue | null>(null)
 
 const isCloudConnected = computed(() => Boolean(cloudStatus.value?.connected && !cloudStatus.value?.stale))
@@ -34,6 +36,7 @@ async function load() {
     existingValue.value = stored ?? null
     contributeEnabled.value = stored?.contributeEnabled !== false
     readEnabled.value = stored?.readEnabled !== false
+    requireComplete.value = stored?.requireComplete !== false
   } catch (err) {
     notify.error(describeRequestError(err, 'Failed to load Flixer Database settings.'))
   } finally {
@@ -47,6 +50,7 @@ async function save() {
     ...(existingValue.value ?? {}),
     contributeEnabled: contributeEnabled.value,
     readEnabled: isCloudConnected.value ? readEnabled.value : false,
+    requireComplete: requireComplete.value,
   }
   const [err] = await catchError(updateSetting('indexer_flixer_database', payload))
   saving.value = false
@@ -73,6 +77,15 @@ onMounted(load)
           label="Contribute metadata to Flixer Database"
           description="Enabled by default. Automatically shares anonymous metadata, lyrics, intro/outro segments, and WebP (q=75) artwork fetched from upstream providers."
         />
+
+        <div class="border-t border-flixer-border pt-4">
+          <AdminToggle
+            v-model="requireComplete"
+            :disabled="!contributeEnabled"
+            label="Only push complete items (with primary photo)"
+            description="Enabled by default. Only pushes items to Flixer Database when they have a complete set of metadata (title, year, genres, and overview/artist — lyrics do not count) and at least 1 primary photo."
+          />
+        </div>
 
         <div class="border-t border-flixer-border pt-4 space-y-2">
           <div class="flex items-center gap-2">

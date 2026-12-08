@@ -48,7 +48,7 @@ const normalizedOptions = computed<UiSelectOption[]>(() =>
       <SelectTrigger
         v-bind="{ ...$attrs, class: undefined }"
         :aria-label="ariaLabel || label"
-        class="inline-flex w-full items-center justify-between gap-2 rounded border border-flixer-border bg-flixer-surface/50 text-flixer-text shadow-none transition focus-visible:outline-2 focus-visible:outline-flixer-accent disabled:opacity-50"
+        class="inline-flex w-full min-w-0 items-center justify-between gap-2 rounded border border-flixer-border bg-flixer-surface/50 text-flixer-text shadow-none transition focus-visible:outline-2 focus-visible:outline-flixer-accent disabled:opacity-50"
         :class="size === 'sm' ? 'h-8 px-2.5 text-xs' : 'h-11 px-3.5 text-sm'"
       >
       <SelectValue :placeholder="placeholder" />

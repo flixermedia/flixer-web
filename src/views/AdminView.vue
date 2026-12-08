@@ -47,7 +47,7 @@ provide(ADMIN_HELP_KEY, {
 
     <main
       class="page-gutter w-full pb-16 pt-20 transition-[margin-left,width] duration-300 ease-in-out motion-reduce:transition-none lg:pt-16"
-      :class="sidebarCompact ? 'lg:ml-20 lg:w-[calc(100%-5rem)]' : 'lg:ml-60 lg:w-[calc(100%-15rem)]'">
+      :class="sidebarCompact ? 'lg:ml-24 lg:w-[calc(100%-6rem)]' : 'lg:ml-64 lg:w-[calc(100%-16rem)]'">
       <AdminSidebar :tabs="tabs" :active="location"
         :title="location.page === 'overview' ? t('admin.title') : t(`admin.pages.${location.page}`)"
         :subtitle="t(`admin.subtitles.${location.page}`)" :compact="sidebarCompact" @select="open"

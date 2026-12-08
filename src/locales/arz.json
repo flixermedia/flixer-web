@@ -3690,7 +3690,8 @@
       "widevine": "إدارة الحقوق الرقمية",
       "drmTesting": "اختبار",
       "chatSettings": "الدردشة",
-      "callSettings": "مكالمات الصوت والفيديو"
+      "callSettings": "مكالمات الصوت والفيديو",
+      "flixerDatabase": "Flixer Database"
     },
     "logging": {
       "configuration": "اتصال المسجل",

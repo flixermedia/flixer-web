@@ -5,7 +5,7 @@ import { fetchNativeImage } from "../composables/nativeImageCache";
 import type { FlixerApiRouteBody, FlixerApiRouteData, FlixerApiRouteQuery } from "flixer-api-client";
 import type { BrowseKind, BrowseSort, ContinueCard as ApiContinueCard, HomeCard as ApiHomeCard, HomeContent as ApiHomeContent, HomeFeatured as ApiHomeFeatured, HomeLibrary as ApiHomeLibrary, IndexerProviderSetting as ApiIndexerProviderSetting, ItemDetail as ApiItemDetail, MediaBrowseResult, MediaImageType, MediaItemChanges as ApiMediaItemChanges, MediaItemDetail, MediaItemImage as ApiMediaItemImage, MediaItemPage, MediaItemQuery, MediaItemSummary, MediaItemType, MediaLibrary as ApiMediaLibrary, MediaLibraryInput as ApiMediaLibraryInput, MediaRoot, NetworkShare as ApiNetworkShare, NetworkShareInput as ApiNetworkShareInput, PersonCredits, SearchFilters as ApiSearchFilters, SubtitleSearchResult } from "flixer-api-client";
 export type { BrowseKind, BrowseSort, IndexerSubtitleSetting, ItemSummary, MediaBrowseResult, MediaImageStorage, MediaImageType, MediaItemDetail, MediaItemPage, MediaItemQuery, MediaItemSummary, MediaItemType, MediaLibraryFolder, MediaLibraryFolderInput, MediaLibraryType, MediaRoot, PersonCredits, SubtitleFile, SubtitleSearchResult } from "flixer-api-client";
-export type MediaItemImage = ApiMediaItemImage & { blurhash?: string | null };
+export type MediaItemImage = ApiMediaItemImage & { blurhash?: string | null; path?: string | null };
 export type HomeLibrary = Omit<ApiHomeLibrary, "cover"> & { cover: (NonNullable<ApiHomeLibrary["cover"]> & { blurhash?: string | null }) | null };
 export type ContinueCard = ApiContinueCard & { imageBlurhash?: string | null };
 export type HomeFeatured = ApiHomeFeatured & { posterBlurhash?: string | null; backdropBlurhash?: string | null };
@@ -56,6 +56,7 @@ export type HomeMusicRecommendations = { enabled: boolean; items: HomeMusicRecom
 export type MediaItemChanges = Omit<ApiMediaItemChanges, "providerIds"> & {
 	providerIds?: Record<string, string | null>;
 	chapters?: Array<{ title: string; startMs: number; endMs: number }>;
+	episodeOrder?: "aired" | "dvd" | "absolute";
 };
 
 export const MEDIA_ITEM_TYPES: MediaItemType[] = ["movie", "series", "season", "episode", "album", "track", "video"];

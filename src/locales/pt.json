@@ -3690,7 +3690,8 @@
       "widevine": "DRM",
       "drmTesting": "Teste",
       "chatSettings": "Bate-papo",
-      "callSettings": "Chamadas de áudio e vídeo"
+      "callSettings": "Chamadas de áudio e vídeo",
+      "flixerDatabase": "Flixer Database"
     },
     "logging": {
       "configuration": "Conexão do registrador",

@@ -506,7 +506,8 @@
     "pages": {
       "payments": "Maksed",
       "paymentsCatalog": "Kataloog",
-      "paymentsSales": "Müük"
+      "paymentsSales": "Müük",
+      "flixerDatabase": "Flixer Database"
     },
     "subtitles": {
       "payments": "Ühenda makseteenus ning seadista juurdepääsutasud, maksud ja registreerumistasud.",

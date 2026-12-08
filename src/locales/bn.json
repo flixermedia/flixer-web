@@ -3690,7 +3690,8 @@
       "widevine": "ডিআরএম",
       "drmTesting": "টেস্টিং",
       "chatSettings": "চ্যাট",
-      "callSettings": "অডিও এবং ভিডিও কল"
+      "callSettings": "অডিও এবং ভিডিও কল",
+      "flixerDatabase": "Flixer Database"
     },
     "logging": {
       "configuration": "লগার সংযোগ",

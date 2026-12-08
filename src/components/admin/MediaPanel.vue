@@ -348,7 +348,7 @@ onMounted(async () => {
 			<label class="flex min-w-48 flex-1 flex-col gap-1 text-xs text-flixer-muted">
 				{{ t("admin.media.search") }}
 				<span class="relative">
-					<Input v-model="search" type="search" :class="`${inputClass} w-full !pr-28`" />
+					<Input v-model="search" type="search" :class="`${inputClass} h-8 w-full !pr-28`" />
 					<span aria-live="polite" class="pointer-events-none absolute right-2 top-1/2 flex -translate-y-1/2 items-center gap-1.5 rounded bg-white/10 px-2 py-0.5 text-[11px] text-flixer-muted">
 						<Icon v-if="loading" icon="lucide:loader-circle" class="size-3 animate-spin motion-reduce:animate-none" aria-hidden="true" />
 						{{ t("admin.media.total", { count: result.total }) }}
@@ -359,6 +359,7 @@ onMounted(async () => {
 				{{ t("admin.media.libraryFilter") }}
 				<UiSelect
 					v-model="libraryId"
+					size="sm"
 					:options="[
 						{ value: '', label: t('admin.media.allLibraries') },
 						...libraries.map((library) => ({ value: library.id, label: library.name })),
@@ -370,6 +371,7 @@ onMounted(async () => {
 				{{ t("admin.media.typeFilter") }}
 				<UiSelect
 					v-model="type"
+					size="sm"
 					:options="[
 						{ value: '', label: t('admin.media.allTypes') },
 						{ value: 'movies', label: t('admin.media.groups.movies') },

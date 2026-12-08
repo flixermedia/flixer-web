@@ -3492,6 +3492,10 @@
       "userChoiceDescription": "Let people personalise Flixer within limits you set.",
       "userChoiceToggle": "Allow users to choose their own theme",
       "userChoiceHint": "When on, tick the themes users may choose from on each theme card. The active theme is always available.",
+      "liquidGlassTitle": "Liquid glass effects",
+      "liquidGlassDescription": "Use QuickLiquid refractive glass on the navigation bar, mobile tab bar, and mini player.",
+      "liquidGlassToggle": "Enable liquid glass surfaces",
+      "liquidGlassHint": "When off, Flixer falls back to standard frosted blur across navigation and floating bars.",
       "loginLayout": {
         "title": "Browser sign-in layout",
         "description": "Choose the sign-in and registration layout for browsers. TV mode keeps its own layout.",

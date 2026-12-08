@@ -3690,7 +3690,8 @@
       "widevine": "数字版权管理",
       "drmTesting": "测试",
       "chatSettings": "聊天",
-      "callSettings": "音频和视频通话"
+      "callSettings": "音频和视频通话",
+      "flixerDatabase": "Flixer Database"
     },
     "logging": {
       "configuration": "记录器连接",

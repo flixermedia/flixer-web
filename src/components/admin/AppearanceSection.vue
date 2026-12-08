@@ -57,6 +57,7 @@ async function run(action: () => Promise<unknown>, success?: string) {
 const apply = (theme: AppTheme) => run(() => saveAppearanceSettings({ activeThemeId: theme.id }), t('admin.appearance.applied', { name: theme.name }))
 const duplicate = (theme: AppTheme) => run(() => duplicateTheme(theme.id), t('admin.appearance.duplicated'))
 const setUserSelection = (enabled: boolean) => run(() => saveAppearanceSettings({ userSelectionEnabled: enabled }))
+const setLiquidGlass = (enabled: boolean) => run(() => saveAppearanceSettings({ liquidGlassEnabled: enabled }))
 const setLoginLayout = (loginLayout: LoginLayout) => run(() => saveAppearanceSettings({ loginLayout }))
 
 function toggleSelectable(theme: AppTheme) {
@@ -213,6 +214,12 @@ const iconButton = 'rounded p-2 text-flixer-muted transition hover:bg-white/10 h
       :description="t('admin.appearance.userChoiceDescription')" icon="lucide:palette">
       <AdminToggle :model-value="state.userSelectionEnabled" :label="t('admin.appearance.userChoiceToggle')"
         :description="t('admin.appearance.userChoiceHint')" :disabled="busy" @update:model-value="setUserSelection" />
+    </AdminSection>
+
+    <AdminSection v-if="state" :title="t('admin.appearance.liquidGlassTitle')"
+      :description="t('admin.appearance.liquidGlassDescription')" icon="lucide:sparkles">
+      <AdminToggle :model-value="state.liquidGlassEnabled !== false" :label="t('admin.appearance.liquidGlassToggle')"
+        :description="t('admin.appearance.liquidGlassHint')" :disabled="busy" @update:model-value="setLiquidGlass" />
     </AdminSection>
 
     <ThemeSchedulesSection v-if="state" :state="state" @saved="state = $event" />

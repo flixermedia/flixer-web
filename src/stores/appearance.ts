@@ -139,6 +139,7 @@ export const useAppearanceStore = defineStore("appearance", () => {
 	});
 	const showName = computed(() => activeTheme.value?.config.header.showName !== false);
 	const loginLayout = computed<LoginLayout>(() => (LOGIN_LAYOUTS.includes(state.value?.loginLayout as LoginLayout) ? state.value!.loginLayout! : "classic"));
+	const liquidGlassEnabled = computed(() => !safeMode.value && state.value?.liquidGlassEnabled !== false);
 
 	function applyTheme(theme: AppTheme | null) {
 		if (!theme) {
@@ -226,6 +227,7 @@ export const useAppearanceStore = defineStore("appearance", () => {
 		logoUrl,
 		showName,
 		loginLayout,
+		liquidGlassEnabled,
 		themes,
 		userSelectionEnabled,
 		userThemeId,

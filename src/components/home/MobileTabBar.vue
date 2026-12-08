@@ -3,6 +3,7 @@ import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from "vue"
 import { useI18n } from "vue-i18n";
 import { RouterLink, useRoute } from "vue-router";
 import { isActivePath } from "../../composables/homeNav";
+import { useLiquidGlass } from "../../composables/useLiquidGlass";
 import type { NavTab } from "../../types/media";
 
 const props = defineProps<{ tabs: NavTab[]; forceVisible?: boolean; docked?: boolean }>();
@@ -12,6 +13,21 @@ const route = useRoute();
 const isDocked = ref(false);
 const navRef = ref<HTMLElement | null>(null);
 const listRef = ref<HTMLElement | null>(null);
+const glassSurface = ref<HTMLElement | null>(null);
+const isAdminRoute = computed(() => route.path === "/admin" || route.path.startsWith("/admin/"));
+const { isActive: liquidGlassActive } = useLiquidGlass(glassSurface, () => ({
+	enabled: !isAdminRoute.value,
+	material: "thin",
+	quality: "high",
+	blur: 14,
+	bezelWidth: isDocked.value ? 6 : 10,
+	thickness: isDocked.value ? 6 : 10,
+	refractionStrength: isDocked.value ? 4 : 8,
+	chromaticAberration: 0.05,
+	edgeHighlight: isDocked.value ? 0.2 : 0.35,
+	specularStrength: 0.08,
+	borderRadius: isDocked.value ? 0 : 12,
+}));
 const indicator = ref<{ left: number; width: number } | null>(null);
 let observer: ResizeObserver | null = null;
 let listObserver: ResizeObserver | null = null;
@@ -88,15 +104,17 @@ onBeforeUnmount(() => {
 		:aria-label="t('home.tabs')"
 	>
 		<div
-			class="mobile-tab-bar__surface pointer-events-auto relative mx-auto flex items-center gap-1 border py-1 shadow-2xl shadow-black/50 backdrop-blur-2xl transition-[border-radius,border-color,background-color] duration-300 ease-out"
-			:class="
+			class="mobile-tab-bar__surface pointer-events-auto relative mx-auto flex items-center gap-1 border py-1 shadow-2xl shadow-black/50 transition-[border-radius,border-color,background-color] duration-300 ease-out"
+			:class="[
+				liquidGlassActive ? 'backdrop-blur-none' : 'backdrop-blur-2xl',
 				isDocked
-					? 'w-full max-w-full rounded-none border-x-0 border-b-0 border-t-white/10 bg-flixer-background/85 nav-gutter'
-					: 'w-full rounded-xl border-white/12 bg-flixer-background/55 px-4 sm:px-5 md:px-6'
-			"
+					? `w-full max-w-full rounded-none border-x-0 border-b-0 ${liquidGlassActive ? 'border-t-transparent bg-flixer-background/35' : 'border-t-white/10 bg-flixer-background/85'} nav-gutter`
+					: `w-full rounded-xl ${liquidGlassActive ? 'border-transparent bg-flixer-background/20' : 'border-white/12 bg-flixer-background/55'} px-4 sm:px-5 md:px-6`,
+			]"
 			:style="isDocked ? { paddingBottom: 'max(0.25rem, env(safe-area-inset-bottom))' } : undefined"
 		>
-			<div ref="listRef" class="nav-pill-list relative flex min-w-0 flex-1 items-center gap-1 overflow-x-auto py-0.5">
+			<div v-if="liquidGlassActive" ref="glassSurface" class="pointer-events-none absolute inset-0 z-0 rounded-[inherit]" aria-hidden="true"></div>
+			<div ref="listRef" class="nav-pill-list relative z-10 flex min-w-0 flex-1 items-center gap-1 overflow-x-auto py-0.5">
 				<span
 					aria-hidden="true"
 					class="nav-indicator pointer-events-none absolute bottom-0 left-0 h-0.5 rounded-full bg-flixer-accent shadow-[0_0_10px_var(--color-flixer-accent)]"
@@ -123,10 +141,10 @@ onBeforeUnmount(() => {
 			</div>
 
 			<template v-if="searchTab">
-				<div class="mx-0.5 h-6 w-px shrink-0 bg-white/10" aria-hidden="true"></div>
+				<div class="relative z-10 mx-0.5 h-6 w-px shrink-0 bg-white/10" aria-hidden="true"></div>
 				<RouterLink
 					:to="searchTab.to"
-					class="grid size-10 shrink-0 place-items-center rounded-full transition hover:bg-white/10 focus-visible:outline-2 focus-visible:outline-flixer-accent"
+					class="relative z-10 grid size-10 shrink-0 place-items-center rounded-full transition hover:bg-white/10 focus-visible:outline-2 focus-visible:outline-flixer-accent"
 					:class="isActivePath(route.path, searchTab.to) ? 'bg-white/10 text-flixer-accent' : 'text-white/75 hover:text-white'"
 					:aria-label="searchTab.label"
 					:aria-current="isActivePath(route.path, searchTab.to) ? 'page' : undefined"

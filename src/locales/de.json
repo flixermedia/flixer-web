@@ -1,5 +1,17 @@
 {
-  "collectionsPage": {"title":"Sammlungen","all":"Alle","automatic":"Automatisch","custom":"Meine Sammlungen","search":"Sammlungen suchen","sortName":"Name","sortCount":"Anzahl","empty":"Keine Sammlungen gefunden.","itemCount":"{count} Element | {count} Elemente","back":"Alle Sammlungen","automaticLabel":"Automatische Sammlung"},
+  "collectionsPage": {
+    "title": "Sammlungen",
+    "all": "Alle",
+    "automatic": "Automatisch",
+    "custom": "Meine Sammlungen",
+    "search": "Sammlungen suchen",
+    "sortName": "Name",
+    "sortCount": "Anzahl",
+    "empty": "Keine Sammlungen gefunden.",
+    "itemCount": "{count} Element | {count} Elemente",
+    "back": "Alle Sammlungen",
+    "automaticLabel": "Automatische Sammlung"
+  },
   "playbackTabs": {
     "title": "Wiedergabe",
     "options": "Optionen",
@@ -540,7 +552,8 @@
       "updates": "Updates",
       "backups": "Sicherungen",
       "smtp": "SMTP",
-      "requests": "Anfragen"
+      "requests": "Anfragen",
+      "flixerDatabase": "Flixer Database"
     },
     "pagesOf": "Weitere Seiten in {tab}",
     "dashboard": {

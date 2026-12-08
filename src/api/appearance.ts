@@ -54,6 +54,7 @@ export interface PublicAppearance {
 	activeThemeId: string;
 	userSelectionEnabled: boolean;
 	loginLayout?: LoginLayout;
+	liquidGlassEnabled?: boolean;
 	libraryAccents?: Record<string, string>;
 	themes: AppTheme[];
 }
@@ -80,6 +81,7 @@ export interface ThemeVersion {
 export interface AppearanceState {
 	activeThemeId: string;
 	loginLayout?: LoginLayout;
+	liquidGlassEnabled?: boolean;
 	effectiveThemeId: string;
 	userSelectionEnabled: boolean;
 	selectableThemeIds: string[];
@@ -118,7 +120,7 @@ export async function getAppearanceState(): Promise<AppearanceState> {
 	return (await api.get<AppearanceState>("/admin/appearance")).data;
 }
 
-export async function saveAppearanceSettings(settings: Partial<Pick<AppearanceState, "activeThemeId" | "userSelectionEnabled" | "selectableThemeIds" | "schedules" | "libraryAccents" | "loginLayout">>): Promise<AppearanceState> {
+export async function saveAppearanceSettings(settings: Partial<Pick<AppearanceState, "activeThemeId" | "userSelectionEnabled" | "selectableThemeIds" | "schedules" | "libraryAccents" | "loginLayout" | "liquidGlassEnabled">>): Promise<AppearanceState> {
 	return (await api.put<AppearanceState>("/admin/appearance/settings", settings)).data;
 }
 

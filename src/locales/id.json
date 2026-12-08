@@ -3690,7 +3690,8 @@
       "widevine": "DRM",
       "drmTesting": "Pengujian",
       "chatSettings": "Obrolan",
-      "callSettings": "Panggilan Audio & Video"
+      "callSettings": "Panggilan Audio & Video",
+      "flixerDatabase": "Flixer Database"
     },
     "logging": {
       "configuration": "Koneksi pencatat",

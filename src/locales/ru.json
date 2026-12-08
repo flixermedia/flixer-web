@@ -3690,7 +3690,8 @@
       "widevine": "УЦП",
       "drmTesting": "Тестирование",
       "chatSettings": "Чат",
-      "callSettings": "Аудио и видеозвонки"
+      "callSettings": "Аудио и видеозвонки",
+      "flixerDatabase": "Flixer Database"
     },
     "logging": {
       "configuration": "Подключение регистратора",

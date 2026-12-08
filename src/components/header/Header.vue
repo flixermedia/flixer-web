@@ -5,6 +5,7 @@ import { useI18n } from "vue-i18n";
 import { RouterLink, useRoute } from "vue-router";
 import logoUrl from "../../../resources/logo/flixer-logo.svg";
 import { useAppearance } from "../../composables/useAppearance";
+import { useLiquidGlass } from "../../composables/useLiquidGlass";
 import { isActivePath } from "../../composables/homeNav";
 import { useChatFeature } from "../../composables/useChat";
 import { useProfile } from "../../composables/useProfile";
@@ -42,10 +43,12 @@ const navLook = computed(() => {
 	if (headerStyle.value === "minimal") return "max-w-full rounded-none border-x-0 border-t-0 border-white/10 bg-flixer-background backdrop-blur-none! nav-gutter";
 	if (barLook.value) {
 		const shadow = route.name === "chat" ? "" : " shadow-lg shadow-black/40";
-		return `max-w-full rounded-none border-x-0 border-t-0 border-white/10 bg-flixer-background/85${shadow} nav-gutter`;
+		const bg = liquidGlassActive.value ? "bg-flixer-background/35 border-transparent" : "bg-flixer-background/85 border-white/10";
+		return `max-w-full rounded-none border-x-0 border-t-0 ${bg}${shadow} nav-gutter`;
 	}
 	if (headerStyle.value === "transparent") return "w-full rounded-xl border-transparent bg-transparent backdrop-blur-none!";
-	return "w-full rounded-xl border-white/12 bg-flixer-background/55 shadow-2xl shadow-black/50";
+	const bg = liquidGlassActive.value ? "bg-flixer-background/20 border-transparent" : "bg-flixer-background/55 border-white/12";
+	return `w-full rounded-xl ${bg} shadow-2xl shadow-black/50`;
 });
 const effectiveNavPosition = computed(() => (activeTheme.value?.config.header.navAlign === "start" ? "start" : props.navPosition));
 const { profile, load: loadProfile } = useProfile();
@@ -59,6 +62,21 @@ const menuPanel = ref<HTMLElement | null>(null);
 const route = useRoute();
 watch(() => route.path, () => { menuOpen.value = false; });
 const navList = ref<HTMLElement | null>(null);
+const glassSurface = ref<HTMLElement | null>(null);
+const isAdminRoute = computed(() => route.path === "/admin" || route.path.startsWith("/admin/"));
+const { isActive: liquidGlassActive } = useLiquidGlass(glassSurface, () => ({
+	enabled: !isAdminRoute.value && headerStyle.value !== "minimal" && headerStyle.value !== "transparent",
+	material: "regular",
+	quality: "high",
+	blur: 18,
+	bezelWidth: barLook.value ? 6 : 12,
+	thickness: barLook.value ? 6 : 10,
+	refractionStrength: barLook.value ? 4 : 8,
+	chromaticAberration: 0.05,
+	edgeHighlight: barLook.value ? 0.2 : 0.35,
+	specularStrength: 0.08,
+	borderRadius: barLook.value ? 0 : 12,
+}));
 const indicator = ref<{ left: number; top: number; width: number; height: number } | null>(null);
 let navResizeObserver: ResizeObserver | undefined;
 
@@ -136,13 +154,14 @@ const iconButton = "grid size-9 place-items-center rounded-full text-white/70 tr
 
 <template>
 	<header class="app-header fixed inset-x-0 top-0 z-40 font-sans text-flixer-text transition-[top,padding] duration-300 ease-out" :class="barLook ? 'is-scrolled p-0' : 'nav-gutter pt-3 sm:pt-4'">
-		<nav data-haptic class="mx-auto grid grid-cols-[auto_1fr] items-center gap-4 border px-4 backdrop-blur-2xl transition-all duration-300 ease-out sm:px-5 md:px-6" :class="[headerHeight, forceMobile ? '' : effectiveNavPosition === 'start' ? 'lg:grid-cols-[auto_minmax(0,1fr)_auto]' : 'lg:grid-cols-[minmax(max-content,1fr)_minmax(0,auto)_minmax(max-content,1fr)]', navLook]" :aria-label="t('header.mainNavigation')">
-			<RouterLink class="group flex shrink-0 items-center gap-2.5 justify-self-start rounded-lg pr-2 focus-visible:outline focus-visible:outline-2 focus-visible:outline-flixer-accent" to="/" :aria-label="t('header.flixerHome')">
+		<nav data-haptic class="relative mx-auto grid grid-cols-[auto_1fr] items-center gap-4 border px-4 transition-all duration-300 ease-out sm:px-5 md:px-6" :class="[headerHeight, liquidGlassActive ? 'backdrop-blur-none' : 'backdrop-blur-2xl', forceMobile ? '' : effectiveNavPosition === 'start' ? 'lg:grid-cols-[auto_minmax(0,1fr)_auto]' : 'lg:grid-cols-[minmax(max-content,1fr)_minmax(0,auto)_minmax(max-content,1fr)]', navLook]" :aria-label="t('header.mainNavigation')">
+			<div v-if="liquidGlassActive" ref="glassSurface" class="pointer-events-none absolute inset-0 z-0 rounded-[inherit]" aria-hidden="true"></div>
+			<RouterLink class="relative z-10 group flex shrink-0 items-center gap-2.5 justify-self-start rounded-lg pr-2 focus-visible:outline focus-visible:outline-2 focus-visible:outline-flixer-accent" to="/" :aria-label="t('header.flixerHome')">
 				<img :src="logoSrc" alt="" class="size-9 shrink-0 object-contain transition-transform duration-200 group-hover:scale-105" />
 				<span v-if="showName" class="whitespace-nowrap text-lg font-bold tracking-tight text-white">{{ appName }}</span>
 			</RouterLink>
 
-			<div v-if="!forceMobile" class="hidden min-w-0 max-w-full lg:block" :class="effectiveNavPosition === 'start' ? 'justify-self-start' : 'justify-self-center'">
+			<div v-if="!forceMobile" class="relative z-10 hidden min-w-0 max-w-full lg:block" :class="effectiveNavPosition === 'start' ? 'justify-self-start' : 'justify-self-center'">
 				<slot name="nav">
 					<ul v-if="links.length" ref="navList" class="nav-pill-list relative flex max-w-full items-center gap-2 overflow-x-auto py-1">
 						<li aria-hidden="true" class="nav-indicator pointer-events-none absolute bottom-0 left-0 h-0.5 rounded-full bg-flixer-accent shadow-[0_0_10px_var(--color-flixer-accent)]" :class="{ 'nav-indicator-visible': indicator }" :style="indicator ? { transform: `translateX(${indicator.left}px)`, width: `${indicator.width}px` } : undefined"></li>
@@ -153,7 +172,7 @@ const iconButton = "grid size-9 place-items-center rounded-full text-white/70 tr
 				</slot>
 			</div>
 
-			<div class="flex items-center justify-self-end gap-1.5">
+			<div class="relative z-10 flex items-center justify-self-end gap-1.5">
 				<RouterLink v-if="!forceMobile" :to="{ name: 'search' }" :class="`hidden lg:grid ${iconButton}`" :aria-label="t('header.search')">
 					<Icon icon="lucide:search" class="size-[1.125rem]" aria-hidden="true" />
 				</RouterLink>

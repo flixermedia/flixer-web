@@ -11,6 +11,7 @@ import { describeRequestError } from "../../composables/useProfile";
 import { catchError } from "../../utils/catchError";
 import AdminSection from "./AdminSection.vue";
 import LibraryModal from "./LibraryModal.vue";
+import type { RescanModalResult } from "./LibraryRescanModal.vue";
 import LibraryRescanModal from "./LibraryRescanModal.vue";
 import MediaFolderPicker, { type PickedFolder } from "./MediaFolderPicker.vue";
 import NetworkSharesSection from "./NetworkSharesSection.vue";
@@ -54,10 +55,10 @@ async function pollScans() {
 	}
 }
 
-async function scan(library: MediaLibrary, force: boolean, trickplayOnly = false) {
+async function scan(library: MediaLibrary, force: boolean, trickplayOnly = false, options: { disableProviderLookups?: boolean; requireCompleteMatch?: boolean } = {}) {
 	scanningId.value = library.id;
 	try {
-		const [error] = await catchError(scanMediaLibrary(library.id, force, trickplayOnly));
+		const [error] = await catchError(scanMediaLibrary(library.id, force, trickplayOnly, [], options));
 		if (error) {
 			notify.error(describeRequestError(error, t("admin.libraries.scanError")));
 		} else {
@@ -98,10 +99,22 @@ async function openForm(library: MediaLibrary | null) {
 }
 
 async function openRescan(library: MediaLibrary) {
-	const selected = await openModal<string[]>(LibraryRescanModal, { props: { library } }).catch((): string[] => []);
+	const result = await openModal<RescanModalResult | string[]>(LibraryRescanModal, { props: { library } }).catch((): null => null);
+	if (!result) return;
+	const selected = Array.isArray(result) ? result : result.actions;
+	const scanOpts = Array.isArray(result)
+		? {}
+		: {
+				disableProviderLookups: result.disableProviderLookups,
+				requireCompleteMatch: result.requireCompleteMatch,
+			};
 	if (!selected.length) return;
+	if (selected.includes("scan")) {
+		await scan(library, false, false, scanOpts);
+		return;
+	}
 	if (selected.includes("full")) {
-		await scan(library, true);
+		await scan(library, true, false, scanOpts);
 		return;
 	}
 
@@ -109,7 +122,7 @@ async function openRescan(library: MediaLibrary) {
 	try {
 		const jobs = selected.filter((job) => ["images", "descriptions", "fileData", "lyrics", "hashes"].includes(job));
 		const actions: Array<() => Promise<unknown>> = [];
-		if (jobs.length > 0) actions.push(() => scanMediaLibrary(library.id, false, false, jobs));
+		if (jobs.length > 0) actions.push(() => scanMediaLibrary(library.id, false, false, jobs, scanOpts));
 		if (selected.includes("trickplay")) actions.push(() => scanMediaLibrary(library.id, false, true));
 		if (selected.includes("themes")) actions.push(() => syncLibraryThemes(library.id));
 		if (selected.includes("movieSegments")) actions.push(() => queueLibrarySegments(library.id, "movie"));

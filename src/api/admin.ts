@@ -528,13 +528,28 @@ export async function getIndexerStatus(): Promise<IndexerStatus> {
   return response.data
 }
 
-export async function scanMediaLibrary(id: string, force = false, trickplayOnly = false, jobs: string[] = []): Promise<void> {
-  const request = { force, trickplayOnly, ...(jobs.length ? { jobs } : {}) }
+export interface ScanOptions {
+  disableProviderLookups?: boolean
+  requireCompleteMatch?: boolean
+}
+
+export async function scanMediaLibrary(id: string, force = false, trickplayOnly = false, jobs: string[] = [], options: ScanOptions = {}): Promise<void> {
+  const request = {
+    force,
+    trickplayOnly,
+    ...(options.disableProviderLookups ? { disableProviderLookups: true } : {}),
+    ...(options.requireCompleteMatch ? { requireCompleteMatch: true } : {}),
+    ...(jobs.length ? { jobs } : {}),
+  }
   await api.post(`/admin/indexer/libraries/${encodeURIComponent(id)}/scan`, request)
 }
 
-export async function scanLibraryFolders(id: string, folders: Array<{ rootId: string; path: string }>): Promise<{ queued: boolean; alreadyQueued: boolean }> {
-  const response = await api.post<{ queued: boolean; alreadyQueued: boolean }>(`/admin/indexer/libraries/${encodeURIComponent(id)}/scan`, { folders })
+export async function scanLibraryFolders(id: string, folders: Array<{ rootId: string; path: string }>, options: ScanOptions = {}): Promise<{ queued: boolean; alreadyQueued: boolean }> {
+  const response = await api.post<{ queued: boolean; alreadyQueued: boolean }>(`/admin/indexer/libraries/${encodeURIComponent(id)}/scan`, {
+    folders,
+    ...(options.disableProviderLookups ? { disableProviderLookups: true } : {}),
+    ...(options.requireCompleteMatch ? { requireCompleteMatch: true } : {}),
+  })
   return response.data
 }
 

@@ -38,7 +38,7 @@ export function syncAppearanceFromAccount(themeId: string | undefined): void {
 
 export function useAppearance() {
 	const store = useAppearanceStore(ensurePinia());
-	const { activeTheme, appName, logoUrl, showName, loginLayout, themes, userSelectionEnabled, userThemeId } = storeToRefs(store);
+	const { activeTheme, appName, logoUrl, showName, loginLayout, liquidGlassEnabled, themes, userSelectionEnabled, userThemeId } = storeToRefs(store);
 
 	return {
 		activeTheme,
@@ -46,6 +46,7 @@ export function useAppearance() {
 		logoUrl,
 		showName,
 		loginLayout,
+		liquidGlassEnabled,
 		themes,
 		userSelectionEnabled,
 		userThemeId,

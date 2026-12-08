@@ -85,7 +85,7 @@ watch(
 </script>
 
 <template>
-	<nav class="rounded border border-flixer-border bg-flixer-surface/90 shadow-xl shadow-black/10 backdrop-blur transition-[width,padding] duration-300 ease-in-out motion-reduce:transition-none lg:rounded-none lg:fixed lg:bottom-0 lg:left-0 lg:top-16 lg:z-30 lg:flex lg:flex-col lg:overflow-hidden lg:shadow-2xl" :class="compact ? 'p-2 lg:w-20' : 'p-2 lg:p-3 lg:w-60'" :aria-label="t('admin.adminNavigation')">
+	<nav class="rounded-xl border border-flixer-border bg-flixer-surface/90 shadow-xl shadow-black/10 backdrop-blur transition-[width,padding] duration-300 ease-in-out motion-reduce:transition-none lg:fixed lg:bottom-4 lg:left-4 lg:top-20 lg:z-30 lg:flex lg:flex-col lg:overflow-hidden lg:shadow-2xl" :class="compact ? 'p-2 lg:w-20' : 'p-2 lg:p-3 lg:w-60'" :aria-label="t('admin.adminNavigation')">
 		<div class="lg:hidden">
 			<div class="mb-2 flex items-center gap-2">
 				<Button type="button" class="flex h-9 w-full items-center gap-2 rounded border border-white/10 bg-white/5 px-3 text-xs text-flixer-muted transition hover:border-flixer-accent/40 hover:bg-white/10 hover:text-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-flixer-accent" @click="openCommandPalette()">
