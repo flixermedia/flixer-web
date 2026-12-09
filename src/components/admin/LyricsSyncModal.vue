@@ -693,7 +693,7 @@ function togglePlay() {
 	if (!el || !streamUrl.value) return;
 	if (el.paused) {
 		autoFollowPausedByStamp = false;
-		globalAudio.pause?.();
+		if (globalAudio.isPlaying.value) globalAudio.toggle();
 		el.playbackRate = playbackRate.value;
 		void el.play().then(() => {
 			playing.value = true;
@@ -1230,11 +1230,6 @@ function clickWordSyncLine(lineIdx: number) {
 	if (line.timeMs !== null) {
 		seekToMs(line.timeMs);
 	}
-}
-
-function stampSpecificWord(lineIdx: number, wordIdx: number) {
-	selectWord(lineIdx, wordIdx);
-	stampActiveWord(true);
 }
 
 function isTextInputTarget(target: HTMLElement | null): boolean {

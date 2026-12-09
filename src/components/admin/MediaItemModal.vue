@@ -181,7 +181,7 @@ async function loadChildrenTab(detail: MediaItemDetail) {
   if (!['series', 'season', 'album'].includes(detail.type)) return
   loadingChildren.value = true
   try {
-    const [err, page] = await catchError(listMediaItems({ parentId: detail.id, pageSize: 200 }))
+    const [err, page] = await catchError(listMediaItems({ parentId: detail.id, size: 200 }))
     if (err || !page) return
     if (detail.type === 'series') {
       const seasons = page.items.filter((c) => c.type === 'season').sort((a, b) => (a.seasonNumber ?? 0) - (b.seasonNumber ?? 0))
@@ -206,7 +206,7 @@ async function selectSeason(seasonId: string) {
   activeSeasonId.value = seasonId
   loadingChildren.value = true
   try {
-    const [err, page] = await catchError(listMediaItems({ parentId: seasonId, pageSize: 200 }))
+    const [err, page] = await catchError(listMediaItems({ parentId: seasonId, size: 200 }))
     if (!err && page) {
       childEpisodes.value = [...page.items].sort(
         (a, b) => (a.episodeNumber ?? 0) - (b.episodeNumber ?? 0) || a.title.localeCompare(b.title)
@@ -225,7 +225,7 @@ async function loadReviewChildren(detail: MediaItemDetail) {
   reviewChildren.value = []
   reviewSeasonIds.value = new Set()
   if (!['series', 'season', 'album'].includes(detail.type)) return
-  const [err, page] = await catchError(listMediaItems({ parentId: detail.id, review: true, pageSize: 200 }))
+  const [err, page] = await catchError(listMediaItems({ parentId: detail.id, review: true, size: 200 }))
   if (err || !page) return
   const itemsToReview: AdminMediaItemSummary[] = []
   const flaggedSeasons = new Set<string>()
@@ -244,7 +244,7 @@ async function loadReviewChildren(detail: MediaItemDetail) {
     const seasonPages = await Promise.all(
       seasons.map(async (s) => ({
         seasonId: s.id,
-        res: await catchError(listMediaItems({ parentId: s.id, review: true, pageSize: 200 })),
+        res: await catchError(listMediaItems({ parentId: s.id, review: true, size: 200 })),
       }))
     )
     for (const { seasonId, res: [sErr, sPage] } of seasonPages) {
@@ -851,7 +851,13 @@ void load()
               </label>
               <label class="flex flex-col gap-1 text-xs text-flixer-muted">
                 Year
-                <Input v-model.number="flixerDbYear" type="number" min="0" :class="inputClass" />
+                <Input
+                  :model-value="flixerDbYear !== null ? String(flixerDbYear) : ''"
+                  type="number"
+                  min="0"
+                  :class="inputClass"
+                  @update:model-value="(v) => { const n = Number(v); flixerDbYear = v.trim() && Number.isFinite(n) ? n : null; }"
+                />
               </label>
               <div class="flex items-end">
                 <UiButton type="button" variant="outline" size="sm" :disabled="flixerDbLoading || flixerDbApplying" @click="fetchFromFlixerDb(true)">

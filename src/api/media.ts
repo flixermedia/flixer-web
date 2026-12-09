@@ -3,8 +3,8 @@ import { api, apiRequest } from "./client";
 import { isNativeApp, resolveServerResourceUrl } from "../platform/serverConnection";
 import { fetchNativeImage } from "../composables/nativeImageCache";
 import type { FlixerApiRouteBody, FlixerApiRouteData, FlixerApiRouteQuery } from "flixer-api-client";
-import type { BrowseKind, BrowseSort, ContinueCard as ApiContinueCard, HomeCard as ApiHomeCard, HomeContent as ApiHomeContent, HomeFeatured as ApiHomeFeatured, HomeLibrary as ApiHomeLibrary, IndexerProviderSetting as ApiIndexerProviderSetting, ItemDetail as ApiItemDetail, ItemSummary as ApiItemSummary, MediaBrowseResult, MediaImageType, MediaItemChanges as ApiMediaItemChanges, MediaItemDetail, MediaItemImage as ApiMediaItemImage, MediaItemPage, MediaItemQuery, MediaItemSummary, MediaItemType, MediaLibrary as ApiMediaLibrary, MediaLibraryInput as ApiMediaLibraryInput, MediaRoot, NetworkShare as ApiNetworkShare, NetworkShareInput as ApiNetworkShareInput, PersonCredits, SearchFilters as ApiSearchFilters, SubtitleSearchResult } from "flixer-api-client";
-export type { BrowseKind, BrowseSort, IndexerSubtitleSetting, MediaBrowseResult, MediaImageStorage, MediaImageType, MediaItemDetail, MediaItemPage, MediaItemQuery, MediaItemSummary, MediaItemType, MediaLibraryFolder, MediaLibraryFolderInput, MediaLibraryType, MediaRoot, PersonCredits, SubtitleFile, SubtitleSearchResult } from "flixer-api-client";
+import type { BrowseKind, BrowseSort, ContinueCard as ApiContinueCard, HomeCard as ApiHomeCard, HomeContent as ApiHomeContent, HomeFeatured as ApiHomeFeatured, HomeLibrary as ApiHomeLibrary, IndexerProviderSetting as ApiIndexerProviderSetting, ItemDetail as ApiItemDetail, ItemSummary as ApiItemSummary, MediaBrowseResult, MediaImageType, MediaItemChanges as ApiMediaItemChanges, MediaItemDetail as ApiMediaItemDetail, MediaItemImage as ApiMediaItemImage, MediaItemPage, MediaItemQuery, MediaItemSummary, MediaItemType, MediaLibrary as ApiMediaLibrary, MediaLibraryInput as ApiMediaLibraryInput, MediaRoot, NetworkShare as ApiNetworkShare, NetworkShareInput as ApiNetworkShareInput, PersonCredits, SearchFilters as ApiSearchFilters, SubtitleSearchResult } from "flixer-api-client";
+export type { BrowseKind, BrowseSort, IndexerSubtitleSetting, MediaBrowseResult, MediaImageStorage, MediaImageType, MediaItemPage, MediaItemQuery, MediaItemSummary, MediaItemType, MediaLibraryFolder, MediaLibraryFolderInput, MediaLibraryType, MediaRoot, PersonCredits, SubtitleFile, SubtitleSearchResult } from "flixer-api-client";
 export type LyricsStatus = "word_synced" | "synced" | "unsynced" | "none";
 export type ItemSummary = ApiItemSummary & { lyricsStatus?: LyricsStatus | null };
 export type MediaItemImage = ApiMediaItemImage & { blurhash?: string | null; path?: string | null };
@@ -75,6 +75,7 @@ export const MEDIA_IMAGE_TYPES = ["poster", "backdrop", "logo", "banner", "thumb
 export type MediaItemCategory = "movies" | "tvShows" | "music";
 
 export type MediaMatchConfidence = "unknown" | "high" | "medium" | "low" | "unidentified";
+export type MediaItemDetail = ApiMediaItemDetail & { matchConfidence?: MediaMatchConfidence | null; matchEvidence?: string | null };
 export type AdminMediaItemSummary = MediaItemSummary & { matchConfidence?: MediaMatchConfidence; matchEvidence?: string };
 export type AdminMediaItemPage = Omit<MediaItemPage, "items"> & { items: AdminMediaItemSummary[]; categoryCounts: Record<MediaItemCategory, number> };
 

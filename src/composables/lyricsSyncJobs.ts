@@ -68,7 +68,7 @@ export function getLyricsBackgroundJob(itemId: string): LyricsBackgroundJob | un
 export function ensureLyricsBackgroundJob(itemId: string, title = "Track"): LyricsBackgroundJob {
 	let job = jobs.get(itemId);
 	if (!job) {
-		job = reactive({
+		job = reactive<LyricsBackgroundJob>({
 			itemId,
 			title,
 			phase: "idle",
