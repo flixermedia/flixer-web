@@ -7,7 +7,8 @@ import { computed, nextTick, onBeforeUnmount, onMounted, ref, shallowRef, watch 
 import { useI18n } from 'vue-i18n'
 import RemotePlaybackModal from '../components/player/RemotePlaybackModal.vue'
 import { RouterLink, useRoute, useRouter } from 'vue-router'
-import { fetchHomeImage, getItemDetail, getItemPlaybackInfo, getItemTrailer, getTrickplay, setItemWatched, type ItemDetail, type ItemSummary, type Trickplay } from '../api'
+import { fetchHomeImage, getItemDetail, getItemPlaybackInfo, getItemTrailer, getTrickplay, setItemWatched, type ItemDetail, type ItemSummary, type LyricsStatus, type Trickplay } from '../api'
+import LyricsSyncModal from '../components/admin/LyricsSyncModal.vue'
 import MediaChapterModal from '../components/admin/MediaChapterModal.vue'
 import MediaItemModal from '../components/admin/MediaItemModal.vue'
 import SubtitleModal from '../components/admin/SubtitleModal.vue'
@@ -205,6 +206,12 @@ async function manageMedia() {
 function manageChapters() {
   if (!item.value) return
   void openModal<boolean>(MediaChapterModal, { props: { itemId: item.value.id } }).catch(() => false)
+}
+async function openLyricsSync(track: { id: string; title: string }) {
+  const status = await openModal<LyricsStatus | null>(LyricsSyncModal, { props: { itemId: track.id, title: track.title } }).catch(() => null)
+  if (status && item.value) {
+    await load(item.value.id)
+  }
 }
 const showTitle = computed(() => {
   const current = item.value
@@ -1054,6 +1061,11 @@ watch(
                         <Icon icon="lucide:captions" class="size-4 shrink-0 text-flixer-muted" aria-hidden="true" />
                         {{ t('subtitles.manage') }}
                       </Button>
+                      <Button v-if="isTrack" type="button" :class="actionMenuItemClass"
+                        @click="closeActionMenu(); openLyricsSync({ id: item.id, title: item.title })">
+                        <Icon icon="lucide:mic-vocal" class="size-4 shrink-0 text-flixer-muted" aria-hidden="true" />
+                        {{ item.lyricsStatus === 'unsynced' ? 'Sync Lyrics' : (item.lyricsStatus === 'synced' || item.lyricsStatus === 'word_synced') ? 'Edit Lyrics Sync' : 'Add & Sync Lyrics' }}
+                      </Button>
                       <Button type="button" :class="actionMenuItemClass"
                         @click="closeActionMenu(); manageMedia()">
                         <Icon icon="lucide:pencil" class="size-4 shrink-0 text-flixer-muted" aria-hidden="true" />
@@ -1121,12 +1133,39 @@ watch(
                   </div>
                   <div class="min-w-0 flex-1">
                     <p class="truncate text-sm font-semibold text-white">{{ episodeLabel(episode) }}</p>
-                    <p v-if="episode.runtimeMinutes" class="text-xs text-flixer-muted">{{
-                      runtime(episode.runtimeMinutes) }}</p>
+                    <p v-if="episode.runtimeMinutes || episode.type === 'track'" class="flex flex-wrap items-center gap-2 text-xs text-flixer-muted">
+                      <span v-if="episode.runtimeMinutes">{{ runtime(episode.runtimeMinutes) }}</span>
+                      <span v-if="episode.type === 'track' && episode.lyricsStatus === 'word_synced'"
+                        class="inline-flex items-center rounded bg-cyan-500/20 px-1.5 py-0.5 text-[10px] font-semibold text-cyan-300">
+                        Word-by-word synced
+                      </span>
+                      <span v-else-if="episode.type === 'track' && episode.lyricsStatus === 'synced'"
+                        class="inline-flex items-center rounded bg-emerald-500/20 px-1.5 py-0.5 text-[10px] font-semibold text-emerald-300">
+                        Synced lyrics
+                      </span>
+                      <span v-else-if="episode.type === 'track' && episode.lyricsStatus === 'unsynced'"
+                        class="inline-flex items-center rounded bg-amber-500/20 px-1.5 py-0.5 text-[10px] font-semibold text-amber-300">
+                        Unsynced lyrics
+                      </span>
+                      <span v-else-if="episode.type === 'track' && isAdmin"
+                        class="inline-flex items-center rounded bg-white/10 px-1.5 py-0.5 text-[10px] font-medium text-flixer-muted">
+                        No lyrics
+                      </span>
+                    </p>
                     <p v-if="episode.overview" class="mt-1 line-clamp-2 text-xs text-flixer-text/80">{{ episode.overview
                       }}</p>
                   </div>
                 </RouterLink>
+                <Button v-if="episode.type === 'track' && isAdmin" type="button"
+                  class="mr-1 grid size-10 shrink-0 place-items-center rounded border-0 p-0 transition motion-reduce:transition-none focus-visible:outline focus-visible:outline-2 focus-visible:outline-flixer-accent"
+                  :class="episode.lyricsStatus === 'unsynced'
+                    ? 'bg-amber-500/20 text-amber-300 hover:bg-amber-500/30'
+                    : 'bg-white/10 text-white hover:bg-white/20'"
+                  :aria-label="episode.lyricsStatus === 'unsynced' ? `Sync lyrics for ${episode.title}` : (episode.lyricsStatus === 'synced' || episode.lyricsStatus === 'word_synced') ? `Edit lyrics sync for ${episode.title}` : `Add & sync lyrics for ${episode.title}`"
+                  :title="episode.lyricsStatus === 'unsynced' ? 'Sync Lyrics' : (episode.lyricsStatus === 'synced' || episode.lyricsStatus === 'word_synced') ? 'Edit Lyrics Sync' : 'Add & Sync Lyrics'"
+                  @click="openLyricsSync({ id: episode.id, title: episode.title })">
+                  <Icon icon="lucide:mic-vocal" class="size-5" aria-hidden="true" />
+                </Button>
                 <Button v-if="!isTvMode && WATCHABLE.includes(episode.type)" type="button"
                   class="mr-2 grid size-10 shrink-0 place-items-center rounded border-0 bg-transparent p-0 transition motion-reduce:transition-none hover:bg-white/10 focus-visible:outline focus-visible:outline-2 focus-visible:outline-flixer-accent"
                   :class="episode.watched ? 'text-flixer-accent' : 'text-white/50'" :aria-pressed="episode.watched"

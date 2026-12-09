@@ -72,16 +72,50 @@ export function computeNormalizationGain(analysis: AudioAnalysis | undefined, mo
 
 export type DeckId = "A" | "B";
 
+export interface ProgressiveKaraokeCallbacks {
+	onTimeUpdate?: (seconds: number) => void;
+	onBuffering?: (buffering: boolean) => void;
+	onPlayStateChange?: (playing: boolean) => void;
+	onEnded?: () => void;
+}
+
 export interface DualDeckAudioGraph {
 	readonly activeDeckId: DeckId;
 	readonly webaudioActive: boolean;
+	readonly karaokeActive: boolean;
+	readonly progressiveActive: boolean;
 	getDeckElement(id: DeckId): HTMLAudioElement | null;
+	getKaraokeElements(): { vocals: HTMLAudioElement | null; instrumental: HTMLAudioElement | null };
 	activeElement(): HTMLAudioElement | null;
 	standbyElement(): HTMLAudioElement | null;
 	swapDecks(crossfadeSeconds: number, normalizationGain?: number): void;
 	applyEqualizer(enabled: boolean, bands: EqBandGains): void;
 	applyNormalization(gain: number): void;
 	setMasterVolume(volume: number): void;
+	setVocalVolume(volume: number): void;
+	enterKaraokeMode(vocalsUrl: string, instUrl: string, startTime: number, vocalVolume: number, playing: boolean, playbackRate?: number): Promise<boolean>;
+	enterProgressiveKaraokeMode(
+		startTime: number,
+		totalDuration: number,
+		vocalVolume: number,
+		playing: boolean,
+		playbackRate?: number,
+		callbacks?: ProgressiveKaraokeCallbacks,
+	): Promise<boolean>;
+	pushKaraokeChunk(chunkIndex: number, startSeconds: number, vocalsBytes: ArrayBuffer, instBytes: ArrayBuffer): Promise<boolean>;
+	hasProgressiveChunkAt(seconds: number): boolean;
+	getProgressivePosition(): number;
+	isProgressivePlaying(): boolean;
+	playProgressive(): Promise<void>;
+	pauseProgressive(): void;
+	seekProgressive(seconds: number): boolean;
+	setProgressivePlaybackRate(rate: number): void;
+	exitKaraokeMode(resumeNormalAt?: number, playing?: boolean): void;
+	playKaraoke(): Promise<void>;
+	pauseKaraoke(): void;
+	seekKaraoke(seconds: number): void;
+	setKaraokePlaybackRate(rate: number): void;
+	syncKaraokeDrift(): void;
 	resumeContext(): Promise<void>;
 	getFrequencyData(target: Uint8Array<ArrayBuffer>): boolean;
 	getWaveformData(target: Uint8Array<ArrayBuffer>): boolean;
@@ -100,21 +134,48 @@ function createAudioEl(): HTMLAudioElement | null {
 export function createDualDeckAudioGraph(): DualDeckAudioGraph {
 	const deckA = createAudioEl();
 	const deckB = createAudioEl();
+	const karaokeVocalsEl = createAudioEl();
+	const karaokeInstEl = createAudioEl();
 
 	let activeDeckId: DeckId = "A";
 	let ctx: AudioContext | null = null;
 	let gainA: GainNode | null = null;
 	let gainB: GainNode | null = null;
+	let karaokeVocalGain: GainNode | null = null;
+	let karaokeInstGain: GainNode | null = null;
 	let filters: BiquadFilterNode[] = [];
 	let compressor: DynamicsCompressorNode | null = null;
 	let analyser: AnalyserNode | null = null;
 	let masterGain: GainNode | null = null;
 	let webaudioActive = false;
+	let karaokeActive = false;
+	let progressiveActive = false;
 	let currentNormGain = 1;
 	let currentVolume = 1;
+	let currentVocalVolume = 0.15;
 	let fallbackFadeTimer: ReturnType<typeof setInterval> | undefined;
 	let eqEnabled = false;
 	let eqBands: EqBandGains = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0];
+
+	interface ProgressiveChunk {
+		chunkIndex: number;
+		startSeconds: number;
+		duration: number;
+		vocals: AudioBuffer;
+		inst: AudioBuffer;
+	}
+	const progressiveChunks = new Map<number, ProgressiveChunk>();
+	const activeSources = new Set<AudioBufferSourceNode>();
+	const scheduledChunkIndices = new Set<number>();
+	let progressivePlaying = false;
+	let progressiveBuffering = false;
+	let progressiveAnchorTrackTime = 0;
+	let progressiveAnchorCtxTime = 0;
+	let progressiveDuration = 0;
+	let progressiveRate = 1;
+	let progressiveCallbacks: ProgressiveKaraokeCallbacks = {};
+	let progressiveTickTimer: ReturnType<typeof setInterval> | undefined;
+	const CHUNK_SECONDS = 10;
 
 	function ensureGraph(): boolean {
 		if (webaudioActive) return true;
@@ -127,8 +188,19 @@ export function createDualDeckAudioGraph(): DualDeckAudioGraph {
 			const srcB = ctx.createMediaElementSource(deckB);
 			gainA = ctx.createGain();
 			gainB = ctx.createGain();
-			gainA.gain.value = activeDeckId === "A" ? currentNormGain : 0;
-			gainB.gain.value = activeDeckId === "B" ? currentNormGain : 0;
+			gainA.gain.value = !karaokeActive && activeDeckId === "A" ? currentNormGain : 0;
+			gainB.gain.value = !karaokeActive && activeDeckId === "B" ? currentNormGain : 0;
+
+			karaokeVocalGain = ctx.createGain();
+			karaokeInstGain = ctx.createGain();
+			karaokeVocalGain.gain.value = karaokeActive || progressiveActive ? currentVocalVolume * currentNormGain : 0;
+			karaokeInstGain.gain.value = karaokeActive || progressiveActive ? currentNormGain : 0;
+			if (karaokeVocalsEl && karaokeInstEl) {
+				const srcVocals = ctx.createMediaElementSource(karaokeVocalsEl);
+				const srcInst = ctx.createMediaElementSource(karaokeInstEl);
+				srcVocals.connect(karaokeVocalGain);
+				srcInst.connect(karaokeInstGain);
+			}
 
 			filters = EQ_FREQUENCIES.map((freq, index) => {
 				const filter = ctx!.createBiquadFilter();
@@ -157,6 +229,8 @@ export function createDualDeckAudioGraph(): DualDeckAudioGraph {
 			srcB.connect(gainB);
 			gainA.connect(filters[0]);
 			gainB.connect(filters[0]);
+			karaokeVocalGain.connect(filters[0]);
+			karaokeInstGain.connect(filters[0]);
 			for (let i = 0; i < filters.length - 1; i++) {
 				filters[i].connect(filters[i + 1]);
 			}
@@ -174,6 +248,7 @@ export function createDualDeckAudioGraph(): DualDeckAudioGraph {
 	}
 
 	function activeElement() {
+		if (karaokeActive && karaokeInstEl) return karaokeInstEl;
 		return activeDeckId === "A" ? deckA : deckB;
 	}
 
@@ -183,6 +258,10 @@ export function createDualDeckAudioGraph(): DualDeckAudioGraph {
 
 	function getDeckElement(id: DeckId) {
 		return id === "A" ? deckA : deckB;
+	}
+
+	function getKaraokeElements() {
+		return { vocals: karaokeVocalsEl, instrumental: karaokeInstEl };
 	}
 
 	async function resumeContext() {
@@ -205,8 +284,395 @@ export function createDualDeckAudioGraph(): DualDeckAudioGraph {
 	function applyNormalization(gain: number) {
 		currentNormGain = gain;
 		if (!webaudioActive || !ctx) return;
+		if (karaokeActive || progressiveActive) {
+			karaokeInstGain?.gain.setTargetAtTime(gain, ctx.currentTime, 0.03);
+			karaokeVocalGain?.gain.setTargetAtTime(currentVocalVolume * gain, ctx.currentTime, 0.03);
+			return;
+		}
 		const activeGain = activeDeckId === "A" ? gainA : gainB;
 		activeGain?.gain.setTargetAtTime(gain, ctx.currentTime, 0.03);
+	}
+
+	function setVocalVolume(volume: number) {
+		currentVocalVolume = Math.max(0, Math.min(1, volume));
+		const active = karaokeActive || progressiveActive;
+		if (webaudioActive && ctx && karaokeVocalGain) {
+			karaokeVocalGain.gain.setTargetAtTime(active ? currentVocalVolume * currentNormGain : 0, ctx.currentTime, 0.02);
+		} else if (karaokeVocalsEl) {
+			karaokeVocalsEl.volume = karaokeActive ? currentVocalVolume * currentVolume : 0;
+		}
+	}
+
+	function waitForMediaReady(el: HTMLAudioElement): Promise<void> {
+		if (el.readyState >= 1) return Promise.resolve();
+		return new Promise((resolve, reject) => {
+			const onReady = () => {
+				cleanup();
+				resolve();
+			};
+			const onError = () => {
+				cleanup();
+				reject(new Error("Failed to load karaoke stem."));
+			};
+			const timer = setTimeout(() => {
+				cleanup();
+				reject(new Error("Timed out loading karaoke stem."));
+			}, 20_000);
+			function cleanup() {
+				clearTimeout(timer);
+				el.removeEventListener("loadedmetadata", onReady);
+				el.removeEventListener("canplay", onReady);
+				el.removeEventListener("error", onError);
+			}
+			el.addEventListener("loadedmetadata", onReady, { once: true });
+			el.addEventListener("canplay", onReady, { once: true });
+			el.addEventListener("error", onError, { once: true });
+		});
+	}
+
+	async function enterKaraokeMode(
+		vocalsUrl: string,
+		instUrl: string,
+		startTime: number,
+		vocalVolume: number,
+		playing: boolean,
+		playbackRate = 1,
+	): Promise<boolean> {
+		if (!karaokeVocalsEl || !karaokeInstEl) return false;
+		await resumeContext();
+		currentVocalVolume = Math.max(0, Math.min(1, vocalVolume));
+
+		karaokeVocalsEl.src = vocalsUrl;
+		karaokeInstEl.src = instUrl;
+		karaokeVocalsEl.load();
+		karaokeInstEl.load();
+
+		await Promise.all([waitForMediaReady(karaokeVocalsEl), waitForMediaReady(karaokeInstEl)]);
+
+		const seekTarget = Math.max(0, startTime);
+		karaokeVocalsEl.currentTime = seekTarget;
+		karaokeInstEl.currentTime = seekTarget;
+		karaokeVocalsEl.defaultPlaybackRate = playbackRate;
+		karaokeVocalsEl.playbackRate = playbackRate;
+		karaokeVocalsEl.preservesPitch = true;
+		karaokeInstEl.defaultPlaybackRate = playbackRate;
+		karaokeInstEl.playbackRate = playbackRate;
+		karaokeInstEl.preservesPitch = true;
+
+		karaokeActive = true;
+
+		if (webaudioActive && ctx && gainA && gainB && karaokeVocalGain && karaokeInstGain) {
+			const now = ctx.currentTime;
+			gainA.gain.setTargetAtTime(0, now, 0.02);
+			gainB.gain.setTargetAtTime(0, now, 0.02);
+			karaokeInstGain.gain.setTargetAtTime(currentNormGain, now, 0.02);
+			karaokeVocalGain.gain.setTargetAtTime(currentVocalVolume * currentNormGain, now, 0.02);
+			karaokeVocalsEl.volume = 1;
+			karaokeInstEl.volume = 1;
+		} else {
+			karaokeInstEl.volume = currentVolume;
+			karaokeVocalsEl.volume = currentVocalVolume * currentVolume;
+		}
+
+		deckA?.pause();
+		deckB?.pause();
+
+		if (playing) {
+			await Promise.all([karaokeInstEl.play(), karaokeVocalsEl.play()]);
+		}
+		return true;
+	}
+
+	function stopProgressiveSources() {
+		for (const src of activeSources) {
+			try {
+				src.stop();
+				src.disconnect();
+			} catch {
+				// Already stopped.
+			}
+		}
+		activeSources.clear();
+		scheduledChunkIndices.clear();
+	}
+
+	function getProgressivePosition(): number {
+		if (!progressiveActive) return 0;
+		if (!progressivePlaying || progressiveBuffering || !ctx) return progressiveAnchorTrackTime;
+		const elapsed = Math.max(0, (ctx.currentTime - progressiveAnchorCtxTime) * progressiveRate);
+		const pos = progressiveAnchorTrackTime + elapsed;
+		return progressiveDuration > 0 ? Math.min(progressiveDuration, pos) : pos;
+	}
+
+	function isProgressivePlaying(): boolean {
+		return progressiveActive && progressivePlaying;
+	}
+
+	function hasProgressiveChunkAt(seconds: number): boolean {
+		const idx = Math.max(0, Math.floor(seconds / CHUNK_SECONDS));
+		return progressiveChunks.has(idx);
+	}
+
+	function scheduleProgressiveFrom(trackPos: number) {
+		if (!progressiveActive || !ctx || !karaokeVocalGain || !karaokeInstGain) return;
+		const currentIdx = Math.max(0, Math.floor(trackPos / CHUNK_SECONDS));
+		const currentChunk = progressiveChunks.get(currentIdx);
+		if (!currentChunk) {
+			if (!progressiveBuffering) {
+				progressiveAnchorTrackTime = trackPos;
+				progressiveBuffering = true;
+				stopProgressiveSources();
+				progressiveCallbacks.onBuffering?.(true);
+			}
+			return;
+		}
+
+		if (progressiveBuffering) {
+			progressiveBuffering = false;
+			progressiveAnchorTrackTime = trackPos;
+			progressiveAnchorCtxTime = ctx.currentTime;
+			progressiveCallbacks.onBuffering?.(false);
+		}
+
+		// Schedule current chunk and any contiguous upcoming chunks already decoded.
+		for (let idx = currentIdx; idx < currentIdx + 4; idx++) {
+			if (scheduledChunkIndices.has(idx)) continue;
+			const chunk = progressiveChunks.get(idx);
+			if (!chunk) break;
+
+			const offsetInChunk = Math.max(0, trackPos - chunk.startSeconds);
+			if (offsetInChunk >= chunk.duration) {
+				scheduledChunkIndices.add(idx);
+				continue;
+			}
+			const delayTrack = Math.max(0, chunk.startSeconds - trackPos);
+			const when = progressiveAnchorCtxTime + (chunk.startSeconds + offsetInChunk - progressiveAnchorTrackTime) / progressiveRate;
+
+			const vSrc = ctx.createBufferSource();
+			vSrc.buffer = chunk.vocals;
+			vSrc.playbackRate.value = progressiveRate;
+			vSrc.connect(karaokeVocalGain);
+
+			const iSrc = ctx.createBufferSource();
+			iSrc.buffer = chunk.inst;
+			iSrc.playbackRate.value = progressiveRate;
+			iSrc.connect(karaokeInstGain);
+
+			const startAt = Math.max(ctx.currentTime, when);
+			vSrc.start(startAt, offsetInChunk);
+			iSrc.start(startAt, offsetInChunk);
+
+			activeSources.add(vSrc);
+			activeSources.add(iSrc);
+			scheduledChunkIndices.add(idx);
+
+			const cleanup = (src: AudioBufferSourceNode) => () => {
+				activeSources.delete(src);
+			};
+			vSrc.onended = cleanup(vSrc);
+			iSrc.onended = cleanup(iSrc);
+			void delayTrack;
+		}
+	}
+
+	async function enterProgressiveKaraokeMode(
+		startTime: number,
+		totalDuration: number,
+		vocalVolume: number,
+		playing: boolean,
+		playbackRate = 1,
+		callbacks: ProgressiveKaraokeCallbacks = {},
+	): Promise<boolean> {
+		await resumeContext();
+		if (!webaudioActive || !ctx || !gainA || !gainB || !karaokeVocalGain || !karaokeInstGain) {
+			return false;
+		}
+		stopProgressiveSources();
+		if (progressiveTickTimer) {
+			clearInterval(progressiveTickTimer);
+			progressiveTickTimer = undefined;
+		}
+
+		karaokeActive = false;
+		karaokeVocalsEl?.pause();
+		karaokeInstEl?.pause();
+		deckA?.pause();
+		deckB?.pause();
+
+		progressiveActive = true;
+		progressiveDuration = totalDuration;
+		progressiveRate = Math.max(0.5, Math.min(2, playbackRate));
+		progressiveCallbacks = callbacks;
+		progressiveAnchorTrackTime = Math.max(0, startTime);
+		progressiveAnchorCtxTime = ctx.currentTime;
+		progressivePlaying = playing;
+		progressiveBuffering = false;
+		currentVocalVolume = Math.max(0, Math.min(1, vocalVolume));
+
+		const now = ctx.currentTime;
+		gainA.gain.setTargetAtTime(0, now, 0.02);
+		gainB.gain.setTargetAtTime(0, now, 0.02);
+		karaokeInstGain.gain.setTargetAtTime(currentNormGain, now, 0.02);
+		karaokeVocalGain.gain.setTargetAtTime(currentVocalVolume * currentNormGain, now, 0.02);
+
+		if (progressivePlaying) {
+			scheduleProgressiveFrom(progressiveAnchorTrackTime);
+		}
+
+		progressiveTickTimer = setInterval(() => {
+			if (!progressiveActive) return;
+			const pos = getProgressivePosition();
+			progressiveCallbacks.onTimeUpdate?.(pos);
+			if (progressivePlaying) {
+				if (progressiveDuration > 0 && pos >= progressiveDuration - 0.05) {
+					progressivePlaying = false;
+					stopProgressiveSources();
+					progressiveCallbacks.onEnded?.();
+					return;
+				}
+				scheduleProgressiveFrom(pos);
+			}
+		}, 150);
+
+		return true;
+	}
+
+	async function pushKaraokeChunk(
+		chunkIndex: number,
+		startSeconds: number,
+		vocalsBytes: ArrayBuffer,
+		instBytes: ArrayBuffer,
+	): Promise<boolean> {
+		await resumeContext();
+		if (!ctx) return false;
+		const [vocals, inst] = await Promise.all([
+			ctx.decodeAudioData(vocalsBytes.slice(0)),
+			ctx.decodeAudioData(instBytes.slice(0)),
+		]);
+		progressiveChunks.set(chunkIndex, {
+			chunkIndex,
+			startSeconds,
+			duration: Math.min(vocals.duration, inst.duration),
+			vocals,
+			inst,
+		});
+		if (progressiveActive && progressivePlaying) {
+			scheduleProgressiveFrom(getProgressivePosition());
+		}
+		return true;
+	}
+
+	async function playProgressive() {
+		if (!progressiveActive || !ctx) return;
+		await resumeContext();
+		if (progressivePlaying) return;
+		progressivePlaying = true;
+		progressiveAnchorCtxTime = ctx.currentTime;
+		scheduleProgressiveFrom(progressiveAnchorTrackTime);
+		progressiveCallbacks.onPlayStateChange?.(true);
+	}
+
+	function pauseProgressive() {
+		if (!progressiveActive || !progressivePlaying) return;
+		progressiveAnchorTrackTime = getProgressivePosition();
+		progressivePlaying = false;
+		progressiveBuffering = false;
+		stopProgressiveSources();
+		progressiveCallbacks.onPlayStateChange?.(false);
+	}
+
+	function seekProgressive(seconds: number): boolean {
+		if (!progressiveActive || !ctx) return false;
+		const target = Math.max(0, progressiveDuration > 0 ? Math.min(progressiveDuration, seconds) : seconds);
+		progressiveAnchorTrackTime = target;
+		progressiveAnchorCtxTime = ctx.currentTime;
+		stopProgressiveSources();
+		progressiveBuffering = false;
+		if (progressivePlaying) {
+			scheduleProgressiveFrom(target);
+		}
+		return hasProgressiveChunkAt(target);
+	}
+
+	function setProgressivePlaybackRate(rate: number) {
+		const clamped = Math.max(0.5, Math.min(2, rate));
+		if (progressiveActive && ctx && progressivePlaying) {
+			progressiveAnchorTrackTime = getProgressivePosition();
+			progressiveAnchorCtxTime = ctx.currentTime;
+			progressiveRate = clamped;
+			stopProgressiveSources();
+			scheduleProgressiveFrom(progressiveAnchorTrackTime);
+		} else {
+			progressiveRate = clamped;
+		}
+	}
+
+	function exitKaraokeMode(resumeNormalAt?: number, playing = false) {
+		const wasActive = karaokeActive || progressiveActive;
+		karaokeActive = false;
+		progressiveActive = false;
+		progressivePlaying = false;
+		progressiveBuffering = false;
+		stopProgressiveSources();
+		progressiveChunks.clear();
+		if (progressiveTickTimer) {
+			clearInterval(progressiveTickTimer);
+			progressiveTickTimer = undefined;
+		}
+		if (!wasActive) return;
+
+		karaokeVocalsEl?.pause();
+		karaokeInstEl?.pause();
+		if (karaokeVocalsEl) karaokeVocalsEl.removeAttribute("src");
+		if (karaokeInstEl) karaokeInstEl.removeAttribute("src");
+
+		if (webaudioActive && ctx && gainA && gainB && karaokeVocalGain && karaokeInstGain) {
+			const now = ctx.currentTime;
+			karaokeVocalGain.gain.setTargetAtTime(0, now, 0.015);
+			karaokeInstGain.gain.setTargetAtTime(0, now, 0.015);
+			gainA.gain.setTargetAtTime(activeDeckId === "A" ? currentNormGain : 0, now, 0.02);
+			gainB.gain.setTargetAtTime(activeDeckId === "B" ? currentNormGain : 0, now, 0.02);
+		}
+		const normalEl = activeDeckId === "A" ? deckA : deckB;
+		if (normalEl && resumeNormalAt !== undefined) {
+			normalEl.currentTime = Math.max(0, resumeNormalAt);
+			if (playing) void Promise.resolve(normalEl.play()).catch(() => undefined);
+		}
+	}
+
+	async function playKaraoke() {
+		if (!karaokeActive || !karaokeInstEl || !karaokeVocalsEl) return;
+		await resumeContext();
+		syncKaraokeDrift();
+		await Promise.all([karaokeInstEl.play(), karaokeVocalsEl.play()]);
+	}
+
+	function pauseKaraoke() {
+		karaokeInstEl?.pause();
+		karaokeVocalsEl?.pause();
+	}
+
+	function seekKaraoke(seconds: number) {
+		if (!karaokeInstEl || !karaokeVocalsEl) return;
+		const target = Math.max(0, seconds);
+		karaokeInstEl.currentTime = target;
+		karaokeVocalsEl.currentTime = target;
+	}
+
+	function setKaraokePlaybackRate(rate: number) {
+		for (const el of [karaokeInstEl, karaokeVocalsEl]) {
+			if (!el) continue;
+			el.defaultPlaybackRate = rate;
+			el.playbackRate = rate;
+			el.preservesPitch = true;
+		}
+	}
+
+	function syncKaraokeDrift() {
+		if (!karaokeActive || !karaokeInstEl || !karaokeVocalsEl) return;
+		if (Math.abs(karaokeVocalsEl.currentTime - karaokeInstEl.currentTime) > 0.04) {
+			karaokeVocalsEl.currentTime = karaokeInstEl.currentTime;
+		}
 	}
 
 	function setMasterVolume(volume: number) {
@@ -215,9 +681,13 @@ export function createDualDeckAudioGraph(): DualDeckAudioGraph {
 			masterGain.gain.setTargetAtTime(currentVolume, ctx.currentTime, 0.015);
 			if (deckA) deckA.volume = 1;
 			if (deckB) deckB.volume = 1;
+			if (karaokeVocalsEl) karaokeVocalsEl.volume = 1;
+			if (karaokeInstEl) karaokeInstEl.volume = 1;
 		} else {
 			if (deckA) deckA.volume = currentVolume;
 			if (deckB) deckB.volume = currentVolume;
+			if (karaokeInstEl) karaokeInstEl.volume = currentVolume;
+			if (karaokeVocalsEl) karaokeVocalsEl.volume = currentVocalVolume * currentVolume;
 		}
 	}
 
@@ -299,13 +769,37 @@ export function createDualDeckAudioGraph(): DualDeckAudioGraph {
 		get webaudioActive() {
 			return webaudioActive;
 		},
+		get karaokeActive() {
+			return karaokeActive;
+		},
+		get progressiveActive() {
+			return progressiveActive;
+		},
 		getDeckElement,
+		getKaraokeElements,
 		activeElement,
 		standbyElement,
 		swapDecks,
 		applyEqualizer,
 		applyNormalization,
 		setMasterVolume,
+		setVocalVolume,
+		enterKaraokeMode,
+		enterProgressiveKaraokeMode,
+		pushKaraokeChunk,
+		hasProgressiveChunkAt,
+		getProgressivePosition,
+		isProgressivePlaying,
+		playProgressive,
+		pauseProgressive,
+		seekProgressive,
+		setProgressivePlaybackRate,
+		exitKaraokeMode,
+		playKaraoke,
+		pauseKaraoke,
+		seekKaraoke,
+		setKaraokePlaybackRate,
+		syncKaraokeDrift,
 		resumeContext,
 		getFrequencyData,
 		getWaveformData,

@@ -144,6 +144,39 @@ function setNormalization(mode: NormalizationMode) {
 					</div>
 				</section>
 
+				<section v-if="player.current.value" class="space-y-3 rounded-md border border-white/10 bg-flixer-background/50 p-3.5">
+					<div class="flex items-center justify-between gap-3">
+						<UiCheckbox
+							:model-value="player.karaokeEnabled.value"
+							:label="t('music.karaoke')"
+							@update:model-value="player.toggleKaraoke()"
+						/>
+						<span v-if="player.karaokeEnabled.value && player.karaokeState.value === 'preparing'" class="text-xs text-amber-300">
+							{{ t("music.karaokePreparing", { progress: player.karaokeProgress.value }) }}
+						</span>
+						<span v-else-if="player.karaokeEnabled.value" class="text-xs tabular-nums text-flixer-muted">
+							{{ Math.round(player.vocalVolume.value * 100) }}%
+						</span>
+					</div>
+					<div v-if="player.karaokeEnabled.value && player.karaokeState.value === 'preparing'" class="h-1.5 w-full overflow-hidden rounded-full bg-white/10" role="progressbar" :aria-valuenow="player.karaokeProgress.value" aria-valuemin="0" aria-valuemax="100">
+						<div class="h-full rounded-full bg-amber-400 transition-all duration-300" :style="{ width: `${Math.max(4, player.karaokeProgress.value)}%` }" />
+					</div>
+					<div v-if="player.karaokeEnabled.value" class="space-y-1.5">
+						<div class="flex items-center justify-between text-xs text-flixer-muted">
+							<span>{{ t("music.vocalVolume") }}</span>
+							<span class="tabular-nums">{{ Math.round(player.vocalVolume.value * 100) }}%</span>
+						</div>
+						<UiSlider
+							:min="0"
+							:max="100"
+							:step="1"
+							:model-value="Math.round(player.vocalVolume.value * 100)"
+							:aria-label="t('music.vocalVolume')"
+							@update:model-value="player.setVocalVolume($event / 100)"
+						/>
+					</div>
+				</section>
+
 				<section class="flex flex-wrap items-center justify-between gap-3 rounded-md border border-white/10 bg-flixer-background/50 p-3.5">
 					<span class="text-sm font-medium">{{ t("music.playbackSpeed") }}</span>
 					<div class="flex flex-wrap gap-1.5">

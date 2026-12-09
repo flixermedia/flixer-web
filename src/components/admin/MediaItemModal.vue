@@ -8,7 +8,8 @@ import UiSelect from '../ui/UiSelect.vue'
 import { ModalClosedError, ModalContent, ModalDescription, ModalRoot, ModalTitle, openModal, useModalContext } from '@kolirt/vue-modal'
 import { computed, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { addMediaItemImage, getMediaItem, getMediaMatchConflicts, listMediaItems, listMediaLibraries, MEDIA_IMAGE_TYPES, refreshMediaItem, removeMediaItemImage, scanLibraryFolders, updateMediaItem, type AdminMediaItemSummary, type MediaImageType, type MediaItemChanges, type MediaItemDetail, type MediaMatchConflict } from '../../api'
+import { addMediaItemImage, applyMediaItemFlixerDb, getMediaItem, getMediaMatchConflicts, listMediaItems, listMediaLibraries, lookupMediaItemFlixerDb, MEDIA_IMAGE_TYPES, refreshMediaItem, removeMediaItemImage, scanLibraryFolders, updateMediaItem, type AdminMediaItemSummary, type FlixerDbPreview, type MediaImageType, type MediaItemChanges, type MediaItemDetail, type MediaMatchConflict } from '../../api'
+import { getCloudStatus, type CloudEntitlementStatus } from '../../api/cloud'
 import { confirmAction } from '../../composables/confirm'
 import { notify } from '../../composables/notify'
 import { describeRequestError } from '../../composables/useProfile'
@@ -38,8 +39,22 @@ const matchConflicts = ref<MediaMatchConflict[]>([])
 const saving = ref(false)
 const imageBusy = ref(false)
 const recoveryBusy = ref(false)
-type ModalTab = 'details' | 'episodes' | 'review' | 'ids' | 'images' | 'subtitles' | 'source'
+type ModalTab = 'details' | 'episodes' | 'review' | 'ids' | 'images' | 'subtitles' | 'flixerdb' | 'source'
 const activeTab = ref<ModalTab>('details')
+
+const cloudStatus = ref<CloudEntitlementStatus | null>(null)
+const isCloudConnected = computed(() => Boolean(cloudStatus.value?.connected && !cloudStatus.value?.stale))
+const flixerDbId = ref('')
+const flixerDbTitle = ref('')
+const flixerDbYear = ref<number | null>(null)
+const flixerDbPreview = ref<FlixerDbPreview | null>(null)
+const flixerDbLoading = ref(false)
+const flixerDbApplying = ref(false)
+const flixerDbError = ref('')
+const flixerDbApplyMetadata = ref(true)
+const flixerDbApplyIds = ref(true)
+const flixerDbApplyImages = ref(true)
+const flixerDbApplyLyrics = ref(true)
 
 const changed = ref(false)
 const reviewChildren = ref<AdminMediaItemSummary[]>([])
@@ -106,6 +121,9 @@ const modalTabs = computed(() => {
   tabs.push({ id: 'images', label: t('admin.media.images'), badge: item.value?.images.length || undefined })
   if (hasSubtitles.value) {
     tabs.push({ id: 'subtitles', label: 'Subtitles' })
+  }
+  if (isCloudConnected.value) {
+    tabs.push({ id: 'flixerdb', label: 'FlixerDB' })
   }
   tabs.push({ id: 'source', label: 'Source & Tools' })
   return tabs
@@ -263,11 +281,19 @@ async function load(targetId = props.itemId) {
   loadError.value = ''
   matchError.value = ''
   matchConflicts.value = []
+  flixerDbPreview.value = null
+  flixerDbError.value = ''
+  void catchError(getCloudStatus()).then(([err, status]) => {
+    if (!err && status) cloudStatus.value = status
+  })
   const [error, result] = await catchError(getMediaItem(targetId))
   if (error) {
     loadError.value = describeRequestError(error, t('admin.media.detailError'))
   } else {
     applyDetail(result)
+    flixerDbId.value = result.providerIds?.flixer || result.providerIds?.flixerdb || ''
+    flixerDbTitle.value = result.title
+    flixerDbYear.value = result.year ?? null
     void loadReviewChildren(result)
     void loadChildrenTab(result)
     if (result.type === 'movie' || result.type === 'series') {
@@ -310,6 +336,51 @@ async function recoverSources() {
 }
 
 // Only send fields that changed so untouched ones stay owned by the indexer.
+async function fetchFromFlixerDb(bySearch = false) {
+  if (!item.value || flixerDbLoading.value) return
+  flixerDbLoading.value = true
+  flixerDbError.value = ''
+  const [err, result] = await catchError(
+    lookupMediaItemFlixerDb(item.value.id, {
+      flixerId: bySearch ? undefined : flixerDbId.value.trim() || undefined,
+      title: bySearch ? flixerDbTitle.value.trim() || item.value.title : undefined,
+      year: bySearch ? flixerDbYear.value : undefined,
+    }),
+  )
+  flixerDbLoading.value = false
+  if (err || !result) {
+    flixerDbError.value = describeRequestError(err, 'Could not find matching entry on FlixerDB.')
+    return
+  }
+  flixerDbPreview.value = result
+  if (result.slug || result.shortId) {
+    flixerDbId.value = result.slug || result.shortId
+  }
+}
+
+async function applyFromFlixerDb() {
+  if (!item.value || flixerDbApplying.value) return
+  flixerDbApplying.value = true
+  flixerDbError.value = ''
+  const [err, updated] = await catchError(
+    applyMediaItemFlixerDb(item.value.id, {
+      flixerId: flixerDbId.value.trim() || flixerDbPreview.value?.slug || flixerDbPreview.value?.shortId || undefined,
+      applyMetadata: flixerDbApplyMetadata.value,
+      applyIds: flixerDbApplyIds.value,
+      applyImages: flixerDbApplyImages.value,
+      applyLyrics: flixerDbApplyLyrics.value,
+    }),
+  )
+  flixerDbApplying.value = false
+  if (err || !updated) {
+    flixerDbError.value = describeRequestError(err, 'Could not update item from FlixerDB.')
+    return
+  }
+  applyDetail(updated)
+  changed.value = true
+  notify.success('Updated item from FlixerDB.')
+}
+
 async function save() {
   if (!item.value || !canSave.value) return
   const current = item.value
@@ -752,6 +823,105 @@ void load()
         <div v-show="activeTab === 'subtitles'">
           <SubtitlePanel v-if="hasSubtitles" :item-id="item.id" />
         </div>
+
+        <!-- Tab: FlixerDB -->
+        <section v-if="isCloudConnected" v-show="activeTab === 'flixerdb'" aria-label="FlixerDB" class="space-y-4">
+          <div class="flex flex-wrap items-start justify-between gap-3">
+            <div>
+              <h3 class="text-sm font-semibold text-flixer-text">Pull from FlixerDB</h3>
+              <p class="text-xs text-flixer-muted">Fetch metadata, provider IDs, and artwork from FlixerDB using your Flixer Cloud connection.</p>
+            </div>
+          </div>
+
+          <div class="grid gap-3 rounded-lg border border-flixer-border/70 bg-flixer-background/40 p-3.5 sm:grid-cols-[1fr_auto]">
+            <label class="flex flex-col gap-1 text-xs text-flixer-muted">
+              FlixerDB ID / Slug
+              <Input v-model="flixerDbId" type="text" maxlength="128" placeholder="e.g. ali0zi4o" :class="inputClass" />
+            </label>
+            <div class="flex items-end">
+              <UiButton type="button" variant="secondary" size="sm" :disabled="flixerDbLoading || flixerDbApplying" @click="fetchFromFlixerDb(false)">
+                {{ flixerDbLoading ? 'Fetching…' : 'Fetch by ID' }}
+              </UiButton>
+            </div>
+
+            <div class="grid gap-2 sm:col-span-2 sm:grid-cols-[1fr_7rem_auto]">
+              <label class="flex flex-col gap-1 text-xs text-flixer-muted">
+                Or search by Title
+                <Input v-model="flixerDbTitle" type="text" maxlength="500" :class="inputClass" />
+              </label>
+              <label class="flex flex-col gap-1 text-xs text-flixer-muted">
+                Year
+                <Input v-model.number="flixerDbYear" type="number" min="0" :class="inputClass" />
+              </label>
+              <div class="flex items-end">
+                <UiButton type="button" variant="outline" size="sm" :disabled="flixerDbLoading || flixerDbApplying" @click="fetchFromFlixerDb(true)">
+                  Search FlixerDB
+                </UiButton>
+              </div>
+            </div>
+          </div>
+
+          <p v-if="flixerDbError" role="alert" class="rounded border border-red-400/30 bg-red-400/10 p-3 text-xs text-red-200">{{ flixerDbError }}</p>
+
+          <div v-if="flixerDbPreview" class="space-y-4 rounded-lg border border-flixer-border/70 bg-flixer-background/50 p-4">
+            <div class="flex flex-wrap items-start justify-between gap-3">
+              <div>
+                <h4 class="text-base font-semibold text-flixer-text">
+                  {{ flixerDbPreview.title }}
+                  <span v-if="flixerDbPreview.year" class="text-sm font-normal text-flixer-muted">({{ flixerDbPreview.year }})</span>
+                </h4>
+                <p class="mt-0.5 text-xs text-flixer-muted">
+                  {{ flixerDbPreview.kind }} · FlixerDB ID: <span class="font-mono text-flixer-text">{{ flixerDbPreview.slug || flixerDbPreview.shortId }}</span>
+                </p>
+                <p v-if="flixerDbPreview.genres.length" class="mt-1 text-xs text-flixer-muted">{{ flixerDbPreview.genres.join(', ') }}</p>
+              </div>
+            </div>
+
+            <p v-if="flixerDbPreview.overview" class="text-xs leading-5 text-flixer-text/90">{{ flixerDbPreview.overview }}</p>
+
+            <div v-if="Object.keys(flixerDbPreview.externalIds).length" class="flex flex-wrap gap-1.5">
+              <span v-for="(val, key) in flixerDbPreview.externalIds" :key="key" class="rounded border border-flixer-border/70 bg-flixer-surface px-2 py-0.5 text-[11px] text-flixer-muted">
+                <span class="uppercase">{{ key }}</span>: <span class="font-mono text-flixer-text">{{ val }}</span>
+              </span>
+            </div>
+
+            <div v-if="flixerDbPreview.images.length" class="grid grid-cols-3 gap-2 sm:grid-cols-6">
+              <div v-for="(img, idx) in flixerDbPreview.images.slice(0, 6)" :key="idx" class="overflow-hidden rounded border border-flixer-border/60 bg-white/5">
+                <img :src="img.url" :alt="img.kind" class="aspect-[2/3] w-full object-cover" loading="lazy" />
+                <p class="truncate px-1.5 py-1 text-[10px] uppercase text-flixer-muted">{{ img.kind }}</p>
+              </div>
+            </div>
+
+            <div v-if="flixerDbPreview.lyricsTotalCount > 0" class="rounded border border-flixer-border/60 bg-flixer-surface/60 p-3 text-xs">
+              <p class="font-medium text-flixer-text">
+                Lyrics on FlixerDB: {{ flixerDbPreview.lyricsAvailableCount }} / {{ flixerDbPreview.lyricsTotalCount }} track(s)
+              </p>
+              <pre v-if="flixerDbPreview.lyricsPreview" class="mt-2 max-h-28 overflow-y-auto whitespace-pre-wrap font-mono text-[11px] text-flixer-muted">{{ flixerDbPreview.lyricsPreview }}</pre>
+            </div>
+
+            <div class="flex flex-wrap items-center gap-4 border-t border-flixer-border/60 pt-3 text-xs text-flixer-text">
+              <label class="inline-flex items-center gap-1.5">
+                <input v-model="flixerDbApplyMetadata" type="checkbox" class="accent-flixer-accent" />
+                Update metadata
+              </label>
+              <label class="inline-flex items-center gap-1.5">
+                <input v-model="flixerDbApplyIds" type="checkbox" class="accent-flixer-accent" />
+                Update provider IDs
+              </label>
+              <label class="inline-flex items-center gap-1.5">
+                <input v-model="flixerDbApplyImages" type="checkbox" class="accent-flixer-accent" />
+                Download missing images
+              </label>
+              <label v-if="item.type === 'track' || item.type === 'album'" class="inline-flex items-center gap-1.5">
+                <input v-model="flixerDbApplyLyrics" type="checkbox" class="accent-flixer-accent" />
+                Pull lyrics
+              </label>
+              <UiButton type="button" variant="primary" size="sm" class="ml-auto" :disabled="flixerDbApplying" @click="applyFromFlixerDb">
+                {{ flixerDbApplying ? 'Updating…' : 'Pull & Update from FlixerDB' }}
+              </UiButton>
+            </div>
+          </div>
+        </section>
 
         <!-- Tab: Source & Tools -->
         <div v-show="activeTab === 'source'" class="space-y-4">

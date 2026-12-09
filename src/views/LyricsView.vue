@@ -107,6 +107,15 @@ onBeforeUnmount(() => {
 				{{ t("music.closeLyrics") }}
 			</UiButton>
 			<div v-if="!isRadioMode" class="flex items-center gap-2">
+				<UiButton
+					:variant="player.karaokeEnabled.value ? 'accent' : 'secondary'"
+					size="icon-md"
+					icon="lucide:mic"
+					:aria-label="t('music.karaoke')"
+					:aria-pressed="player.karaokeEnabled.value"
+					:title="t('music.karaoke')"
+					@click="player.toggleKaraoke()"
+				/>
 				<UiButton variant="secondary" size="icon-md" icon="lucide:sliders-horizontal" :aria-label="t('music.audioEffects')" @click="openModal(AudioEqualizerModal, { group: 'default' }).catch(() => undefined)" />
 				<UiButton variant="secondary" size="icon-md" icon="lucide:list-ordered" :aria-label="t('music.queue')" @click="queueOpen = !queueOpen" />
 				<AudioBitrateSelect />
@@ -176,7 +185,7 @@ onBeforeUnmount(() => {
 					<p class="mb-4 text-sm text-flixer-muted">{{ t("music.plainLyrics") }}</p>
 					<ul class="space-y-3 md:space-y-5">
 						<li v-for="(line, index) in activeLyrics.lines" :key="index"
-							class="text-2xl font-bold leading-snug text-white/80 md:text-4xl">{{ line.text }}</li>
+							class="text-2xl font-bold leading-snug text-white/80 md:text-4xl">{{ line.text.replace(/¶+/g, '•••') }}</li>
 					</ul>
 				</div>
 			</section>
@@ -199,6 +208,33 @@ onBeforeUnmount(() => {
 				<span class="w-10 text-right tabular-nums">{{ formatTime(currentTime) }}</span>
 				<UiSlider :min="0" :max="100" :step="0.1" :model-value="progress" :aria-label="t('music.seek')" class="flex-1" @update:model-value="(val) => player.seek((val / 100) * duration)" />
 				<span class="w-10 tabular-nums">{{ formatTime(duration) }}</span>
+			</div>
+			<div v-if="!isRadioMode && player.karaokeEnabled.value" class="mx-auto mt-3 flex max-w-md flex-col gap-1.5 rounded-lg border border-white/10 bg-black/35 px-4 py-2.5 backdrop-blur-md">
+				<div class="flex items-center justify-between text-xs">
+					<span class="flex items-center gap-1.5 font-medium text-white">
+						<Icon icon="lucide:mic" class="size-3.5 text-flixer-accent" aria-hidden="true" />
+						{{ t("music.vocalVolume") }}
+					</span>
+					<span v-if="player.karaokeState.value === 'preparing'" class="flex items-center gap-1.5 text-amber-300">
+						<span class="size-3 animate-spin rounded-full border-2 border-amber-300/30 border-t-amber-300" aria-hidden="true" />
+						{{ t("music.karaokePreparing", { progress: player.karaokeProgress.value }) }}
+					</span>
+					<span v-else-if="player.karaokeState.value === 'error'" class="text-red-300">
+						{{ player.karaokeError.value || t("music.karaokeError") }}
+					</span>
+					<span v-else class="tabular-nums text-flixer-muted">{{ Math.round(player.vocalVolume.value * 100) }}%</span>
+				</div>
+				<div v-if="player.karaokeState.value === 'preparing'" class="h-1.5 w-full overflow-hidden rounded-full bg-white/10" role="progressbar" :aria-valuenow="player.karaokeProgress.value" aria-valuemin="0" aria-valuemax="100">
+					<div class="h-full rounded-full bg-amber-400 transition-all duration-300" :style="{ width: `${Math.max(4, player.karaokeProgress.value)}%` }" />
+				</div>
+				<UiSlider
+					:min="0"
+					:max="100"
+					:step="1"
+					:model-value="Math.round(player.vocalVolume.value * 100)"
+					:aria-label="t('music.vocalVolume')"
+					@update:model-value="(val) => player.setVocalVolume(val / 100)"
+				/>
 			</div>
 			<div v-if="isRadioMode" class="mt-2 flex items-center justify-center gap-4">
 				<Button type="button"

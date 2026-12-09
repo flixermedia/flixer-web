@@ -83,3 +83,41 @@ export async function getMusicRadio(params: MusicRadioParams): Promise<QueueTrac
 	const { data } = await api.get<{ tracks: QueueTrack[] }>(`/music/radio?${search.toString()}`);
 	return data.tracks;
 }
+
+export type KaraokeJobStatus = "idle" | "processing" | "ready" | "failed";
+
+export interface KaraokeStatusResponse {
+	itemId: string;
+	status: KaraokeJobStatus;
+	progress: number;
+	error: string | null;
+	model: string | null;
+	chunksReady?: number[];
+	totalChunks?: number | null;
+	chunkDurationSeconds?: number;
+	durationSeconds?: number | null;
+	chunkIndex?: number;
+	startSeconds?: number;
+}
+
+export async function prepareKaraoke(itemId: string, startSeconds = 0): Promise<KaraokeStatusResponse> {
+	const { data } = await api.post<KaraokeStatusResponse>(`/music/karaoke/${encodeURIComponent(itemId)}/prepare`, { startSeconds });
+	return data;
+}
+
+export async function getKaraokeStatus(itemId: string): Promise<KaraokeStatusResponse> {
+	const { data } = await api.get<KaraokeStatusResponse>(`/music/karaoke/${encodeURIComponent(itemId)}/status`);
+	return data;
+}
+
+export function buildKaraokeStemUrl(itemId: string, stem: "vocals" | "instrumental", token: string | null): string {
+	const baseUrl = (api.defaults.baseURL ?? "/api").replace(/\/+$/, "");
+	const url = `${baseUrl}/music/karaoke/${encodeURIComponent(itemId)}/stems/${stem}`;
+	return token ? `${url}?token=${encodeURIComponent(token)}` : url;
+}
+
+export function buildKaraokeChunkUrl(itemId: string, chunkIndex: number, stem: "vocals" | "instrumental", token: string | null): string {
+	const baseUrl = (api.defaults.baseURL ?? "/api").replace(/\/+$/, "");
+	const url = `${baseUrl}/music/karaoke/${encodeURIComponent(itemId)}/chunks/${chunkIndex}/${stem}`;
+	return token ? `${url}?token=${encodeURIComponent(token)}` : url;
+}

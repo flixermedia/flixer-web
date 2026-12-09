@@ -120,6 +120,9 @@ export interface AiAdminConfiguration {
   profile: AiProfile
   allowDownloads: boolean
   cacheRefreshIntervalMinutes: number
+  karaokeEnabled?: boolean
+  karaokeModel?: string
+  karaokeCacheMaxGb?: number
 }
 
 export interface AiActivityEvent {
@@ -147,6 +150,15 @@ export interface AiAdminStatus {
       entries: number
       refreshesInProgress: number
       refreshIntervalMinutes: number
+    }
+    karaoke?: {
+      enabled: boolean
+      model: string
+      stemFormat: string
+      cacheMaxBytes: number
+      cacheBytes: number
+      cachedTracks: number
+      activeJobs: number
     }
   } | null
   events: AiActivityEvent[]
@@ -203,6 +215,11 @@ export async function saveAiAdminConfiguration(configuration: AiAdminConfigurati
 
 export async function retryAiModel(): Promise<void> {
   await apiRequest({ method: 'POST', url: '/admin/ai/retry' })
+}
+
+export async function clearAiKaraokeCache(): Promise<{ cleared: boolean; removedTracks: number }> {
+  const response = await apiRequest<{ cleared: boolean; removedTracks: number }>({ method: 'DELETE', url: '/admin/ai/karaoke/cache' })
+  return response.data
 }
 
 export interface AdminScheduledTask {

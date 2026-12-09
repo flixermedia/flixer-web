@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { emulateWordTimings, instrumentalDotCount, isInstrumentalCue, karaokeWordState, parseLrc, type LyricLine } from './lrc.ts'
+import { emulateWordTimings, instrumentalDotCount, isInstrumentalCue, isLongInstrumentalCue, karaokeWordState, parseLrc, type LyricLine } from './lrc.ts'
 
 describe('parseLrc karaoke timestamps', () => {
   it('parses inline word timings and removes timestamp markup from lyric text', () => {
@@ -173,6 +173,35 @@ describe('instrumentalDotCount', () => {
     const lines = parseLrc('[00:20.00]\n[00:40.00]Next lyric').lines
 
     expect(isInstrumentalCue(lines[0].text)).toBe(true)
+    expect(isInstrumentalCue('¶¶')).toBe(true)
     expect(instrumentalDotCount(lines, 0, 30)).toBe(2)
+  })
+})
+
+describe('isLongInstrumentalCue', () => {
+  it('returns true only when the gap to the next lyric is at least 5 seconds', () => {
+    const lines: LyricLine[] = [
+      { time: 10, text: 'Line one' },
+      { time: 14, text: '' },
+      { time: 16.5, text: 'Line two' },
+      { time: 20, text: '' },
+      { time: 26, text: 'Line three' },
+      { time: 30, text: '' },
+    ]
+
+    expect(isLongInstrumentalCue(lines, 1)).toBe(false)
+    expect(isLongInstrumentalCue(lines, 3)).toBe(true)
+    expect(isLongInstrumentalCue(lines, 5)).toBe(false)
+  })
+
+  it('collapses consecutive instrumental cues into a single cue', () => {
+    const lines: LyricLine[] = [
+      { time: 10, text: '♪' },
+      { time: 12, text: '♪' },
+      { time: 20, text: 'Next lyric' },
+    ]
+
+    expect(isLongInstrumentalCue(lines, 0)).toBe(true)
+    expect(isLongInstrumentalCue(lines, 1)).toBe(false)
   })
 })

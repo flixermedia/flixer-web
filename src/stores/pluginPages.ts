@@ -18,7 +18,8 @@ export const usePluginPagesStore = defineStore("pluginPages", () => {
 				loaded.value = true;
 			})
 			.catch(() => {
-				pages.value = [];
+				if (pages.value.length) pages.value = [];
+				loaded.value = true;
 			})
 			.finally(() => {
 				pending = null;

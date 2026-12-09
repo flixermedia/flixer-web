@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref } from "vue";
 import { useI18n } from "vue-i18n";
-import { forceRefreshAiRecommendations, getAiAdminStatus, getAiRecommendationCaches, retryAiModel, saveAiAdminConfiguration, type AiActivityEvent, type AiAdminConfiguration, type AiAdminStatus, type AiRecommendationCacheUser } from "../../api";
+import { clearAiKaraokeCache, forceRefreshAiRecommendations, getAiAdminStatus, getAiRecommendationCaches, retryAiModel, saveAiAdminConfiguration, type AiActivityEvent, type AiAdminConfiguration, type AiAdminStatus, type AiRecommendationCacheUser } from "../../api";
 import { notify } from "../../composables/notify";
 import { describeRequestError } from "../../composables/useProfile";
 import { catchError } from "../../utils/catchError";
@@ -12,7 +12,16 @@ import UiButton from "../ui/UiButton.vue";
 import UiSelect from "../ui/UiSelect.vue";
 
 const { t } = useI18n();
-const configuration = ref<AiAdminConfiguration>({ enabled: false, profile: "auto", allowDownloads: true, cacheRefreshIntervalMinutes: 10 });
+const configuration = ref<AiAdminConfiguration>({
+	enabled: false,
+	profile: "auto",
+	allowDownloads: true,
+	cacheRefreshIntervalMinutes: 10,
+	karaokeEnabled: true,
+	karaokeModel: "UVR-MDX-NET-Inst_HQ_3.onnx",
+	karaokeCacheMaxGb: 10,
+});
+const clearingKaraoke = ref(false);
 const status = ref<AiAdminStatus | null>(null);
 const recommendationUsers = ref<AiRecommendationCacheUser[]>([]);
 const selectedRecommendationUserId = ref("");
@@ -115,6 +124,37 @@ async function setCacheRefreshInterval(event: Event) {
 		return;
 	}
 	await updateConfiguration({ ...configuration.value, cacheRefreshIntervalMinutes: interval });
+}
+
+async function setKaraokeEnabled(karaokeEnabled: boolean) {
+	await updateConfiguration({ ...configuration.value, karaokeEnabled });
+}
+
+async function setKaraokeModel(karaokeModel: string) {
+	await updateConfiguration({ ...configuration.value, karaokeModel });
+}
+
+async function setKaraokeCacheMaxGb(event: Event) {
+	const gb = Number((event.target as HTMLInputElement).value);
+	if (!Number.isFinite(gb) || gb < 1 || gb > 500) {
+		notify.error(t("admin.ai.karaokeCacheLimitError"));
+		return;
+	}
+	await updateConfiguration({ ...configuration.value, karaokeCacheMaxGb: gb });
+}
+
+async function handleClearKaraokeCache() {
+	clearingKaraoke.value = true;
+	try {
+		const [error, result] = await catchError(clearAiKaraokeCache());
+		if (error) notify.error(describeRequestError(error, t("admin.ai.karaokeClearError")));
+		else {
+			notify.success(t("admin.ai.karaokeCleared", { count: result.removedTracks }));
+			await refresh();
+		}
+	} finally {
+		clearingKaraoke.value = false;
+	}
 }
 
 async function retryModel() {
@@ -222,6 +262,35 @@ function formatMemory(bytes: number | undefined): string {
 						<div class="mt-2 flex items-center gap-2">
 							<Input :model-value="String(configuration.cacheRefreshIntervalMinutes)" type="number" min="1" max="1440" step="1" :disabled="saving || !status" class="w-24 rounded border border-flixer-border bg-flixer-background px-3 py-2 text-sm text-flixer-text focus-visible:outline focus-visible:outline-2 focus-visible:outline-flixer-accent disabled:opacity-50" @change="setCacheRefreshInterval" />
 							<span class="text-sm text-flixer-muted">{{ t("admin.ai.minutes") }}</span>
+						</div>
+					</label>
+					<div class="flex items-center rounded border border-flixer-border/50 px-3">
+						<AdminToggle :model-value="configuration.karaokeEnabled ?? true" :label="t('admin.ai.karaokeEnabled')" :description="t('admin.ai.karaokeEnabledHint')" :disabled="saving || !status" @update:model-value="setKaraokeEnabled" />
+					</div>
+					<label class="block">
+						<span class="text-sm font-medium">{{ t("admin.ai.karaokeModel") }}</span>
+						<span class="mt-1 block text-xs text-flixer-muted">{{ t("admin.ai.karaokeModelHint") }}</span>
+						<UiSelect
+							:model-value="configuration.karaokeModel ?? 'UVR-MDX-NET-Inst_HQ_3.onnx'"
+							:disabled="saving || !status"
+							:options="[
+								{ value: 'UVR-MDX-NET-Inst_HQ_3.onnx', label: 'UVR-MDX-NET Inst HQ 3 (Fast ONNX)' },
+								{ value: 'model_bs_roformer_ep_317_sdr_12.9755.ckpt', label: 'BS-Roformer SDR 12.97 (High Quality)' },
+								{ value: 'model_mel_band_roformer_ep_3005_sdr_11.4360.ckpt', label: 'MelBand Roformer (Vocal Focus)' },
+							]"
+							class="mt-2"
+							@update:model-value="setKaraokeModel"
+						/>
+					</label>
+					<label class="block">
+						<span class="text-sm font-medium">{{ t("admin.ai.karaokeCacheLimit") }}</span>
+						<span class="mt-1 block text-xs text-flixer-muted">{{ t("admin.ai.karaokeCacheLimitHint") }}</span>
+						<div class="mt-2 flex items-center gap-2">
+							<Input :model-value="String(configuration.karaokeCacheMaxGb ?? 10)" type="number" min="1" max="500" step="1" :disabled="saving || !status" class="w-24 rounded border border-flixer-border bg-flixer-background px-3 py-2 text-sm text-flixer-text focus-visible:outline focus-visible:outline-2 focus-visible:outline-flixer-accent disabled:opacity-50" @change="setKaraokeCacheMaxGb" />
+							<span class="text-sm text-flixer-muted">GB</span>
+							<UiButton variant="outline" size="xs" :disabled="clearingKaraoke || !status?.available" @click="handleClearKaraokeCache">
+								{{ clearingKaraoke ? t("admin.ai.karaokeClearing") : t("admin.ai.karaokeClear") }}
+							</UiButton>
 						</div>
 					</label>
 				</div>

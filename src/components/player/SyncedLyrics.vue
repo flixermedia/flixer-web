@@ -2,7 +2,7 @@
 import { Button } from "@ui-sdk/vue/button";
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from "vue";
 import { useI18n } from "vue-i18n";
-import { activeLineIndex, instrumentalDotCount, isInstrumentalCue, type LyricLine, type ParsedLyrics } from "../../composables/lrc";
+import { activeLineIndex, instrumentalDotCount, isInstrumentalCue, isLongInstrumentalCue, isWordSyncedLine, type LyricLine, type ParsedLyrics } from "../../composables/lrc";
 import { createLineSpringFrames } from "../../composables/lyricMotion";
 
 const props = withDefaults(defineProps<{
@@ -19,7 +19,12 @@ const { t } = useI18n();
 const scroller = ref<HTMLElement | null>(null);
 const lineRefs: HTMLElement[] = [];
 const playbackTime = ref(props.currentTime);
-const activeIndex = computed(() => activeLineIndex(props.lyrics.lines, playbackTime.value));
+const visibleLines = computed(() =>
+	props.lyrics.lines
+		.map((line, sourceIndex) => ({ line, sourceIndex }))
+		.filter(({ line, sourceIndex }) => !isInstrumentalCue(line.text) || isLongInstrumentalCue(props.lyrics.lines, sourceIndex)),
+);
+const activeIndex = computed(() => activeLineIndex(visibleLines.value.map((item) => item.line), playbackTime.value));
 const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
 let animations: Animation[] = [];
 let resizeObserver: ResizeObserver | undefined;
@@ -81,7 +86,7 @@ function onScrollKey(event: KeyboardEvent) {
 
 function seekToLine(index: number) {
 	if (!props.seekable) return;
-	const time = props.lyrics.lines[index]?.time;
+	const time = visibleLines.value[index]?.line.time;
 	if (time === null || time === undefined || !Number.isFinite(time)) return;
 	clearTimeout(resumeTimer);
 	userScrolling = false;
@@ -89,11 +94,20 @@ function seekToLine(index: number) {
 	void slideToLine(index);
 }
 
+function seekToWord(index: number, wordTime: number) {
+	if (!props.seekable || !Number.isFinite(wordTime)) return;
+	clearTimeout(resumeTimer);
+	userScrolling = false;
+	emit("seek", wordTime);
+	void slideToLine(index);
+}
+
 function wordFill(line: LyricLine, lineIndex: number, wordIndex: number): string {
 	if (lineIndex !== activeIndex.value) return lineIndex < activeIndex.value ? "100%" : "0%";
 	const word = line.words![wordIndex];
 	const nextWord = line.words!.slice(wordIndex + 1).find((candidate) => candidate.time > word.time);
-	const nextLine = props.lyrics.lines.slice(lineIndex + 1).find((candidate) => candidate.time !== null && candidate.time > word.time);
+	const sourceIndex = visibleLines.value[lineIndex]?.sourceIndex ?? lineIndex;
+	const nextLine = props.lyrics.lines.slice(sourceIndex + 1).find((candidate) => candidate.time !== null && candidate.time > word.time);
 	const end = nextWord?.time ?? nextLine?.time ?? props.duration;
 	const progress = (playbackTime.value - word.time) / Math.max(0.001, end - word.time);
 	return `${Math.max(0, Math.min(1, progress)) * 100}%`;
@@ -117,7 +131,10 @@ watch(() => props.currentTime, (time) => {
 });
 watch(() => props.paused, startClock);
 watch(activeIndex, (index) => { if (index >= 0) void slideToLine(index); });
-watch(() => props.lyrics, () => { void slideToLine(Math.max(0, activeIndex.value), false); });
+watch(visibleLines, () => {
+	lineRefs.length = visibleLines.value.length;
+	void slideToLine(Math.max(0, activeIndex.value), false);
+});
 
 onMounted(() => {
 	resizeObserver = new ResizeObserver(resize);
@@ -137,20 +154,21 @@ onBeforeUnmount(() => {
 	<div ref="scroller" class="synced-lyrics" @wheel.passive="suspendAutoScroll"
 		@touchstart.passive="suspendAutoScroll" @keydown="onScrollKey">
 		<ul class="lyric-lines">
-			<li v-for="(line, index) in lyrics.lines" :key="index"
+			<li v-for="(item, index) in visibleLines" :key="item.sourceIndex"
 				:ref="(element) => { if (element) lineRefs[index] = element as HTMLElement; }"
-				class="lyric-line" :class="{ 'is-active': index === activeIndex, 'is-past': index < activeIndex, 'is-distant': Math.abs(index - activeIndex) > 1, 'is-instrumental': isInstrumentalCue(line.text) }">
+				class="lyric-line" :class="{ 'is-active': index === activeIndex, 'is-past': index < activeIndex, 'is-distant': Math.abs(index - activeIndex) > 1, 'is-instrumental': isInstrumentalCue(item.line.text) }">
 				<Button type="button" class="lyric-button" :class="{ 'is-readonly': !seekable }" :aria-current="index === activeIndex ? 'true' : undefined"
-					:aria-label="isInstrumentalCue(line.text) ? t('music.instrumental') : undefined"
-					:disabled="line.time === null || !seekable" @click="seekToLine(index)">
-					<span v-if="isInstrumentalCue(line.text)" class="instrumental-dots" aria-hidden="true">
-						<span v-for="dot in 3" :key="dot" :class="{ 'is-lit': dot <= instrumentalDotCount(lyrics.lines, index, playbackTime) }" />
+					:aria-label="isInstrumentalCue(item.line.text) ? t('music.instrumental') : undefined"
+					:disabled="item.line.time === null || !seekable" @click="seekToLine(index)">
+					<span v-if="isInstrumentalCue(item.line.text)" class="instrumental-dots" aria-hidden="true">
+						<span v-for="dot in 3" :key="dot" :class="{ 'is-lit': dot <= instrumentalDotCount(lyrics.lines, item.sourceIndex, playbackTime) }" />
 					</span>
-					<template v-else-if="line.words?.length">
-						<span v-for="(word, wordIndex) in line.words" :key="wordIndex" class="lyric-word"
-							:style="{ '--word-fill': wordFill(line, index, wordIndex) }">{{ word.text }}</span>
+					<template v-else-if="item.line.words?.length">
+						<span v-for="(word, wordIndex) in item.line.words" :key="wordIndex" class="lyric-word"
+							:style="{ '--word-fill': wordFill(item.line, index, wordIndex) }"
+							@click.stop="isWordSyncedLine(item.line) ? seekToWord(index, word.time) : seekToLine(index)">{{ word.text }}</span>
 					</template>
-					<template v-else>{{ line.text }}</template>
+					<template v-else>{{ item.line.text }}</template>
 				</Button>
 			</li>
 		</ul>

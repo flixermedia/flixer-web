@@ -39,6 +39,11 @@ export function useAudioPlayer() {
 		musicSettings,
 		sleepTimerMode,
 		sleepTimerRemaining,
+		karaokeEnabled,
+		karaokeState,
+		karaokeProgress,
+		karaokeError,
+		vocalVolume,
 	} = storeToRefs(store);
 
 	return {
@@ -65,7 +70,14 @@ export function useAudioPlayer() {
 		musicSettings,
 		sleepTimerMode,
 		sleepTimerRemaining,
+		karaokeEnabled,
+		karaokeState,
+		karaokeProgress,
+		karaokeError,
+		vocalVolume,
 		graph: store.graph,
+		toggleKaraoke: store.toggleKaraoke,
+		setVocalVolume: store.setVocalVolume,
 		playQueue: store.playQueue,
 		playNext: store.playNext,
 		addToQueue: store.addToQueue,

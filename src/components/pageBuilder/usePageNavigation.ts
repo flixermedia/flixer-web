@@ -29,7 +29,10 @@ function loadPageNavigation(): Promise<void> {
 				}
 			})
 			.catch(() => {
-				if (request === generation) pages.value = [];
+				if (request === generation) {
+					if (pages.value.length) pages.value = [];
+					loaded = true;
+				}
 			})
 			.finally(() => {
 				if (request === generation) pending = null;

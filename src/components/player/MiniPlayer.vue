@@ -29,6 +29,8 @@ const partyBusy = ref(false);
 const queueOpen = ref(false);
 const moreOpen = ref(false);
 const moreRoot = ref<HTMLElement | null>(null);
+const karaokeOpen = ref(false);
+const karaokeRoot = ref<HTMLElement | null>(null);
 const glassSurface = ref<HTMLElement | null>(null);
 const { isActive: liquidGlassActive } = useLiquidGlass(glassSurface, {
 	material: "regular",
@@ -110,10 +112,30 @@ function onDocClick(event: MouseEvent) {
 	if (moreOpen.value && moreRoot.value && !moreRoot.value.contains(event.target as Node)) {
 		moreOpen.value = false;
 	}
+	if (karaokeOpen.value && karaokeRoot.value && !karaokeRoot.value.contains(event.target as Node)) {
+		karaokeOpen.value = false;
+	}
 }
 
 function onKeydown(event: KeyboardEvent) {
-	if (event.key === "Escape") moreOpen.value = false;
+	if (event.key === "Escape") {
+		moreOpen.value = false;
+		karaokeOpen.value = false;
+	}
+}
+
+function onKaraokeButtonClick() {
+	if (!player.karaokeEnabled.value) {
+		player.toggleKaraoke();
+		karaokeOpen.value = true;
+		return;
+	}
+	karaokeOpen.value = !karaokeOpen.value;
+}
+
+function turnOffKaraoke() {
+	karaokeOpen.value = false;
+	if (player.karaokeEnabled.value) player.toggleKaraoke();
 }
 
 onMounted(() => {
@@ -404,6 +426,75 @@ onBeforeUnmount(() => {
 
 				<!-- Right: Essential Controls + Overflow Menu -->
 				<div class="flex items-center justify-end gap-1">
+					<div v-if="!radioActive" ref="karaokeRoot" class="relative">
+						<UiButton
+							variant="ghost"
+							size="icon-sm"
+							pill
+							icon="lucide:mic"
+							:class="player.karaokeEnabled.value ? 'bg-white/10 text-flixer-accent' : 'text-white/75'"
+							:aria-label="t('music.karaoke')"
+							:aria-pressed="player.karaokeEnabled.value"
+							:aria-expanded="karaokeOpen"
+							:title="t('music.karaoke')"
+							@click="onKaraokeButtonClick"
+						/>
+						<div
+							v-if="karaokeOpen && player.karaokeEnabled.value"
+							class="absolute bottom-full right-0 z-50 mb-2 w-64 rounded-xl border border-white/12 bg-flixer-surface/95 p-3 shadow-2xl backdrop-blur-xl"
+							role="dialog"
+							:aria-label="t('music.vocalVolume')"
+						>
+							<div class="mb-2 flex items-center justify-between gap-2 text-xs">
+								<span class="flex items-center gap-1.5 font-medium text-white">
+									<Icon icon="lucide:mic" class="size-3.5 text-flixer-accent" aria-hidden="true" />
+									{{ t("music.vocalVolume") }}
+								</span>
+								<div class="flex items-center gap-2">
+									<span v-if="player.karaokeState.value === 'preparing'" class="flex items-center gap-1 text-amber-300">
+										<span class="size-2.5 animate-spin rounded-full border-2 border-amber-300/30 border-t-amber-300" aria-hidden="true" />
+										{{ player.karaokeProgress.value }}%
+									</span>
+									<span v-else-if="player.karaokeState.value === 'error'" class="text-red-300">
+										{{ t("music.karaokeError") }}
+									</span>
+									<span v-else class="tabular-nums text-flixer-muted">
+										{{ Math.round(player.vocalVolume.value * 100) }}%
+									</span>
+									<UiButton
+										variant="ghost"
+										size="icon-xs"
+										pill
+										icon="lucide:power"
+										class="text-flixer-muted hover:text-white"
+										:aria-label="t('music.karaoke')"
+										:title="t('music.karaoke')"
+										@click="turnOffKaraoke"
+									/>
+								</div>
+							</div>
+							<Slider
+								:min="0"
+								:max="100"
+								:step="1"
+								:model-value="Math.round(player.vocalVolume.value * 100)"
+								:aria-label="t('music.vocalVolume')"
+								@update:model-value="(val) => player.setVocalVolume(val / 100)"
+							/>
+							<div v-if="player.karaokeState.value === 'preparing'" class="mt-2 space-y-1">
+								<div class="h-1.5 w-full overflow-hidden rounded-full bg-white/10" role="progressbar" :aria-valuenow="player.karaokeProgress.value" aria-valuemin="0" aria-valuemax="100">
+									<div class="h-full rounded-full bg-amber-400 transition-all duration-300" :style="{ width: `${Math.max(4, player.karaokeProgress.value)}%` }" />
+								</div>
+								<p class="text-[11px] text-amber-300/90">
+									{{ t("music.karaokePreparing", { progress: player.karaokeProgress.value }) }}
+								</p>
+							</div>
+							<p v-else-if="player.karaokeState.value === 'error' && player.karaokeError.value" class="mt-1.5 text-[11px] text-red-300">
+								{{ player.karaokeError.value }}
+							</p>
+						</div>
+					</div>
+
 					<UiButton
 						variant="ghost"
 						size="icon-sm"

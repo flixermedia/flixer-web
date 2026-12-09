@@ -3,8 +3,10 @@ import { api, apiRequest } from "./client";
 import { isNativeApp, resolveServerResourceUrl } from "../platform/serverConnection";
 import { fetchNativeImage } from "../composables/nativeImageCache";
 import type { FlixerApiRouteBody, FlixerApiRouteData, FlixerApiRouteQuery } from "flixer-api-client";
-import type { BrowseKind, BrowseSort, ContinueCard as ApiContinueCard, HomeCard as ApiHomeCard, HomeContent as ApiHomeContent, HomeFeatured as ApiHomeFeatured, HomeLibrary as ApiHomeLibrary, IndexerProviderSetting as ApiIndexerProviderSetting, ItemDetail as ApiItemDetail, MediaBrowseResult, MediaImageType, MediaItemChanges as ApiMediaItemChanges, MediaItemDetail, MediaItemImage as ApiMediaItemImage, MediaItemPage, MediaItemQuery, MediaItemSummary, MediaItemType, MediaLibrary as ApiMediaLibrary, MediaLibraryInput as ApiMediaLibraryInput, MediaRoot, NetworkShare as ApiNetworkShare, NetworkShareInput as ApiNetworkShareInput, PersonCredits, SearchFilters as ApiSearchFilters, SubtitleSearchResult } from "flixer-api-client";
-export type { BrowseKind, BrowseSort, IndexerSubtitleSetting, ItemSummary, MediaBrowseResult, MediaImageStorage, MediaImageType, MediaItemDetail, MediaItemPage, MediaItemQuery, MediaItemSummary, MediaItemType, MediaLibraryFolder, MediaLibraryFolderInput, MediaLibraryType, MediaRoot, PersonCredits, SubtitleFile, SubtitleSearchResult } from "flixer-api-client";
+import type { BrowseKind, BrowseSort, ContinueCard as ApiContinueCard, HomeCard as ApiHomeCard, HomeContent as ApiHomeContent, HomeFeatured as ApiHomeFeatured, HomeLibrary as ApiHomeLibrary, IndexerProviderSetting as ApiIndexerProviderSetting, ItemDetail as ApiItemDetail, ItemSummary as ApiItemSummary, MediaBrowseResult, MediaImageType, MediaItemChanges as ApiMediaItemChanges, MediaItemDetail, MediaItemImage as ApiMediaItemImage, MediaItemPage, MediaItemQuery, MediaItemSummary, MediaItemType, MediaLibrary as ApiMediaLibrary, MediaLibraryInput as ApiMediaLibraryInput, MediaRoot, NetworkShare as ApiNetworkShare, NetworkShareInput as ApiNetworkShareInput, PersonCredits, SearchFilters as ApiSearchFilters, SubtitleSearchResult } from "flixer-api-client";
+export type { BrowseKind, BrowseSort, IndexerSubtitleSetting, MediaBrowseResult, MediaImageStorage, MediaImageType, MediaItemDetail, MediaItemPage, MediaItemQuery, MediaItemSummary, MediaItemType, MediaLibraryFolder, MediaLibraryFolderInput, MediaLibraryType, MediaRoot, PersonCredits, SubtitleFile, SubtitleSearchResult } from "flixer-api-client";
+export type LyricsStatus = "word_synced" | "synced" | "unsynced" | "none";
+export type ItemSummary = ApiItemSummary & { lyricsStatus?: LyricsStatus | null };
 export type MediaItemImage = ApiMediaItemImage & { blurhash?: string | null; path?: string | null };
 export type HomeLibrary = Omit<ApiHomeLibrary, "cover"> & { cover: (NonNullable<ApiHomeLibrary["cover"]> & { blurhash?: string | null }) | null };
 export type ContinueCard = ApiContinueCard & { imageBlurhash?: string | null };
@@ -25,7 +27,14 @@ export interface MediaSourceOption {
 	remoteItemId?: string;
 }
 
-export type ItemDetail = ApiItemDetail & { hasTheme?: boolean; posterBlurhash?: string | null; backdropBlurhash?: string | null; sources?: MediaSourceOption[] };
+export type ItemDetail = Omit<ApiItemDetail, "children"> & {
+	hasTheme?: boolean;
+	posterBlurhash?: string | null;
+	backdropBlurhash?: string | null;
+	sources?: MediaSourceOption[];
+	lyricsStatus?: LyricsStatus | null;
+	children: Array<ItemSummary & { episodes?: ItemSummary[] }>;
+};
 
 export type MediaLibrary = ApiMediaLibrary & { ignoreLocalImages?: boolean };
 export type MediaLibraryInput = ApiMediaLibraryInput & { ignoreLocalImages?: boolean };
@@ -99,6 +108,117 @@ export async function updateMediaItem(id: string, changes: MediaItemChanges): Pr
 export async function refreshMediaItem(id: string, priority = false): Promise<FlixerApiRouteData<"post", "/admin/media/items/{param}/refresh">> {
 	const body = { priority };
 	const response = await api.post<FlixerApiRouteData<"post", "/admin/media/items/{param}/refresh">>(`/admin/media/items/${encodeURIComponent(id)}/refresh`, body);
+	return response.data;
+}
+
+export interface FlixerDbPreview {
+	id: string;
+	shortId: string;
+	slug: string;
+	kind: string;
+	title: string;
+	sortTitle: string | null;
+	year: number | null;
+	overview: string | null;
+	genres: string[];
+	externalIds: Record<string, string>;
+	images: Array<{ kind: string; width: number | null; height: number | null; url: string }>;
+	lyricsPreview: string | null;
+	lyricsAvailableCount: number;
+	lyricsTotalCount: number;
+}
+
+export async function lookupMediaItemFlixerDb(
+	id: string,
+	params: { flixerId?: string; title?: string; year?: number | null } = {},
+): Promise<FlixerDbPreview> {
+	const response = await api.post<FlixerDbPreview>(`/admin/media/items/${encodeURIComponent(id)}/flixerdb/lookup`, params);
+	return response.data;
+}
+
+export async function applyMediaItemFlixerDb(
+	id: string,
+	params: { flixerId?: string; applyMetadata?: boolean; applyIds?: boolean; applyImages?: boolean; applyLyrics?: boolean } = {},
+): Promise<MediaItemDetail> {
+	const response = await api.post<MediaItemDetail>(`/admin/media/items/${encodeURIComponent(id)}/flixerdb/apply`, params);
+	return response.data;
+}
+
+export interface AdminTrackLyrics {
+	trackId: string;
+	title: string;
+	artist: string;
+	album: string;
+	durationMs: number;
+	lyrics: string | null;
+	status: LyricsStatus;
+	canContributeToFlixerDb?: boolean;
+}
+
+export async function getAdminTrackLyrics(id: string): Promise<AdminTrackLyrics> {
+	const response = await api.get<AdminTrackLyrics>(`/admin/media/items/${encodeURIComponent(id)}/lyrics`);
+	return response.data;
+}
+
+export interface LyricsAutoSyncWord {
+	text: string;
+	timeMs: number | null;
+	confidence?: number | null;
+	alternatives?: string[];
+}
+
+export interface LyricsAutoSyncLine {
+	text: string;
+	timeMs: number | null;
+	endMs: number | null;
+	words: LyricsAutoSyncWord[];
+}
+
+export interface LyricsAutoSyncResult {
+	lrc: string;
+	mode: "line" | "word";
+	usedVocalStem: boolean;
+	lines: LyricsAutoSyncLine[];
+}
+
+export interface LyricsAutoSyncJob {
+	itemId: string;
+	status: "idle" | "processing" | "ready" | "failed";
+	progress: number;
+	stage: string | null;
+	error: string | null;
+	partialResult?: LyricsAutoSyncResult | null;
+	result: LyricsAutoSyncResult | null;
+}
+
+export async function autoSyncAdminTrackLyrics(
+	id: string,
+	params: { lyrics?: string; mode: "line" | "word" },
+): Promise<LyricsAutoSyncJob> {
+	const response = await api.post<LyricsAutoSyncJob>(
+		`/admin/media/items/${encodeURIComponent(id)}/lyrics/auto-sync`,
+		params,
+		{ timeout: 15_000 },
+	);
+	return response.data;
+}
+
+export async function getAutoSyncAdminTrackLyricsStatus(id: string): Promise<LyricsAutoSyncJob> {
+	const response = await api.get<LyricsAutoSyncJob>(
+		`/admin/media/items/${encodeURIComponent(id)}/lyrics/auto-sync/status`,
+	);
+	return response.data;
+}
+
+export async function saveAdminTrackLyrics(
+	id: string,
+	lyrics: string,
+	contributeToFlixerDb = false,
+): Promise<{ trackId: string; lyrics: string | null; status: LyricsStatus; flixerDbUpdated?: boolean; flixerDbError?: string | null }> {
+	const response = await api.put<{ trackId: string; lyrics: string | null; status: LyricsStatus; flixerDbUpdated?: boolean; flixerDbError?: string | null }>(
+		`/admin/media/items/${encodeURIComponent(id)}/lyrics`,
+		{ lyrics, contributeToFlixerDb },
+	);
 	return response.data;
 }
 

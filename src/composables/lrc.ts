@@ -24,7 +24,7 @@ export interface ParsedLyrics {
 const TIMESTAMP = /\[(\d{1,3}):(\d{1,2})(?:[.:](\d{1,3}))?\]/g
 const META_TAG = /^\[[a-zA-Z]+:[^\]]*\]$/
 const KARAOKE_TIMESTAMP = /<(\d{1,3}):(\d{1,2})(?:[.:](\d{1,3}))?>/g
-const INSTRUMENTAL_CUE = /^[♪♫♬♩𝅘𝅥𝅮𝅘𝅥𝅯𝅘𝅥𝅰𝅘𝅥𝅱𝅘𝅥𝅲]*$/u
+const INSTRUMENTAL_CUE = /^[♪♫♬♩𝅘𝅥𝅮𝅘𝅥𝅯𝅘𝅥𝅰𝅘𝅥𝅱𝅘𝅥𝅲¶]*$/u
 
 function unisonAttribution(source: string): ParsedLyrics['attribution'] {
   const encoded = /^\[unison:([A-Za-z0-9+/=]+)\]$/m.exec(source)?.[1]
@@ -66,9 +66,22 @@ function parseKaraokeWords(text: string, offset: number): LyricWord[] | undefine
   return words.length > 0 ? words : undefined
 }
 
+export const MIN_INSTRUMENTAL_GAP_SECONDS = 5
+
 /** Returns true for empty LRC cues and lines containing only musical note symbols. */
 export function isInstrumentalCue(text: string): boolean {
   return INSTRUMENTAL_CUE.test(text.trim())
+}
+
+/** Returns true when an instrumental cue represents a long gap before the next lyric line. */
+export function isLongInstrumentalCue(lines: LyricLine[], index: number, minGapSeconds = MIN_INSTRUMENTAL_GAP_SECONDS): boolean {
+  const cue = lines[index]
+  if (!cue || cue.time === null || !isInstrumentalCue(cue.text)) return false
+  if (index > 0 && isInstrumentalCue(lines[index - 1].text)) return false
+
+  const nextLyric = lines.slice(index + 1).find((line) => !isInstrumentalCue(line.text) && line.time !== null)
+  if (!nextLyric || nextLyric.time === null) return false
+  return nextLyric.time - cue.time >= minGapSeconds
 }
 
 /** Parses LRC text (including multi-timestamp lines and the [offset:] tag). Plain text becomes unsynced lines. */
@@ -132,6 +145,13 @@ export function activeLineIndex(lines: LyricLine[], time: number): number {
   return found
 }
 
+const emulatedWordLists = new WeakSet<LyricWord[]>()
+
+/** True when a line has explicit word-level timestamps (not emulated from line timing). */
+export function isWordSyncedLine(line: LyricLine): boolean {
+  return Boolean(line.words?.length && !emulatedWordLists.has(line.words))
+}
+
 export function emulateWordTimings(lyrics: ParsedLyrics, duration: number): ParsedLyrics {
   if (!lyrics.synced) return lyrics
   return {
@@ -152,6 +172,7 @@ export function emulateWordTimings(lyrics: ParsedLyrics, duration: number): Pars
         consumed += weights[wordIndex]
         return { time, text }
       })
+      emulatedWordLists.add(words)
       return { ...line, words }
     }),
   }

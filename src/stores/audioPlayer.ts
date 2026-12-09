@@ -3,7 +3,8 @@ import { computed, ref } from "vue";
 import { Capacitor } from "@capacitor/core";
 import { Directory, Filesystem } from "@capacitor/filesystem";
 import { buildAudioBitrateUrl, buildHlsUrl, fetchHomeImage, getAccessToken, getItemPlaybackInfo, getPreferences, getStreamInfo, getTrackLyrics, reportListening, updatePreferences } from "../api";
-import { addMusicQueueItems, getMusicQueue, getMusicRadio, removeMusicQueueEntry, reorderMusicQueue, replaceMusicQueue, saveMusicQueueAsPlaylist, updateMusicQueueState, type AudioAnalysis, type MusicRadioParams } from "../api/music";
+import { addMusicQueueItems, buildKaraokeChunkUrl, buildKaraokeStemUrl, getMusicQueue, getMusicRadio, prepareKaraoke, removeMusicQueueEntry, reorderMusicQueue, replaceMusicQueue, saveMusicQueueAsPlaylist, updateMusicQueueState, type AudioAnalysis, type KaraokeStatusResponse, type MusicRadioParams } from "../api/music";
+import { buildApiWebSocketUrl } from "../platform/serverConnection";
 import type { createShakaPlayer } from "../components/player/adaptivePlayback";
 import { WebhookPlaybackTracker } from "../components/player/webhookPlaybackTracker";
 import { computeNormalizationGain, createDualDeckAudioGraph, DEFAULT_MUSIC_SETTINGS, type EqBandGains, type MusicAudioSettings } from "../composables/audioEngine";
@@ -41,6 +42,7 @@ const FALLBACK_AUDIO_BITRATE = 320;
 const AUDIO_BITRATE_KEY = "flixer.audioBitrate";
 const LEGACY_NATIVE_AUDIO_BITRATE_KEY = "flixer.nativeAudioBitrate";
 const MUSIC_SETTINGS_KEY = "flixer.musicSettings";
+const KARAOKE_VOCAL_VOLUME_KEY = "flixer.karaokeVocalVolume";
 type AudioBitrate = (typeof AUDIO_BITRATES)[number];
 type AudioQuality = AudioBitrate | typeof ORIGINAL_AUDIO_QUALITY;
 
@@ -86,6 +88,17 @@ function readInitialVolume(): number {
 		return Number(localStorage.getItem("flixer.volume") ?? 1);
 	} catch {
 		return 1;
+	}
+}
+
+function readInitialVocalVolume(): number {
+	try {
+		const raw = localStorage.getItem(KARAOKE_VOCAL_VOLUME_KEY);
+		if (raw === null) return 0.15;
+		const num = Number(raw);
+		return Number.isFinite(num) ? Math.max(0, Math.min(1, num)) : 0.15;
+	} catch {
+		return 0.15;
 	}
 }
 
@@ -156,6 +169,13 @@ export const useAudioPlayerStore = defineStore("audioPlayer", () => {
 	const lyricsLoading = ref(false);
 	const lyricsOpen = ref(false);
 	const musicSettings = ref<MusicAudioSettings>(loadStoredMusicSettings());
+	const karaokeEnabled = ref<boolean>(false);
+	const karaokeState = ref<"idle" | "preparing" | "ready" | "error">("idle");
+	const karaokeProgress = ref(0);
+	const karaokeError = ref<string | null>(null);
+	const vocalVolume = ref<number>(readInitialVocalVolume());
+	let karaokeGeneration = 0;
+	let karaokeSocket: WebSocket | null = null;
 	const sleepTimerMode = ref<"minutes" | "end_of_track" | null>(null);
 	const sleepTimerRemaining = ref<number | null>(null);
 
@@ -301,6 +321,7 @@ export const useAudioPlayerStore = defineStore("audioPlayer", () => {
 	}
 
 	function playbackPosition(): number {
+		if (graph.progressiveActive) return graph.getProgressivePosition();
 		const audio = activeAudio();
 		return audio ? streamOffset + audio.currentTime : 0;
 	}
@@ -360,6 +381,22 @@ export const useAudioPlayerStore = defineStore("audioPlayer", () => {
 	}
 
 	function restartAt(targetPos: number) {
+		if (graph.progressiveActive) {
+			const hasChunk = graph.seekProgressive(targetPos);
+			currentTime.value = targetPos;
+			if (!hasChunk) {
+				isLoading.value = true;
+				if (karaokeSocket?.readyState === WebSocket.OPEN) {
+					karaokeSocket.send(JSON.stringify({ type: "seek", seconds: targetPos }));
+				}
+			}
+			return;
+		}
+		if (graph.karaokeActive) {
+			graph.seekKaraoke(targetPos);
+			currentTime.value = targetPos;
+			return;
+		}
 		const audio = activeAudio();
 		if (!audio) return;
 		if (directPlay || hlsPlay) {
@@ -609,6 +646,12 @@ export const useAudioPlayerStore = defineStore("audioPlayer", () => {
 
 	async function loadCurrent(autoplay = true, startAt = 0): Promise<void> {
 		const track = current.value;
+		cancelKaraokePrep();
+		graph.exitKaraokeMode();
+		karaokeEnabled.value = false;
+		karaokeState.value = "idle";
+		karaokeProgress.value = 0;
+		karaokeError.value = null;
 		const audio = activeAudio();
 		if (!audio || !track) return;
 		const token = ++loadToken;
@@ -954,10 +997,22 @@ export const useAudioPlayerStore = defineStore("audioPlayer", () => {
 	}
 
 	function toggle() {
+		if (graph.progressiveActive) {
+			if (requestPartyControl({ action: isPlaying.value ? "pause" : "play" })) return;
+			void graph.resumeContext();
+			if (graph.isProgressivePlaying()) graph.pauseProgressive();
+			else void graph.playProgressive();
+			return;
+		}
 		const audio = activeAudio();
 		if (!audio || !current.value) return;
 		if (requestPartyControl({ action: isPlaying.value ? "pause" : "play" })) return;
 		void graph.resumeContext();
+		if (graph.karaokeActive) {
+			if (audio.paused) void graph.playKaraoke();
+			else graph.pauseKaraoke();
+			return;
+		}
 		if (audio.paused) void audio.play();
 		else audio.pause();
 	}
@@ -1015,6 +1070,8 @@ export const useAudioPlayerStore = defineStore("audioPlayer", () => {
 		const clamped = Math.max(0.5, Math.min(2, rate));
 		playbackRate.value = clamped;
 		if (!inMusicParty) {
+			graph.setKaraokePlaybackRate(clamped);
+			graph.setProgressivePlaybackRate(clamped);
 			for (const id of ["A", "B"] as const) {
 				const el = graph.getDeckElement(id);
 				if (el) {
@@ -1108,6 +1165,12 @@ export const useAudioPlayerStore = defineStore("audioPlayer", () => {
 	function stop() {
 		if (requestPartyControl({ action: "pause" })) return;
 		loadToken++;
+		cancelKaraokePrep();
+		graph.exitKaraokeMode();
+		karaokeEnabled.value = false;
+		karaokeState.value = "idle";
+		karaokeProgress.value = 0;
+		karaokeError.value = null;
 		clearSleepTimer();
 		reportStopped();
 		webhookPlayback.stop(currentTime.value);
@@ -1142,7 +1205,7 @@ export const useAudioPlayerStore = defineStore("audioPlayer", () => {
 		if (!audio) return;
 		audio.volume = Math.max(0, Math.min(1, volume.value));
 		audio.addEventListener("play", () => {
-			if (graph.activeDeckId !== deckId) return;
+			if (graph.karaokeActive || graph.activeDeckId !== deckId) return;
 			if (!inMusicParty) {
 				audio.defaultPlaybackRate = playbackRate.value;
 				audio.playbackRate = playbackRate.value;
@@ -1158,14 +1221,14 @@ export const useAudioPlayerStore = defineStore("audioPlayer", () => {
 			updatePositionState();
 		});
 		audio.addEventListener("pause", () => {
-			if (graph.activeDeckId !== deckId || standbyTransitionInFlight) return;
+			if (graph.karaokeActive || graph.activeDeckId !== deckId || standbyTransitionInFlight) return;
 			isPlaying.value = false;
 			reportStopped();
 			scheduleStateSync();
 			if (typeof navigator !== "undefined" && "mediaSession" in navigator) navigator.mediaSession.playbackState = "paused";
 		});
 		audio.addEventListener("timeupdate", () => {
-			if (graph.activeDeckId !== deckId) return;
+			if (graph.karaokeActive || graph.activeDeckId !== deckId) return;
 			const pos = playbackPosition();
 			if (seekTimer === undefined) currentTime.value = pos;
 			const total = duration.value;
@@ -1181,15 +1244,15 @@ export const useAudioPlayerStore = defineStore("audioPlayer", () => {
 			}
 		});
 		audio.addEventListener("durationchange", () => {
-			if (graph.activeDeckId !== deckId) return;
+			if (graph.karaokeActive || graph.activeDeckId !== deckId) return;
 			syncDuration();
 			updatePositionState();
 		});
 		audio.addEventListener("seeked", () => {
-			if (graph.activeDeckId === deckId) updatePositionState();
+			if (!graph.karaokeActive && graph.activeDeckId === deckId) updatePositionState();
 		});
 		audio.addEventListener("ended", () => {
-			if (graph.activeDeckId !== deckId || standbyTransitionInFlight) return;
+			if (graph.karaokeActive || graph.activeDeckId !== deckId || standbyTransitionInFlight) return;
 			reportStopped();
 			webhookPlayback.stop(currentTime.value);
 			if (musicSettings.value.gaplessEnabled && !inMusicParty && repeat.value !== "one" && standbyPreparedForId) {
@@ -1215,8 +1278,279 @@ export const useAudioPlayerStore = defineStore("audioPlayer", () => {
 		});
 	}
 
+	function cancelKaraokePrep() {
+		karaokeGeneration++;
+		if (karaokeSocket) {
+			karaokeSocket.close();
+			karaokeSocket = null;
+		}
+	}
+
+	async function enterReadyKaraoke(trackId: string, gen: number) {
+		const token = getAccessToken();
+		const vocalsUrl = buildKaraokeStemUrl(trackId, "vocals", token);
+		const instUrl = buildKaraokeStemUrl(trackId, "instrumental", token);
+		const [enterErr] = await catchError(
+			graph.enterKaraokeMode(vocalsUrl, instUrl, playbackPosition(), vocalVolume.value, isPlaying.value, playbackRate.value),
+		);
+		if (gen !== karaokeGeneration || current.value?.id !== trackId || !karaokeEnabled.value) {
+			graph.exitKaraokeMode();
+			return;
+		}
+		if (enterErr) {
+			karaokeState.value = "error";
+			karaokeError.value = "Could not load separated audio stems";
+			return;
+		}
+		karaokeProgress.value = 100;
+		karaokeState.value = "ready";
+	}
+
+	async function activateKaraokeForTrack(trackId: string) {
+		if (!karaokeEnabled.value || current.value?.id !== trackId || inMusicParty) return;
+		const gen = ++karaokeGeneration;
+		if (karaokeSocket) {
+			karaokeSocket.close();
+			karaokeSocket = null;
+		}
+		karaokeState.value = "preparing";
+		karaokeProgress.value = 0;
+		karaokeError.value = null;
+
+		let [prepErr, initial] = await catchError(prepareKaraoke(trackId, playbackPosition()));
+		if (prepErr && gen === karaokeGeneration && current.value?.id === trackId && karaokeEnabled.value) {
+			await new Promise((r) => setTimeout(r, 800));
+			if (gen !== karaokeGeneration || current.value?.id !== trackId || !karaokeEnabled.value) return;
+			[prepErr, initial] = await catchError(prepareKaraoke(trackId, playbackPosition()));
+		}
+		if (gen !== karaokeGeneration || current.value?.id !== trackId || !karaokeEnabled.value) return;
+		if (prepErr || !initial) {
+			karaokeState.value = "error";
+			const serverMsg = (prepErr as { response?: { data?: { message?: string } } } | null)?.response?.data?.message;
+			karaokeError.value = serverMsg || (prepErr ? "Karaoke service unavailable" : "Failed to prepare Karaoke");
+			return;
+		}
+		if (initial.status === "ready") {
+			await enterReadyKaraoke(trackId, gen);
+			return;
+		}
+		if (initial.status === "failed") {
+			karaokeState.value = "error";
+			karaokeError.value = initial.error ?? "Vocal separation failed";
+			return;
+		}
+		karaokeProgress.value = initial.progress ?? 0;
+
+		const fetchedChunks = new Set<number>();
+		let enteredProgressive = false;
+		const chunkDuration = initial.chunkDurationSeconds ?? 10;
+
+		async function handleChunkReady(chunkIndex: number, startSeconds: number, totalDuration?: number | null) {
+			if (fetchedChunks.has(chunkIndex)) return;
+			fetchedChunks.add(chunkIndex);
+			const token = getAccessToken();
+			const vUrl = buildKaraokeChunkUrl(trackId, chunkIndex, "vocals", token);
+			const iUrl = buildKaraokeChunkUrl(trackId, chunkIndex, "instrumental", token);
+			const [fetchErr, buffers] = await catchError(
+				Promise.all([
+					fetch(vUrl).then((r) => {
+						if (!r.ok) throw new Error(`HTTP ${r.status}`);
+						return r.arrayBuffer();
+					}),
+					fetch(iUrl).then((r) => {
+						if (!r.ok) throw new Error(`HTTP ${r.status}`);
+						return r.arrayBuffer();
+					}),
+				]),
+			);
+			if (gen !== karaokeGeneration || current.value?.id !== trackId || !karaokeEnabled.value) return;
+			if (fetchErr || !buffers) return;
+			const ok = await graph.pushKaraokeChunk(chunkIndex, startSeconds, buffers[0], buffers[1]).catch(() => false);
+			if (!ok || gen !== karaokeGeneration || current.value?.id !== trackId || !karaokeEnabled.value) return;
+
+			if (!enteredProgressive && graph.hasProgressiveChunkAt(playbackPosition())) {
+				enteredProgressive = true;
+				const totalDur = totalDuration && totalDuration > 0 ? totalDuration : duration.value;
+				const started = await graph.enterProgressiveKaraokeMode(
+					playbackPosition(),
+					totalDur,
+					vocalVolume.value,
+					isPlaying.value,
+					playbackRate.value,
+					{
+						onTimeUpdate: (pos) => {
+							if (seekTimer === undefined) currentTime.value = pos;
+						},
+						onBuffering: (buffering) => {
+							isLoading.value = buffering;
+						},
+						onPlayStateChange: (playing) => {
+							isPlaying.value = playing;
+							if (playing) reportPlaying(trackId);
+							else {
+								reportStopped();
+								scheduleStateSync();
+							}
+						},
+						onEnded: () => {
+							reportStopped();
+							webhookPlayback.stop(currentTime.value);
+							void next(true);
+						},
+					},
+				);
+				if (started) {
+					karaokeState.value = "ready";
+				}
+			}
+		}
+
+		if (Array.isArray(initial.chunksReady)) {
+			for (const idx of initial.chunksReady) {
+				void handleChunkReady(idx, idx * chunkDuration, initial.durationSeconds);
+			}
+		}
+
+		const token = getAccessToken();
+		if (!token || typeof WebSocket === "undefined") return;
+		const ws = new WebSocket(buildApiWebSocketUrl("/music/karaoke/live"));
+		karaokeSocket = ws;
+
+		ws.onopen = () => {
+			if (gen !== karaokeGeneration || karaokeSocket !== ws) {
+				ws.close();
+				return;
+			}
+			ws.send(JSON.stringify({ type: "auth", token }));
+		};
+
+		ws.onmessage = (event) => {
+			if (gen !== karaokeGeneration || current.value?.id !== trackId || !karaokeEnabled.value) {
+				ws.close();
+				return;
+			}
+			let msg: ({ type?: string } & Partial<KaraokeStatusResponse>) | undefined;
+			try {
+				msg = JSON.parse(String(event.data)) as { type?: string } & Partial<KaraokeStatusResponse>;
+			} catch {
+				return;
+			}
+			if (msg.type === "ready") {
+				ws.send(JSON.stringify({ type: "subscribe", itemId: trackId }));
+				return;
+			}
+			if (msg.type === "chunk" && typeof msg.chunkIndex === "number") {
+				if (typeof msg.progress === "number") karaokeProgress.value = msg.progress;
+				const startSec = typeof msg.startSeconds === "number" ? msg.startSeconds : msg.chunkIndex * chunkDuration;
+				void handleChunkReady(msg.chunkIndex, startSec, msg.durationSeconds);
+				return;
+			}
+			if (msg.type === "status") {
+				if (typeof msg.progress === "number") karaokeProgress.value = msg.progress;
+				if (Array.isArray(msg.chunksReady)) {
+					for (const idx of msg.chunksReady) {
+						void handleChunkReady(idx, idx * (msg.chunkDurationSeconds ?? chunkDuration), msg.durationSeconds);
+					}
+				}
+				if (msg.status === "ready") {
+					ws.close();
+					if (karaokeSocket === ws) karaokeSocket = null;
+					karaokeProgress.value = 100;
+					if (!enteredProgressive && !graph.progressiveActive) {
+						void enterReadyKaraoke(trackId, gen);
+					} else {
+						karaokeState.value = "ready";
+					}
+				} else if (msg.status === "failed") {
+					ws.close();
+					if (karaokeSocket === ws) karaokeSocket = null;
+					if (!enteredProgressive) {
+						karaokeState.value = "error";
+						karaokeError.value = msg.error ?? "Vocal separation failed";
+					}
+				}
+			}
+		};
+
+		ws.onerror = () => {
+			if (gen === karaokeGeneration && karaokeSocket === ws && karaokeState.value === "preparing" && !enteredProgressive) {
+				karaokeState.value = "error";
+				karaokeError.value = "Lost connection to Karaoke live updates";
+			}
+		};
+	}
+
+	function toggleKaraoke() {
+		karaokeEnabled.value = !karaokeEnabled.value;
+		if (karaokeEnabled.value) {
+			if (current.value) void activateKaraokeForTrack(current.value.id);
+			return;
+		}
+		cancelKaraokePrep();
+		const resumeAt = playbackPosition();
+		const wasPlaying = isPlaying.value;
+		graph.exitKaraokeMode(resumeAt, wasPlaying);
+		karaokeState.value = "idle";
+		karaokeProgress.value = 0;
+		karaokeError.value = null;
+	}
+
+	function setVocalVolume(value: number) {
+		const clamped = Math.max(0, Math.min(1, value));
+		vocalVolume.value = clamped;
+		graph.setVocalVolume(clamped);
+		try {
+			localStorage.setItem(KARAOKE_VOCAL_VOLUME_KEY, String(clamped));
+		} catch {
+			// Ignore storage errors.
+		}
+	}
+
+	function attachKaraokeListeners() {
+		const { instrumental } = graph.getKaraokeElements();
+		if (!instrumental) return;
+		instrumental.addEventListener("play", () => {
+			if (!graph.karaokeActive) return;
+			isPlaying.value = true;
+			const track = current.value;
+			if (track) reportPlaying(track.id);
+			if (typeof navigator !== "undefined" && "mediaSession" in navigator) {
+				registerMediaSessionHandlers();
+				navigator.mediaSession.playbackState = "playing";
+			}
+			updatePositionState();
+		});
+		instrumental.addEventListener("pause", () => {
+			if (!graph.karaokeActive) return;
+			isPlaying.value = false;
+			reportStopped();
+			scheduleStateSync();
+			if (typeof navigator !== "undefined" && "mediaSession" in navigator) navigator.mediaSession.playbackState = "paused";
+		});
+		instrumental.addEventListener("timeupdate", () => {
+			if (!graph.karaokeActive) return;
+			graph.syncKaraokeDrift();
+			if (seekTimer === undefined) currentTime.value = instrumental.currentTime || 0;
+		});
+		instrumental.addEventListener("durationchange", () => {
+			if (!graph.karaokeActive) return;
+			syncDuration();
+			updatePositionState();
+		});
+		instrumental.addEventListener("seeked", () => {
+			if (graph.karaokeActive) updatePositionState();
+		});
+		instrumental.addEventListener("ended", () => {
+			if (!graph.karaokeActive) return;
+			reportStopped();
+			webhookPlayback.stop(currentTime.value);
+			void next(true);
+		});
+	}
+
 	attachDeckListeners("A");
 	attachDeckListeners("B");
+	attachKaraokeListeners();
 	registerMediaSessionHandlers();
 
 	if (typeof window !== "undefined" && getAccessToken()) {
@@ -1267,7 +1601,14 @@ export const useAudioPlayerStore = defineStore("audioPlayer", () => {
 		musicSettings,
 		sleepTimerMode,
 		sleepTimerRemaining,
+		karaokeEnabled,
+		karaokeState,
+		karaokeProgress,
+		karaokeError,
+		vocalVolume,
 		graph,
+		toggleKaraoke,
+		setVocalVolume,
 		playQueue,
 		playNext,
 		addToQueue,
