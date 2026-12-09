@@ -161,10 +161,12 @@ export default defineConfig({
 		},
 	},
 	resolve: {
-		alias: [
-			{ find: "@flixermedia/dj/style.css", replacement: resolve(import.meta.dirname, "../flixer-dj/src/styles/theme.css") },
-			{ find: "@flixermedia/dj", replacement: resolve(import.meta.dirname, "../flixer-dj/src/index.ts") },
-		],
+		alias: existsSync(resolve(import.meta.dirname, "../flixer-dj/src/index.ts"))
+			? [
+					{ find: "@flixermedia/dj/style.css", replacement: resolve(import.meta.dirname, "../flixer-dj/src/styles/theme.css") },
+					{ find: "@flixermedia/dj", replacement: resolve(import.meta.dirname, "../flixer-dj/src/index.ts") },
+				]
+			: [],
 		dedupe: ["vue", "vue-router"],
 		extensions: [".ts", ".tsx", ".mts", ".cts", ".js", ".jsx", ".mjs", ".cjs", ".json"],
 	},

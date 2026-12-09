@@ -12,23 +12,12 @@
     "noUnusedLocals": true,
     "noUnusedParameters": true,
     "erasableSyntaxOnly": true,
-    "noFallthroughCasesInSwitch": true,
-    "paths": {
-      "@flixermedia/dj": ["../flixer-dj/src/index.ts"]
-    }
+    "noFallthroughCasesInSwitch": true
   },
   "include": [
     "src/**/*.ts",
     "src/**/*.tsx",
-    "src/**/*.vue",
-    "../flixer-dj/src/index.ts",
-    "../flixer-dj/src/types/**/*.ts",
-    "../flixer-dj/src/utils/**/*.ts",
-    "../flixer-dj/src/audio/DjAudioEngine.ts",
-    "../flixer-dj/src/audio/WaveformAnalyzer.ts",
-    "../flixer-dj/src/audio/DemoSynth.ts",
-    "../flixer-dj/src/midi/MidiController.ts",
-    "../flixer-dj/src/components/**/*.vue"
+    "src/**/*.vue"
   ],
   "exclude": [
     "node_modules",

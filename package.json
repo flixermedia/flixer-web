@@ -50,6 +50,7 @@
     "@capgo/capacitor-textinteraction": "^8.1.6",
     "@capgo/capacitor-video-player": "^8.2.15",
     "@flixer/dj": "file:../flixer-dj",
+    "@flixermedia/dj": "https://github.com/flixermedia/flixer-dj/releases/download/v0.1.1/flixermedia-dj-0.1.1.tgz",
     "@iconify/vue": "^5.0.4",
     "@kolirt/vue-modal": "^2.4.0",
     "@lucide/vue": "^1.73.0",
