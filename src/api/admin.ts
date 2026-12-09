@@ -132,6 +132,17 @@ export interface AiActivityEvent {
   message: string
 }
 
+export interface AiGpuStatus {
+  gpuDetected: boolean
+  installed: boolean
+  aiAllowed: boolean
+  status: 'not_needed' | 'not_installed' | 'installing' | 'ready' | 'failed'
+  progress: number
+  stage: string
+  error: string | null
+  requiresRestart: boolean
+}
+
 export interface AiAdminStatus {
   configuration: AiAdminConfiguration
   available: boolean
@@ -160,6 +171,7 @@ export interface AiAdminStatus {
       cachedTracks: number
       activeJobs: number
     }
+    gpu?: AiGpuStatus
   } | null
   events: AiActivityEvent[]
   nextEventId: number
@@ -188,6 +200,16 @@ export interface AiRecommendationCacheUser {
 
 export async function getAiAdminStatus(): Promise<AiAdminStatus> {
   const response = await apiRequest<AiAdminStatus>({ method: 'GET', url: '/admin/ai/status' })
+  return response.data
+}
+
+export async function getAiGpuStatus(): Promise<AiGpuStatus> {
+  const response = await apiRequest<AiGpuStatus>({ method: 'GET', url: '/admin/ai/gpu/status' })
+  return response.data
+}
+
+export async function installAiGpuLibs(): Promise<AiGpuStatus> {
+  const response = await apiRequest<AiGpuStatus>({ method: 'POST', url: '/admin/ai/gpu/install' })
   return response.data
 }
 

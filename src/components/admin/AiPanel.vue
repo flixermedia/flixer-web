@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref } from "vue";
 import { useI18n } from "vue-i18n";
-import { clearAiKaraokeCache, forceRefreshAiRecommendations, getAiAdminStatus, getAiRecommendationCaches, retryAiModel, saveAiAdminConfiguration, type AiActivityEvent, type AiAdminConfiguration, type AiAdminStatus, type AiRecommendationCacheUser } from "../../api";
+import { clearAiKaraokeCache, forceRefreshAiRecommendations, getAccessToken, getAiAdminStatus, getAiRecommendationCaches, installAiGpuLibs, retryAiModel, saveAiAdminConfiguration, type AiActivityEvent, type AiAdminConfiguration, type AiAdminStatus, type AiGpuStatus, type AiRecommendationCacheUser } from "../../api";
 import { notify } from "../../composables/notify";
 import { describeRequestError } from "../../composables/useProfile";
 import { catchError } from "../../utils/catchError";
@@ -23,6 +23,9 @@ const configuration = ref<AiAdminConfiguration>({
 });
 const clearingKaraoke = ref(false);
 const status = ref<AiAdminStatus | null>(null);
+const gpuStatus = ref<AiGpuStatus | null>(null);
+const startingGpuInstall = ref(false);
+let gpuSocket: WebSocket | null = null;
 const recommendationUsers = ref<AiRecommendationCacheUser[]>([]);
 const selectedRecommendationUserId = ref("");
 const loading = ref(true);
@@ -37,6 +40,7 @@ let hasLoaded = false;
 
 const activity = computed(() => (status.value?.events ?? []).slice(-60).reverse());
 const selectedRecommendationUser = computed(() => recommendationUsers.value.find((user) => user.userId === selectedRecommendationUserId.value) ?? null);
+const aiGpuLocked = computed(() => Boolean(gpuStatus.value?.gpuDetected && !gpuStatus.value.installed));
 const configurationOutOfSync = computed(() => {
 	const service = status.value?.service;
 	return Boolean(service && (service.enabled !== configuration.value.enabled || service.requestedProfile !== configuration.value.profile || service.allowDownloads !== configuration.value.allowDownloads || service.recommendationCache?.refreshIntervalMinutes !== configuration.value.cacheRefreshIntervalMinutes));
@@ -58,7 +62,61 @@ onMounted(() => {
 
 onBeforeUnmount(() => {
 	if (refreshTimer) clearInterval(refreshTimer);
+	gpuSocket?.close();
+	gpuSocket = null;
 });
+
+function connectGpuSocket() {
+	if (gpuSocket || typeof window === "undefined") return;
+	const token = getAccessToken();
+	if (!token) return;
+	const proto = window.location.protocol === "https:" ? "wss:" : "ws:";
+	const ws = new WebSocket(`${proto}//${window.location.host}/api/admin/ai/gpu/live`);
+	gpuSocket = ws;
+	ws.addEventListener("open", () => {
+		ws.send(JSON.stringify({ type: "auth", token }));
+	});
+	ws.addEventListener("message", (event) => {
+		try {
+			const msg = JSON.parse(String(event.data)) as Partial<AiGpuStatus> & { type?: string };
+			if (msg.type === "status" && typeof msg.status === "string") {
+				gpuStatus.value = {
+					gpuDetected: Boolean(msg.gpuDetected),
+					installed: Boolean(msg.installed),
+					aiAllowed: Boolean(msg.aiAllowed),
+					status: msg.status,
+					progress: typeof msg.progress === "number" ? msg.progress : 0,
+					stage: typeof msg.stage === "string" ? msg.stage : "",
+					error: typeof msg.error === "string" ? msg.error : null,
+					requiresRestart: Boolean(msg.requiresRestart),
+				};
+				if (msg.status === "ready" || msg.status === "failed") {
+					void refresh();
+				}
+			}
+		} catch {
+			// Ignore malformed frames.
+		}
+	});
+	ws.addEventListener("close", () => {
+		if (gpuSocket === ws) gpuSocket = null;
+	});
+}
+
+async function startGpuInstall() {
+	startingGpuInstall.value = true;
+	connectGpuSocket();
+	try {
+		const [error, result] = await catchError(installAiGpuLibs());
+		if (error) {
+			notify.error(describeRequestError(error, "Could not start GPU library installation."));
+			return;
+		}
+		gpuStatus.value = result;
+	} finally {
+		startingGpuInstall.value = false;
+	}
+}
 
 async function refresh() {
 	if (refreshing) return;
@@ -71,6 +129,12 @@ async function refresh() {
 			return;
 		}
 		status.value = result;
+		if (result.service?.gpu) {
+			gpuStatus.value = result.service.gpu;
+			if (result.service.gpu.status === "installing") {
+				connectGpuSocket();
+			}
+		}
 		configuration.value = result.configuration;
 		loadError.value = "";
 		hasLoaded = true;
@@ -225,7 +289,7 @@ function formatMemory(bytes: number | undefined): string {
 	<div class="space-y-4">
 		<AdminSection :title="t('admin.ai.title')" :description="t('admin.ai.description')" icon="lucide:sparkles">
 			<template #actions>
-				<UiButton v-if="status?.available && configurationOutOfSync" variant="outline" size="xs" :disabled="saving" class="border-amber-400/30 text-amber-100 hover:bg-amber-400/10" @click="updateConfiguration(configuration)">{{ t("admin.ai.applySettings") }}</UiButton>
+				<UiButton v-if="status?.available && configurationOutOfSync" variant="outline" size="xs" :disabled="saving || aiGpuLocked" class="border-amber-400/30 text-amber-100 hover:bg-amber-400/10" @click="updateConfiguration(configuration)">{{ t("admin.ai.applySettings") }}</UiButton>
 			</template>
 			<div v-if="loading && !status" class="grid animate-pulse gap-3">
 				<div class="h-14 rounded bg-white/5" />
@@ -234,15 +298,34 @@ function formatMemory(bytes: number | undefined): string {
 			</div>
 			<div v-else class="space-y-4">
 				<p v-if="loadError" role="alert" class="rounded border border-red-400/30 bg-red-400/10 p-3 text-sm text-red-200">{{ loadError }}</p>
+				<div v-if="gpuStatus?.gpuDetected" class="rounded-lg border p-4" :class="aiGpuLocked ? 'border-amber-400/30 bg-amber-400/10' : 'border-emerald-400/30 bg-emerald-400/10'">
+					<div class="flex flex-wrap items-center justify-between gap-3">
+						<div>
+							<p class="text-sm font-semibold text-white">NVIDIA GPU Acceleration</p>
+							<p class="mt-0.5 text-xs text-flixer-muted">
+								<template v-if="gpuStatus.status === 'installing'">{{ gpuStatus.stage || 'Installing GPU libraries…' }} ({{ gpuStatus.progress }}%)</template>
+								<template v-else-if="gpuStatus.status === 'ready'">GPU runtime libraries are installed{{ gpuStatus.requiresRestart ? ' (restart flixer-ai to activate)' : '' }}.</template>
+								<template v-else-if="gpuStatus.status === 'failed'">Installation failed: {{ gpuStatus.error || 'Unknown error' }}</template>
+								<template v-else>An NVIDIA GPU was detected. AI features are disabled until you install the CUDA runtime libraries.</template>
+							</p>
+						</div>
+						<UiButton v-if="gpuStatus.status !== 'ready'" variant="primary" size="xs" :disabled="startingGpuInstall || gpuStatus.status === 'installing'" @click="startGpuInstall">
+							{{ gpuStatus.status === 'installing' ? `Installing (${gpuStatus.progress}%)` : 'Install GPU Libraries' }}
+						</UiButton>
+					</div>
+					<div v-if="gpuStatus.status === 'installing'" class="mt-3 h-2 w-full overflow-hidden rounded-full bg-black/40" role="progressbar" :aria-valuenow="gpuStatus.progress" aria-valuemin="0" aria-valuemax="100">
+						<div class="h-full bg-flixer-accent transition-all duration-300" :style="{ width: `${gpuStatus.progress}%` }" />
+					</div>
+				</div>
 				<p v-if="configurationOutOfSync" class="rounded border border-amber-400/20 bg-amber-400/5 p-3 text-sm text-amber-100">{{ t("admin.ai.outOfSync") }}</p>
-				<AdminToggle :model-value="configuration.enabled" :label="t('admin.ai.enabled')" :description="t('admin.ai.enabledHint')" :disabled="saving || !status" @update:model-value="setEnabled" />
+				<AdminToggle :model-value="configuration.enabled" :label="t('admin.ai.enabled')" :description="t('admin.ai.enabledHint')" :disabled="saving || !status || aiGpuLocked" @update:model-value="setEnabled" />
 				<div class="grid gap-4 border-t border-flixer-border/50 pt-4 sm:grid-cols-2">
 					<label class="block">
 						<span class="text-sm font-medium">{{ t("admin.ai.profile") }}</span>
 						<span class="mt-1 block text-xs text-flixer-muted">{{ t("admin.ai.profileHint") }}</span>
 						<UiSelect
 							:model-value="configuration.profile"
-							:disabled="saving || !status"
+							:disabled="saving || !status || aiGpuLocked"
 							:options="[
 								{ value: 'auto', label: t('admin.ai.profiles.auto') },
 								{ value: 'classic', label: t('admin.ai.profiles.classic') },
@@ -254,25 +337,25 @@ function formatMemory(bytes: number | undefined): string {
 						/>
 					</label>
 					<div class="flex items-center rounded border border-flixer-border/50 px-3">
-						<AdminToggle :model-value="configuration.allowDownloads" :label="t('admin.ai.downloads')" :description="t('admin.ai.downloadsHint')" :disabled="saving || !status" @update:model-value="setDownloads" />
+						<AdminToggle :model-value="configuration.allowDownloads" :label="t('admin.ai.downloads')" :description="t('admin.ai.downloadsHint')" :disabled="saving || !status || aiGpuLocked" @update:model-value="setDownloads" />
 					</div>
 					<label class="block">
 						<span class="text-sm font-medium">{{ t("admin.ai.cacheRefreshInterval") }}</span>
 						<span class="mt-1 block text-xs text-flixer-muted">{{ t("admin.ai.cacheRefreshIntervalHint") }}</span>
 						<div class="mt-2 flex items-center gap-2">
-							<Input :model-value="String(configuration.cacheRefreshIntervalMinutes)" type="number" min="1" max="1440" step="1" :disabled="saving || !status" class="w-24 rounded border border-flixer-border bg-flixer-background px-3 py-2 text-sm text-flixer-text focus-visible:outline focus-visible:outline-2 focus-visible:outline-flixer-accent disabled:opacity-50" @change="setCacheRefreshInterval" />
+							<Input :model-value="String(configuration.cacheRefreshIntervalMinutes)" type="number" min="1" max="1440" step="1" :disabled="saving || !status || aiGpuLocked" class="w-24 rounded border border-flixer-border bg-flixer-background px-3 py-2 text-sm text-flixer-text focus-visible:outline focus-visible:outline-2 focus-visible:outline-flixer-accent disabled:opacity-50" @change="setCacheRefreshInterval" />
 							<span class="text-sm text-flixer-muted">{{ t("admin.ai.minutes") }}</span>
 						</div>
 					</label>
 					<div class="flex items-center rounded border border-flixer-border/50 px-3">
-						<AdminToggle :model-value="configuration.karaokeEnabled ?? true" :label="t('admin.ai.karaokeEnabled')" :description="t('admin.ai.karaokeEnabledHint')" :disabled="saving || !status" @update:model-value="setKaraokeEnabled" />
+						<AdminToggle :model-value="configuration.karaokeEnabled ?? true" :label="t('admin.ai.karaokeEnabled')" :description="t('admin.ai.karaokeEnabledHint')" :disabled="saving || !status || aiGpuLocked" @update:model-value="setKaraokeEnabled" />
 					</div>
 					<label class="block">
 						<span class="text-sm font-medium">{{ t("admin.ai.karaokeModel") }}</span>
 						<span class="mt-1 block text-xs text-flixer-muted">{{ t("admin.ai.karaokeModelHint") }}</span>
 						<UiSelect
 							:model-value="configuration.karaokeModel ?? 'UVR-MDX-NET-Inst_HQ_3.onnx'"
-							:disabled="saving || !status"
+							:disabled="saving || !status || aiGpuLocked"
 							:options="[
 								{ value: 'UVR-MDX-NET-Inst_HQ_3.onnx', label: 'UVR-MDX-NET Inst HQ 3 (Fast ONNX)' },
 								{ value: 'model_bs_roformer_ep_317_sdr_12.9755.ckpt', label: 'BS-Roformer SDR 12.97 (High Quality)' },
@@ -286,9 +369,9 @@ function formatMemory(bytes: number | undefined): string {
 						<span class="text-sm font-medium">{{ t("admin.ai.karaokeCacheLimit") }}</span>
 						<span class="mt-1 block text-xs text-flixer-muted">{{ t("admin.ai.karaokeCacheLimitHint") }}</span>
 						<div class="mt-2 flex items-center gap-2">
-							<Input :model-value="String(configuration.karaokeCacheMaxGb ?? 10)" type="number" min="1" max="500" step="1" :disabled="saving || !status" class="w-24 rounded border border-flixer-border bg-flixer-background px-3 py-2 text-sm text-flixer-text focus-visible:outline focus-visible:outline-2 focus-visible:outline-flixer-accent disabled:opacity-50" @change="setKaraokeCacheMaxGb" />
+							<Input :model-value="String(configuration.karaokeCacheMaxGb ?? 10)" type="number" min="1" max="500" step="1" :disabled="saving || !status || aiGpuLocked" class="w-24 rounded border border-flixer-border bg-flixer-background px-3 py-2 text-sm text-flixer-text focus-visible:outline focus-visible:outline-2 focus-visible:outline-flixer-accent disabled:opacity-50" @change="setKaraokeCacheMaxGb" />
 							<span class="text-sm text-flixer-muted">GB</span>
-							<UiButton variant="outline" size="xs" :disabled="clearingKaraoke || !status?.available" @click="handleClearKaraokeCache">
+							<UiButton variant="outline" size="xs" :disabled="clearingKaraoke || !status?.available || aiGpuLocked" @click="handleClearKaraokeCache">
 								{{ clearingKaraoke ? t("admin.ai.karaokeClearing") : t("admin.ai.karaokeClear") }}
 							</UiButton>
 						</div>
@@ -300,7 +383,7 @@ function formatMemory(bytes: number | undefined): string {
 		<AdminSection :title="t('admin.ai.serviceTitle')" :description="t('admin.ai.serviceDescription')" icon="lucide:cpu">
 			<template #actions>
 				<span class="rounded-full border px-2.5 py-1 text-xs font-medium" :class="status?.available ? 'border-emerald-400/30 bg-emerald-400/10 text-emerald-200' : 'border-amber-400/30 bg-amber-400/10 text-amber-200'">{{ status?.available ? t("admin.ai.connected") : t("admin.ai.disconnected") }}</span>
-				<UiButton variant="outline" size="xs" :disabled="!status?.available || !configuration.enabled || retrying || saving" @click="retryModel">{{ retrying ? t("admin.ai.retrying") : t("admin.ai.retry") }}</UiButton>
+				<UiButton variant="outline" size="xs" :disabled="!status?.available || !configuration.enabled || retrying || saving || aiGpuLocked" @click="retryModel">{{ retrying ? t("admin.ai.retrying") : t("admin.ai.retry") }}</UiButton>
 			</template>
 			<div v-if="!status?.available" class="rounded border border-amber-400/20 bg-amber-400/5 p-3 text-sm text-flixer-muted">
 				{{ status?.error ?? t("admin.ai.notConnected") }}
@@ -333,7 +416,7 @@ function formatMemory(bytes: number | undefined): string {
 		<AdminSection :title="t('admin.ai.userRecommendationsTitle')" :description="t('admin.ai.userRecommendationsDescription')" icon="lucide:users">
 			<template #actions>
 				<UiButton variant="outline" size="xs" :disabled="loadingRecommendations || forcingRefresh" @click="loadRecommendationCaches">{{ t("admin.ai.refreshList") }}</UiButton>
-				<UiButton variant="primary" size="xs" :disabled="!selectedRecommendationUser || !configuration.enabled || forcingRefresh || loadingRecommendations" @click="forceRefreshRecommendations">{{ forcingRefresh ? t("admin.ai.forceRefreshing") : t("admin.ai.forceRefresh") }}</UiButton>
+				<UiButton variant="primary" size="xs" :disabled="!selectedRecommendationUser || !configuration.enabled || forcingRefresh || loadingRecommendations || aiGpuLocked" @click="forceRefreshRecommendations">{{ forcingRefresh ? t("admin.ai.forceRefreshing") : t("admin.ai.forceRefresh") }}</UiButton>
 			</template>
 			<div class="grid gap-4 md:grid-cols-[minmax(12rem,0.7fr)_minmax(0,1.3fr)]">
 				<label class="block">
