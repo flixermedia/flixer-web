@@ -31,7 +31,7 @@ const rootFolder = ref('')
 const type = computed(() => route.params.type as ExternalCardType)
 const id = computed(() => String(route.params.id))
 const tv = computed(() => type.value === 'tv')
-const isGroup = computed(() => type.value === 'artist' || type.value === 'collection')
+const isGroup = computed(() => type.value === 'collection')
 const missingGroupItems = computed(() => (detail.value?.items ?? []).filter((item) => item.status === 'none'))
 const selectedAll = computed(() => detail.value?.seasons?.every((season) => season.status === 'none' || selectedSeasons.value.includes(season.number)) ?? false)
 const requestAllowed = computed(() => config.config.value?.enabled && config.config.value?.canRequest && (config.config.value?.quota.remaining === null || (config.config.value?.quota.remaining ?? 0) > 0))
@@ -68,7 +68,7 @@ async function submit() {
   if (!detail.value || !requestAllowed.value || submitting.value || isGroup.value) return
   submitting.value = true
   try {
-    const [error, request] = await catchError(createMediaRequest({ type: type.value as RequestMediaType, externalId: id.value, ...(tv.value && !selectedAll.value ? { seasons: selectedSeasons.value } : {}), ...(serviceId.value ? { serviceId: serviceId.value } : {}), ...(rootFolder.value.trim() ? { rootFolder: rootFolder.value.trim() } : {}) }))
+    const [error, request] = await catchError(createMediaRequest({ type: type.value as RequestMediaType | 'artist', externalId: detail.value.id || id.value, ...(tv.value && !selectedAll.value ? { seasons: selectedSeasons.value } : {}), ...(serviceId.value ? { serviceId: serviceId.value } : {}), ...(rootFolder.value.trim() ? { rootFolder: rootFolder.value.trim() } : {}) }))
     if (error) {
       notify.error(describeRequestError(error, t('requests.actionError')))
       return
@@ -210,7 +210,7 @@ watch(
       </section>
 
       <div class="space-y-10 pt-4">
-        <section v-if="isGroup && detail.items?.length" :aria-label="detail.type === 'artist' ? t('requests.discography') : t('requests.collectionMovies')" class="page-gutter">
+        <section v-if="(isGroup || detail.type === 'artist') && detail.items?.length" :aria-label="detail.type === 'artist' ? t('requests.discography') : t('requests.collectionMovies')" class="page-gutter">
           <div class="mb-4 flex flex-wrap items-end justify-between gap-3">
             <h2 class="text-xl font-semibold text-white">{{ detail.type === 'artist' ? t('requests.discography') : t('requests.collectionMovies') }}</h2>
             <span class="rounded-full border border-white/10 bg-white/[0.05] px-2.5 py-1 text-xs text-flixer-muted">{{ detail.items.length }}</span>

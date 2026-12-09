@@ -69,7 +69,7 @@ export async function getExternalMediaDetail(type: ExternalCardType, id: string)
     items: detail.items ? detail.items.map(withPoster) : null,
   }
 }
-export async function createMediaRequest(input: FlixerApiRouteBody<'post', '/requests'>): Promise<MediaRequestView> {
+export async function createMediaRequest(input: Omit<FlixerApiRouteBody<'post', '/requests'>, 'type'> & { type: RequestMediaType | 'artist' }): Promise<MediaRequestView> {
   return (await api.post<MediaRequestView>('/requests', input)).data
 }
 export async function listMediaRequests(params: FlixerApiRouteQuery<'get', '/requests'> = {}): Promise<FlixerApiRouteData<'get', '/requests'>> {
