@@ -272,6 +272,18 @@ const router = createRouter({
 			meta: { requiresAuth: true, requiresAdmin: true },
 		},
 		{
+			path: "/dj",
+			name: "flixer-dj-studio",
+			component: () => import("../views/FlixerDjView.vue"),
+			meta: { requiresAuth: true, hideChrome: true },
+		},
+		{
+			path: "/dj/:stationId",
+			name: "flixer-dj",
+			component: () => import("../views/FlixerDjView.vue"),
+			meta: { requiresAuth: true, requiresAdmin: true, hideChrome: true },
+		},
+		{
 			path: "/admin/docs/:page?",
 			name: "admin-docs",
 			component: () => import("../views/AdminDocView.vue"),

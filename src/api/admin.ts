@@ -115,6 +115,12 @@ export type AdminScheduledTaskState = 'running' | 'queued' | 'completed' | 'fail
 
 export type AiProfile = 'auto' | 'classic' | 'micro' | 'mini'
 
+export type AiComputeMode = 'auto' | 'gpu' | 'cpu'
+export type AiCudaVersion = 'auto' | 'cu121' | 'cu124' | 'cu126' | 'cu128' | 'latest'
+export type AiKaraokeStemFormat = 'opus' | 'm4a' | 'mp3'
+export type AiLyricsSyncModel = 'tiny' | 'base' | 'small' | 'medium' | 'large-v3'
+export type AiLyricsSyncComputeType = 'auto' | 'float16' | 'int8'
+
 export interface AiAdminConfiguration {
   enabled: boolean
   profile: AiProfile
@@ -123,17 +129,43 @@ export interface AiAdminConfiguration {
   karaokeEnabled?: boolean
   karaokeModel?: string
   karaokeCacheMaxGb?: number
+  karaokeStemFormat?: AiKaraokeStemFormat
+  karaokeIdleUnloadSeconds?: number
+  lyricsSyncEnabled?: boolean
+  lyricsSyncModel?: AiLyricsSyncModel
+  lyricsSyncComputeType?: AiLyricsSyncComputeType
+  lyricsSyncIdleUnloadSeconds?: number
+  radioDjIdleUnloadSeconds?: number
+  computeMode?: AiComputeMode
+  gpuDeviceIndex?: number | null
+  cpuThreads?: number
+  cudaVersion?: AiCudaVersion
 }
 
 export interface AiActivityEvent {
   id: number
   timestamp: string
   level: string
+  source?: string
   message: string
+}
+
+export interface AiGpuDeviceInfo {
+  index: number
+  name: string
+  memoryMb: number | null
 }
 
 export interface AiGpuStatus {
   gpuDetected: boolean
+  gpus?: AiGpuDeviceInfo[]
+  cpuCores?: number
+  driverCudaVersion?: string | null
+  cudaVersion?: AiCudaVersion
+  installedCudaVersion?: string | null
+  computeMode?: AiComputeMode
+  gpuDeviceIndex?: number | null
+  cpuThreads?: number
   installed: boolean
   aiAllowed: boolean
   status: 'not_needed' | 'not_installed' | 'installing' | 'ready' | 'failed'
@@ -161,14 +193,36 @@ export interface AiAdminStatus {
       entries: number
       refreshesInProgress: number
       refreshIntervalMinutes: number
+      ttlSeconds?: number
+      maxEntries?: number
+    }
+    radioDj?: {
+      llamaCppAvailable: boolean
+      modelFilePresent: boolean
+      modelLoaded: boolean
+      modelName: string
+      idleUnloadSeconds?: number
+    }
+    radioTts?: {
+      piperAvailable: boolean
+      loadedVoices: string[]
     }
     karaoke?: {
       enabled: boolean
       model: string
+      modelLoaded?: boolean
       stemFormat: string
       cacheMaxBytes: number
       cacheBytes: number
       cachedTracks: number
+      activeJobs: number
+    }
+    lyricsSync?: {
+      enabled?: boolean
+      model: string
+      computeType?: string
+      idleUnloadSeconds?: number
+      modelLoaded: boolean
       activeJobs: number
     }
     gpu?: AiGpuStatus
@@ -239,8 +293,18 @@ export async function retryAiModel(): Promise<void> {
   await apiRequest({ method: 'POST', url: '/admin/ai/retry' })
 }
 
+export async function downloadAiModel(target: 'radio_dj' | 'karaoke' | 'lyrics_sync' | 'recommender'): Promise<{ accepted: boolean; target: string }> {
+  const response = await apiRequest<{ accepted: boolean; target: string }>({ method: 'POST', url: '/admin/ai/models/download', data: { target }, timeout: 180_000 })
+  return response.data
+}
+
 export async function clearAiKaraokeCache(): Promise<{ cleared: boolean; removedTracks: number }> {
   const response = await apiRequest<{ cleared: boolean; removedTracks: number }>({ method: 'DELETE', url: '/admin/ai/karaoke/cache' })
+  return response.data
+}
+
+export async function clearAiRecommendationCaches(): Promise<{ cleared: boolean }> {
+  const response = await apiRequest<{ cleared: boolean }>({ method: 'POST', url: '/admin/ai/recommendations/clear' })
   return response.data
 }
 

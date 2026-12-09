@@ -3,8 +3,30 @@ import { api, apiRequest } from "./client";
 import { isNativeApp, resolveServerResourceUrl } from "../platform/serverConnection";
 import { fetchNativeImage } from "../composables/nativeImageCache";
 import type { FlixerApiRouteBody, FlixerApiRouteData, FlixerApiRouteQuery } from "flixer-api-client";
-import type { BrowseKind, BrowseSort, ContinueCard as ApiContinueCard, HomeCard as ApiHomeCard, HomeContent as ApiHomeContent, HomeFeatured as ApiHomeFeatured, HomeLibrary as ApiHomeLibrary, IndexerProviderSetting as ApiIndexerProviderSetting, ItemDetail as ApiItemDetail, ItemSummary as ApiItemSummary, MediaBrowseResult, MediaImageType, MediaItemChanges as ApiMediaItemChanges, MediaItemDetail as ApiMediaItemDetail, MediaItemImage as ApiMediaItemImage, MediaItemPage, MediaItemQuery, MediaItemSummary, MediaItemType, MediaLibrary as ApiMediaLibrary, MediaLibraryInput as ApiMediaLibraryInput, MediaRoot, NetworkShare as ApiNetworkShare, NetworkShareInput as ApiNetworkShareInput, PersonCredits, SearchFilters as ApiSearchFilters, SubtitleSearchResult } from "flixer-api-client";
-export type { BrowseKind, BrowseSort, IndexerSubtitleSetting, MediaBrowseResult, MediaImageStorage, MediaImageType, MediaItemPage, MediaItemQuery, MediaItemSummary, MediaItemType, MediaLibraryFolder, MediaLibraryFolderInput, MediaLibraryType, MediaRoot, PersonCredits, SubtitleFile, SubtitleSearchResult } from "flixer-api-client";
+import type { BrowseKind, BrowseSort, ContinueCard as ApiContinueCard, HomeCard as ApiHomeCard, HomeContent as ApiHomeContent, HomeFeatured as ApiHomeFeatured, HomeLibrary as ApiHomeLibrary, IndexerProviderSetting as ApiIndexerProviderSetting, ItemDetail as ApiItemDetail, ItemSummary as ApiItemSummary, MediaBrowseResult, MediaImageType, MediaItemChanges as ApiMediaItemChanges, MediaItemDetail as ApiMediaItemDetail, MediaItemImage as ApiMediaItemImage, MediaItemPage, MediaItemQuery, MediaItemSummary, MediaItemType, MediaLibrary as ApiMediaLibrary, MediaLibraryInput as ApiMediaLibraryInput, MediaRoot, NetworkShare as ApiNetworkShare, NetworkShareInput as ApiNetworkShareInput, PersonCredits as ApiPersonCredits, SearchFilters as ApiSearchFilters, SubtitleSearchResult } from "flixer-api-client";
+export type { BrowseKind, BrowseSort, IndexerSubtitleSetting, MediaBrowseResult, MediaImageStorage, MediaImageType, MediaItemPage, MediaItemQuery, MediaItemSummary, MediaItemType, MediaLibraryFolder, MediaLibraryFolderInput, MediaLibraryType, MediaRoot, SubtitleFile, SubtitleSearchResult } from "flixer-api-client";
+
+export interface PersonExternalCredit {
+	id: string;
+	shortId?: string | null;
+	slug?: string | null;
+	title: string;
+	kind: string;
+	year?: number | null;
+	role?: string | null;
+	character?: string | null;
+	imageUrl?: string | null;
+	url: string;
+}
+
+export type PersonProfileData = NonNullable<ApiPersonCredits["profile"]> & {
+	externalCredits?: PersonExternalCredit[] | null;
+	providerIds?: Record<string, string> | null;
+};
+
+export type PersonCredits = Omit<ApiPersonCredits, "profile"> & {
+	profile: PersonProfileData | null;
+};
 export type LyricsStatus = "word_synced" | "synced" | "unsynced" | "none";
 export type ItemSummary = ApiItemSummary & { lyricsStatus?: LyricsStatus | null };
 export type MediaItemImage = ApiMediaItemImage & { blurhash?: string | null; path?: string | null };
@@ -397,6 +419,93 @@ export async function fetchPersonImage(id: string, width?: number): Promise<Blob
 
 export async function getPerson(id: string, signal?: AbortSignal): Promise<PersonCredits> {
 	const response = await api.get<PersonCredits>(`/media/people/${encodeURIComponent(id)}`, { signal });
+	return response.data;
+}
+
+export interface PersonProfileUpdatePayload {
+	description?: string | null;
+	biography?: string | null;
+	image?: string | null;
+	source?: string | null;
+	sourceUrl?: string | null;
+	providerIds?: Record<string, string> | null;
+}
+
+export async function updatePersonProfile(
+	id: string,
+	payload: PersonProfileUpdatePayload,
+): Promise<{ profile: PersonCredits["profile"]; hasImage: boolean }> {
+	const response = await api.put<{ profile: PersonCredits["profile"]; hasImage: boolean }>(`/media/people/${encodeURIComponent(id)}`, payload);
+	return response.data;
+}
+
+export async function refreshPersonProfile(
+	id: string,
+): Promise<{ profile: PersonCredits["profile"]; hasImage: boolean }> {
+	const response = await api.post<{ profile: PersonCredits["profile"]; hasImage: boolean }>(`/media/people/${encodeURIComponent(id)}/refresh`);
+	return response.data;
+}
+
+export interface PersonFlixerDbMatch {
+	id?: string;
+	shortId?: string;
+	slug?: string;
+	kind?: string;
+	title?: string;
+	overview?: string | null;
+	description?: string | null;
+	biography?: string | null;
+	posterUrl?: string | null;
+	credits?: PersonExternalCredit[];
+}
+
+export async function lookupPersonFlixerDb(
+	id: string,
+	options?: { flixerId?: string; name?: string },
+): Promise<PersonFlixerDbMatch> {
+	const response = await api.post<PersonFlixerDbMatch>(`/media/people/${encodeURIComponent(id)}/flixerdb/lookup`, options ?? {});
+	return response.data;
+}
+
+export async function applyPersonFlixerDb(
+	id: string,
+	options?: { flixerId?: string; name?: string },
+): Promise<{ profile: PersonCredits["profile"]; hasImage: boolean }> {
+	const response = await api.post<{ profile: PersonCredits["profile"]; hasImage: boolean }>(`/media/people/${encodeURIComponent(id)}/flixerdb/apply`, options ?? {});
+	return response.data;
+}
+
+export async function uploadPersonImage(
+	id: string,
+	file: File,
+): Promise<{ profile: PersonCredits["profile"]; hasImage: boolean }> {
+	const form = new FormData();
+	form.append("image", file);
+	const response = await api.post<{ profile: PersonCredits["profile"]; hasImage: boolean }>(`/media/people/${encodeURIComponent(id)}/image`, form);
+	return response.data;
+}
+
+export async function deletePersonImage(
+	id: string,
+): Promise<{ profile: PersonCredits["profile"]; hasImage: boolean }> {
+	const response = await api.delete<{ profile: PersonCredits["profile"]; hasImage: boolean }>(`/media/people/${encodeURIComponent(id)}/image`);
+	return response.data;
+}
+
+export interface PersonTrack {
+	id: string;
+	title: string;
+	artist: string | null;
+	albumId: string | null;
+	albumTitle: string | null;
+	year: number | null;
+	durationSeconds: number | null;
+	poster: number | null;
+	updatedAt: string;
+}
+
+export async function getPersonTracks(id: string, signal?: AbortSignal): Promise<PersonTrack[]> {
+	const response = await api.get<PersonTrack[]>(`/media/people/${encodeURIComponent(id)}/tracks`, { signal });
 	return response.data;
 }
 

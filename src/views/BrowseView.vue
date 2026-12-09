@@ -20,8 +20,11 @@ import { useInfiniteScroll } from '../composables/useInfiniteScroll'
 import { describeRequestError } from '../composables/useProfile'
 import { catchError } from '../utils/catchError'
 import { isTvMode } from '../platform/tvMode'
+import { useFlixerDjAccess } from '../composables/useFlixerDjAccess'
+import { Icon } from '@iconify/vue'
 
 const props = defineProps<{ kind: BrowseKind }>()
+const { canUseDj, openFlixerDj } = useFlixerDjAccess()
 
 const SORTS: BrowseSort[] = ['added', 'title', 'year']
 const BROWSE_COLUMN_OPTIONS = [2, 3, 4, 5, 6, 7, 8]
@@ -259,6 +262,15 @@ onBeforeUnmount(() => {
         </div>
 
         <div class="flex flex-wrap items-center gap-2.5">
+          <Button
+            v-if="kind === 'music' && canUseDj"
+            type="button"
+            class="inline-flex h-10 items-center gap-1.5 rounded border border-purple-400/40 bg-purple-600/25 px-3 text-xs font-semibold text-purple-100 transition hover:bg-purple-600/40"
+            @click="openFlixerDj()"
+          >
+            <Icon icon="lucide:disc-3" class="size-4" aria-hidden="true" />
+            Flixer DJ
+          </Button>
           <div
             v-if="kind === 'music'"
             ref="musicTabList"

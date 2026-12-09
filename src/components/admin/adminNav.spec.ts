@@ -112,6 +112,18 @@ describe("admin navigation", () => {
 		expect(resolveAdminLocation("plugins")).toEqual({ tab: "plugins", page: "plugins" });
 	});
 
+	it("gives Flixer AI its own tabbed section and redirects old settings links", () => {
+		expect(ADMIN_TABS.ai).toEqual(["ai", "aiService", "aiRecommendations", "aiKaraoke", "aiLyrics", "aiRadio", "aiActivity"]);
+		expect(ADMIN_TABS.settings).not.toContain("ai");
+		expect(resolveAdminLocation("ai")).toEqual({ tab: "ai", page: "ai" });
+		expect(resolveAdminLocation("ai", "aiService")).toEqual({ tab: "ai", page: "aiService" });
+		expect(resolveAdminLocation("settings", "ai")).toEqual({ tab: "ai", page: "ai" });
+		expect(resolveAdminLocation("radio", "radioAi")).toEqual({ tab: "ai", page: "aiRadio" });
+		expect(ADMIN_TABS.radio).not.toContain("radioAi");
+		expect(adminQuery("ai", "ai")).toEqual({ tab: "ai" });
+		expect(adminQuery("ai", "aiActivity")).toEqual({ tab: "ai", page: "aiActivity" });
+	});
+
 	it("places every page in exactly one tab", () => {
 		const all = Object.values(ADMIN_TABS).flat();
 		expect(new Set(all).size).toBe(all.length);

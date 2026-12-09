@@ -73,7 +73,7 @@ async function rebuild() {
               {{ data.ai?.service?.modelReady ? t('admin.dashboard.aiReady', { profile: data.ai.service.activeProfile }) : data.ai?.configuration.enabled ? t('admin.dashboard.aiStarting') : t('admin.dashboard.disabled') }}
             </p>
           </div>
-          <router-link :to="{ name: 'admin', query: { tab: 'settings', page: 'ai' } }" class="shrink-0 text-[11px] font-semibold text-flixer-accent hover:underline">
+          <router-link :to="{ name: 'admin', query: { tab: 'ai' } }" class="shrink-0 text-[11px] font-semibold text-flixer-accent hover:underline">
             {{ t('admin.dashboard.configure') }}
           </router-link>
         </div>

@@ -74,6 +74,18 @@ export async function removeFavorite(itemId: string): Promise<void> {
 	await api.delete(`/favorites/${encodeURIComponent(itemId)}`);
 }
 
+export async function getFavoritePersonIds(): Promise<{ ids: string[] }> {
+	return (await api.get<{ ids: string[] }>("/favorites/people/ids")).data;
+}
+
+export async function addFavoritePerson(personId: string): Promise<void> {
+	await api.put(`/favorites/people/${encodeURIComponent(personId)}`);
+}
+
+export async function removeFavoritePerson(personId: string): Promise<void> {
+	await api.delete(`/favorites/people/${encodeURIComponent(personId)}`);
+}
+
 export async function getPlaylists(): Promise<FlixerApiRouteData<"get", "/playlists">> {
 	return (await api.get<FlixerApiRouteData<"get", "/playlists">>("/playlists")).data;
 }

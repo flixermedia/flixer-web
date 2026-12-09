@@ -31,6 +31,11 @@ const posterVersion = ref(0)
 const formName = ref(props.station?.name ?? '')
 const formDescription = ref(props.station?.description ?? '')
 const formEnabled = ref(props.station?.enabled ?? true)
+const formMode = ref<'auto' | 'manual'>(props.station?.mode ?? 'auto')
+const modeOptions = [
+  { value: 'auto', label: 'Automatic (AI-Curated)' },
+  { value: 'manual', label: 'Manual (Live RTMP / FlixerDJ)' },
+]
 const formPauseWhenIdle = ref(props.station?.pauseWhenIdle ?? true)
 const formIdleGraceSeconds = ref(props.station?.idleGraceSeconds ?? 15)
 const formGenresText = ref(props.station?.genres.join(', ') ?? '')
@@ -93,6 +98,7 @@ async function saveStation() {
       name,
       description: formDescription.value.trim(),
       enabled: formEnabled.value,
+      mode: formMode.value,
       pauseWhenIdle: formPauseWhenIdle.value,
       idleGraceSeconds: Number(formIdleGraceSeconds.value) || 15,
       genres: parseCsv(formGenresText.value),
@@ -203,9 +209,19 @@ async function resetPoster() {
             <AdminToggle
               v-model="formEnabled"
               label="Station Enabled"
-              description="Visible to listeners on Home, Music, and Search."
+              description="Visible to listeners on Home, Music, and Search (manual stations appear only when live)."
             />
+            <div class="flex flex-col gap-2 py-3 sm:flex-row sm:items-center sm:justify-between">
+              <div>
+                <div class="text-sm font-medium text-flixer-text">Broadcast Mode</div>
+                <div class="text-xs text-flixer-muted">
+                  Automatic runs 24/7 or on listener demand. Manual only broadcasts when an admin connects via RTMP or FlixerDJ.
+                </div>
+              </div>
+              <UiSelect v-model="formMode" :options="modeOptions" class="sm:w-64" />
+            </div>
             <AdminToggle
+              v-if="formMode === 'auto'"
               v-model="formPauseWhenIdle"
               label="Pause When No Listeners"
               description="Turn off to keep this station running permanently 24/7."

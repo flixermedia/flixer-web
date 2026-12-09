@@ -14,6 +14,7 @@ export interface RadioNowPlaying {
 	stationId?: string;
 	stationName: string;
 	stationTagline: string;
+	mode?: "auto" | "manual";
 	isLive: boolean;
 	listenerCount: number;
 	djSpeaking: boolean;
@@ -27,6 +28,7 @@ export interface RadioStationSummary {
 	id: string;
 	name: string;
 	description: string;
+	mode?: "auto" | "manual";
 	genres: string[];
 	artists: string[];
 	pauseWhenIdle: boolean;
@@ -59,6 +61,7 @@ export interface RadioStationUpsertPayload {
 	name: string;
 	description?: string;
 	enabled?: boolean;
+	mode?: "auto" | "manual";
 	pauseWhenIdle?: boolean;
 	idleGraceSeconds?: number;
 	genres?: string[];
@@ -239,5 +242,119 @@ export async function clearRadioCache(): Promise<void> {
 
 export async function pruneRadioCache(): Promise<{ removedCount: number; cacheStats: RadioCacheStats }> {
 	const { data } = await api.post<{ removedCount: number; cacheStats: RadioCacheStats }>("/admin/radio/cache/prune");
+	return data;
+}
+
+export interface RadioConnectInfo {
+	stationId: string;
+	stationName: string;
+	rtmpUrl: string;
+	streamKey: string;
+	streamPath: string;
+	fullRtmpUrl: string;
+}
+
+export async function getAdminRadioConnectInfo(stationId: string): Promise<RadioConnectInfo> {
+	const { data } = await api.get<RadioConnectInfo>(`/admin/radio/stations/${encodeURIComponent(stationId)}/connect-info`);
+	return data;
+}
+
+export async function regenerateAdminRadioStreamKey(): Promise<{ streamKey: string }> {
+	const { data } = await api.post<{ streamKey: string }>("/admin/radio/stream-key/regenerate");
+	return data;
+}
+
+export interface AdminDjSession {
+	ingestWsUrl: string;
+	stationId: string;
+	stationName: string;
+	audioBitrateKbps: number;
+}
+
+export async function createAdminDjSession(stationId: string): Promise<AdminDjSession> {
+	const { data } = await api.post<AdminDjSession>(`/admin/radio/stations/${encodeURIComponent(stationId)}/dj-session`);
+	return data;
+}
+
+export async function pushAdminManualNowPlaying(
+	stationId: string,
+	payload: { id?: string; title: string; artist?: string | null; album?: string | null; durationSeconds?: number | null; hasCover?: boolean } | null,
+): Promise<void> {
+	await api.post(`/admin/radio/stations/${encodeURIComponent(stationId)}/now-playing`, payload ?? {});
+}
+
+export interface AdminDjCrate {
+	id: string;
+	name: string;
+	trackCount?: number;
+}
+
+export interface AdminDjTrack {
+	id: string;
+	title: string;
+	artist: string;
+	album: string;
+	genre: string;
+	durationSeconds: number;
+	bpm: number | null;
+	musicalKey: string | null;
+	coverUrl: string | null;
+}
+
+export async function listAdminDjCrates(stationId?: string): Promise<AdminDjCrate[]> {
+	const { data } = await api.get<{ crates: AdminDjCrate[] }>("/admin/radio/dj/crates", {
+		params: stationId ? { stationId } : {},
+	});
+	return data.crates;
+}
+
+export interface FlixerDjConfig {
+	enabled: boolean;
+	allowNonAdmins: boolean;
+	canUseDj: boolean;
+	canBroadcast: boolean;
+	isAdmin: boolean;
+	settings: {
+		allowMicrophone: boolean;
+		allowMidi: boolean;
+		allowSampler: boolean;
+		allowDemoSynth: boolean;
+		defaultViewMode: "pro" | "vinyl";
+		defaultCrossfaderCurve: "equal-power" | "linear" | "cut";
+		defaultQuantize: boolean;
+		defaultKeyLock: boolean;
+		broadcastBitrateKbps: number;
+	};
+}
+
+export async function getDjConfig(): Promise<FlixerDjConfig> {
+	const { data } = await api.get<FlixerDjConfig>("/dj/config");
+	return data;
+}
+
+export async function listDjCrates(opts?: { stationId?: string; crate?: string }): Promise<AdminDjCrate[]> {
+	const { data } = await api.get<{ crates: AdminDjCrate[] }>("/dj/crates", {
+		params: opts ?? {},
+	});
+	return data.crates;
+}
+
+export async function listDjTracks(opts: {
+	crateId?: string;
+	search?: string;
+	limit?: number;
+	offset?: number;
+}): Promise<{ tracks: AdminDjTrack[]; total: number }> {
+	const { data } = await api.get<{ tracks: AdminDjTrack[]; total: number }>("/dj/tracks", { params: opts });
+	return data;
+}
+
+export async function listAdminDjTracks(params: {
+	crateId?: string;
+	search?: string;
+	limit?: number;
+	offset?: number;
+}): Promise<{ tracks: AdminDjTrack[]; total: number }> {
+	const { data } = await api.get<{ tracks: AdminDjTrack[]; total: number }>("/admin/radio/dj/tracks", { params });
 	return data;
 }

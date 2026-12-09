@@ -27,9 +27,10 @@ onMounted(() => {
 })
 
 const filteredStations = computed(() => {
+  const running = radio.stations.filter((station) => station.nowPlaying.isLive)
   const q = props.query.trim().toLowerCase()
-  if (!q) return radio.stations
-  return radio.stations.filter((station) => {
+  if (!q) return running
+  return running.filter((station) => {
     const haystack = [
       station.name,
       station.description,

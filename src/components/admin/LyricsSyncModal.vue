@@ -322,6 +322,59 @@ const pauseOnOverlap = ref(true);
 const lastPausedOverlapKey = ref<string | null>(null);
 const focusedWord = ref<{ lineIdx: number; wordIdx: number } | null>(null);
 const previewStopAtMs = ref<number | null>(null);
+const previewReturnMs = ref<number | null>(null);
+const previewReturnTarget = ref<{ li: number; wi: number } | null>(null);
+
+const MARKER_OFFSET_MODE_KEY = "flixer:lyrics-sync-offset-mode";
+const MARKER_OFFSET_MS_KEY = "flixer:lyrics-sync-offset-ms";
+const storedOffsetMode = typeof window !== "undefined" ? window.localStorage.getItem(MARKER_OFFSET_MODE_KEY) : null;
+const storedOffsetMs = typeof window !== "undefined" ? Number(window.localStorage.getItem(MARKER_OFFSET_MS_KEY)) : NaN;
+const markerOffsetMode = ref<"auto" | "manual">(storedOffsetMode === "manual" ? "manual" : "auto");
+const markerManualOffsetMs = ref<number>(Number.isFinite(storedOffsetMs) && storedOffsetMs >= 0 && storedOffsetMs <= 1000 ? Math.round(storedOffsetMs) : 180);
+
+watch(markerOffsetMode, (mode) => {
+	if (typeof window !== "undefined") window.localStorage.setItem(MARKER_OFFSET_MODE_KEY, mode);
+});
+
+watch(markerManualOffsetMs, (ms) => {
+	if (typeof window !== "undefined" && Number.isFinite(ms)) {
+		window.localStorage.setItem(MARKER_OFFSET_MS_KEY, String(Math.max(0, Math.min(1000, Math.round(ms)))));
+	}
+});
+
+function computeAutoLeadMs(targetText: string, prevMs: number | null, rawNowMs: number): number {
+	const firstToken = targetText.trim().split(/\s+/)[0] ?? "";
+	const cleanLen = firstToken.replace(/[^\p{L}\p{N}]/gu, "").length;
+	// Base auditory reaction latency (~130ms) + word-length recognition time (~22ms/char, capped at 180ms)
+	const ideal = 130 + Math.min(180, cleanLen * 22);
+	if (prevMs !== null && rawNowMs > prevMs) {
+		const maxSafe = Math.max(0, rawNowMs - (prevMs + 35));
+		return Math.min(ideal, maxSafe);
+	}
+	return Math.min(ideal, rawNowMs);
+}
+
+function applyMarkerOffset(rawNowMs: number, targetText: string, prevMs: number | null): number {
+	if (markerOffsetMode.value === "manual") {
+		const manual = Math.max(0, Math.min(1000, Math.round(markerManualOffsetMs.value) || 0));
+		const floor = prevMs !== null && rawNowMs > prevMs ? prevMs + 10 : 0;
+		return Math.max(floor, rawNowMs - manual);
+	}
+	const lead = computeAutoLeadMs(targetText, prevMs, rawNowMs);
+	return Math.max(0, rawNowMs - lead);
+}
+
+const currentAutoLeadPreviewMs = computed(() => {
+	if (mode.value === "word") {
+		const w = currentSelectedWord.value;
+		if (!w) return 180;
+		const { prevMs } = findNeighborWordTimes(activeIndex.value, activeWordIndex.value);
+		return computeAutoLeadMs(w.text, prevMs, Math.round(currentMs.value));
+	}
+	const line = lines.value[activeIndex.value];
+	const prevLine = activeIndex.value > 0 ? lines.value[activeIndex.value - 1] : null;
+	return computeAutoLeadMs(line?.text ?? "", prevLine?.timeMs ?? null, Math.round(currentMs.value));
+});
 
 const focusedWordTarget = computed(() => {
 	const fw = focusedWord.value;
@@ -448,18 +501,46 @@ function stopPreviewTimer() {
 	}
 }
 
+function finishPreview() {
+	const returnMs = previewReturnMs.value;
+	const target = previewReturnTarget.value;
+	previewStopAtMs.value = null;
+	previewReturnMs.value = null;
+	previewReturnTarget.value = null;
+	stopPreviewTimer();
+	if (audioEl.value) {
+		audioEl.value.pause();
+		if (returnMs !== null) {
+			currentMs.value = returnMs;
+			audioEl.value.currentTime = returnMs / 1000;
+		}
+	}
+	if (target) {
+		activeIndex.value = target.li;
+		activeWordIndex.value = target.wi;
+	}
+	playing.value = false;
+	stopRaf();
+}
+
 function previewSelectedWord() {
 	const w = currentSelectedWord.value;
 	const el = audioEl.value;
 	if (!w || !el || !streamUrl.value) return;
 	stopPreviewTimer();
 	const baseMs = w.timeMs ?? currentMs.value;
-	const startMs = Math.max(0, baseMs - 350);
+	const startMs = Math.max(0, baseMs - 200);
 	const { nextMs } = findNeighborWordTimes(activeIndex.value, activeWordIndex.value);
-	const endMs = nextMs !== null && nextMs > baseMs ? Math.min(nextMs + 300, baseMs + 1600) : baseMs + 1200;
+	const minWordMs = Math.max(400, w.text.trim().length * 90);
+	const spanMs = nextMs !== null && nextMs > baseMs
+		? Math.min(2200, Math.max(250, nextMs - baseMs - 20))
+		: Math.min(2000, minWordMs + 300);
+	const endMs = baseMs + spanMs;
 
 	// Avoid immediate auto-pause on this uncertain word while previewing it
 	lastPausedUncertainKey.value = `${activeIndex.value}:${activeWordIndex.value}`;
+	previewReturnTarget.value = { li: activeIndex.value, wi: activeWordIndex.value };
+	previewReturnMs.value = baseMs;
 	previewStopAtMs.value = endMs;
 	currentMs.value = startMs;
 	el.currentTime = startMs / 1000;
@@ -467,13 +548,10 @@ function previewSelectedWord() {
 
 	const armStopTimer = () => {
 		stopPreviewTimer();
-		const waitMs = Math.max(200, Math.round((endMs - startMs) / Math.max(0.25, playbackRate.value)) + 60);
+		const waitMs = Math.max(250, Math.round((endMs - startMs) / Math.max(0.25, playbackRate.value)) + 120);
 		previewTimer = setTimeout(() => {
-			if (previewStopAtMs.value !== null && audioEl.value) {
-				previewStopAtMs.value = null;
-				audioEl.value.pause();
-				playing.value = false;
-				stopRaf();
+			if (previewStopAtMs.value !== null) {
+				finishPreview();
 			}
 		}, waitMs);
 	};
@@ -486,6 +564,7 @@ function previewSelectedWord() {
 		}).catch(() => {
 			playing.value = false;
 			previewStopAtMs.value = null;
+			previewReturnMs.value = null;
 			stopPreviewTimer();
 		});
 	} else {
@@ -549,14 +628,19 @@ function chooseWordAlternative(choice: string) {
 }
 
 watch(currentMs, (ms, prevMs) => {
+	// If the playhead moved before the last-paused uncertain word (e.g. clicking earlier in the song),
+	// clear the guard so playing forward will ALWAYS pause on that uncertain word again.
+	if (previewStopAtMs.value === null && lastPausedUncertainKey.value) {
+		const [liStr, wiStr] = lastPausedUncertainKey.value.split(":");
+		const pausedWt = lines.value[Number(liStr)]?.words[Number(wiStr)]?.timeMs ?? null;
+		if (pausedWt !== null && ms < pausedWt - 80) {
+			lastPausedUncertainKey.value = null;
+		}
+	}
 	if (!playing.value) return;
 	if (previewStopAtMs.value !== null) {
-		if (ms >= previewStopAtMs.value && audioEl.value) {
-			previewStopAtMs.value = null;
-			stopPreviewTimer();
-			audioEl.value.pause();
-			playing.value = false;
-			stopRaf();
+		if (ms >= previewStopAtMs.value) {
+			finishPreview();
 		}
 		return;
 	}
@@ -663,11 +747,7 @@ function startRaf() {
 		const ms = Math.round(audioEl.value.currentTime * 1000);
 		currentMs.value = ms;
 		if (previewStopAtMs.value !== null && ms >= previewStopAtMs.value) {
-			previewStopAtMs.value = null;
-			stopPreviewTimer();
-			audioEl.value.pause();
-			playing.value = false;
-			rafId = null;
+			finishPreview();
 			return;
 		}
 		if (!audioEl.value.paused) {
@@ -711,6 +791,8 @@ function togglePlay() {
 function seekToMs(ms: number) {
 	autoFollowPausedByStamp = false;
 	previewStopAtMs.value = null;
+	previewReturnMs.value = null;
+	previewReturnTarget.value = null;
 	stopPreviewTimer();
 	lastPausedUncertainKey.value = null;
 	lastPausedOverlapKey.value = null;
@@ -753,7 +835,9 @@ function stampLine(index: number, advance = true) {
 		}
 		return;
 	}
-	const now = Math.max(0, Math.round(currentMs.value));
+	const rawNow = Math.max(0, Math.round(currentMs.value));
+	const prevLineMs = index > 0 ? (lines.value[index - 1]?.timeMs ?? null) : null;
+	const now = advance ? applyMarkerOffset(rawNow, line.text, prevLineMs) : rawNow;
 	autoFollowPausedByStamp = true;
 
 	if (advance && twoStepLineSync.value) {
@@ -819,6 +903,11 @@ function clearLineEnd(index: number) {
 	const line = lines.value[index];
 	if (!line) return;
 	line.endMs = null;
+}
+
+function insertLineBefore(index: number) {
+	lines.value.splice(index, 0, { uid: nextUid++, timeMs: null, endMs: null, text: "", words: [] });
+	selectLine(index);
 }
 
 function insertLineAfter(index: number) {
@@ -932,7 +1021,7 @@ function stampActiveWord(advance = true) {
 	if (!word) return;
 
 	autoFollowPausedByStamp = true;
-	let now = Math.max(0, Math.round(currentMs.value));
+	const rawNow = Math.max(0, Math.round(currentMs.value));
 	// Prevent rapid double-tap from creating same-ms or sub-10ms overlap with the previous word
 	let prevWordTime: number | null = null;
 	for (let wi = activeWordIndex.value - 1; wi >= 0; wi--) {
@@ -954,6 +1043,7 @@ function stampActiveWord(advance = true) {
 			if (prevWordTime !== null) break;
 		}
 	}
+	let now = advance ? applyMarkerOffset(rawNow, word.text, prevWordTime) : rawNow;
 	if (prevWordTime !== null && now <= prevWordTime && prevWordTime - now < 500) {
 		now = prevWordTime + 10;
 	}
@@ -1857,7 +1947,28 @@ onBeforeUnmount(() => {
 						<button type="button" class="ml-1 rounded border border-red-500/40 px-2 py-1 text-[11px] text-red-300 hover:bg-red-500/15" @click="clearAllTimestamps">Clear all</button>
 					</div>
 
-					<div class="flex items-center gap-4">
+					<div class="flex flex-wrap items-center gap-4">
+						<div class="inline-flex items-center gap-1.5 text-[11px]" title="Compensates for human reaction time when pressing Enter by stamping slightly earlier">
+							<span class="text-flixer-muted">Enter offset:</span>
+							<select
+								v-model="markerOffsetMode"
+								class="rounded border border-flixer-border bg-flixer-surface px-1.5 py-0.5 text-[11px] text-white focus:border-flixer-accent focus:outline-none"
+							>
+								<option value="auto">Auto (-{{ currentAutoLeadPreviewMs }}ms)</option>
+								<option value="manual">Custom</option>
+							</select>
+							<template v-if="markerOffsetMode === 'manual'">
+								<input
+									v-model.number="markerManualOffsetMs"
+									type="number"
+									min="0"
+									max="1000"
+									step="10"
+									class="w-16 rounded border border-flixer-border bg-flixer-surface px-1.5 py-0.5 text-[11px] text-white focus:border-flixer-accent focus:outline-none"
+								/>
+								<span class="text-flixer-muted">ms</span>
+							</template>
+						</div>
 						<label v-if="overlapInfo.count > 0" class="inline-flex cursor-pointer items-center gap-1.5 text-red-200" title="Pause playback when reaching an overlapping timestamp">
 							<input v-model="pauseOnOverlap" type="checkbox" class="accent-red-400" />
 							Pause on overlap
@@ -1974,6 +2085,9 @@ onBeforeUnmount(() => {
 							<button type="button" class="rounded border border-flixer-border/70 p-1 text-flixer-muted hover:bg-white/10 hover:text-white" title="Clear timestamps" @click.stop="clearLineTime(index)">
 								<Icon icon="lucide:eraser" class="size-3.5" />
 							</button>
+							<button type="button" class="rounded border border-flixer-border/70 p-1 text-flixer-muted hover:bg-white/10 hover:text-white" title="Insert line above" @click.stop="insertLineBefore(index)">
+								<Icon icon="lucide:arrow-up-to-line" class="size-3.5" />
+							</button>
 							<button type="button" class="rounded border border-flixer-border/70 p-1 text-flixer-muted hover:bg-white/10 hover:text-white" title="Insert line below" @click.stop="insertLineAfter(index)">
 								<Icon icon="lucide:plus" class="size-3.5" />
 							</button>
@@ -2062,7 +2176,28 @@ onBeforeUnmount(() => {
 						<button type="button" class="ml-1 rounded border border-red-500/40 px-2 py-1 text-[11px] text-red-300 hover:bg-red-500/15" @click="clearAllTimestamps">Clear all</button>
 					</div>
 
-					<div class="flex items-center gap-4">
+					<div class="flex flex-wrap items-center gap-4">
+						<div class="inline-flex items-center gap-1.5 text-[11px]" title="Compensates for human reaction time when pressing Enter by stamping slightly earlier">
+							<span class="text-flixer-muted">Enter offset:</span>
+							<select
+								v-model="markerOffsetMode"
+								class="rounded border border-flixer-border bg-flixer-surface px-1.5 py-0.5 text-[11px] text-white focus:border-flixer-accent focus:outline-none"
+							>
+								<option value="auto">Auto (-{{ currentAutoLeadPreviewMs }}ms)</option>
+								<option value="manual">Custom</option>
+							</select>
+							<template v-if="markerOffsetMode === 'manual'">
+								<input
+									v-model.number="markerManualOffsetMs"
+									type="number"
+									min="0"
+									max="1000"
+									step="10"
+									class="w-16 rounded border border-flixer-border bg-flixer-surface px-1.5 py-0.5 text-[11px] text-white focus:border-flixer-accent focus:outline-none"
+								/>
+								<span class="text-flixer-muted">ms</span>
+							</template>
+						</div>
 						<label v-if="overlapInfo.count > 0" class="inline-flex cursor-pointer items-center gap-1.5 text-red-200" title="Pause playback when reaching an overlapping word">
 							<input v-model="pauseOnOverlap" type="checkbox" class="accent-red-400" />
 							Pause on overlap

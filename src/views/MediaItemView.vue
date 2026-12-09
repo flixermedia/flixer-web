@@ -42,6 +42,7 @@ import { usePaymentFormat } from '../composables/usePaymentFormat'
 import { getOffers, rentalRemainingMs, type Offers } from '../api'
 import { catchError } from '../utils/catchError'
 import { useThemeMusic } from '../composables/useThemeMusic'
+import { useFlixerDjAccess } from '../composables/useFlixerDjAccess'
 import { fetchCachedImageBlob } from '../composables/imageBlobCache'
 import { limitedImageLoad } from '../composables/imageQueue'
 import IssueReportModal from '../components/issues/IssueReportModal.vue'
@@ -106,6 +107,7 @@ watch(
   },
   { immediate: true },
 )
+const { canUseDj, openFlixerDj } = useFlixerDjAccess()
 const themeMusic = useThemeMusic(
   computed(() => item.value?.id),
   computed(() => item.value !== null && ['movie', 'series'].includes(item.value.type) && item.value.hasTheme !== false),
@@ -975,6 +977,12 @@ watch(
                   @click="castItem">
                   <Icon icon="lucide:cast" class="size-5" aria-hidden="true" />
                   {{ t('remotePlayback.cast') }}
+                </Button>
+                <Button v-if="canUseDj && item.type === 'album'" type="button"
+                  class="inline-flex h-11 items-center gap-2 rounded border border-purple-400/40 bg-purple-600/25 px-3 text-sm font-semibold text-purple-100 transition motion-reduce:transition-none hover:bg-purple-600/40 focus-visible:outline focus-visible:outline-2 focus-visible:outline-flixer-accent"
+                  @click="openFlixerDj(`album:${item.id}`)">
+                  <Icon icon="lucide:disc-3" class="size-5" aria-hidden="true" />
+                  Flixer DJ
                 </Button>
                 <Button v-if="item.type === 'movie' || item.type === 'series'" type="button"
                   class="inline-flex h-11 items-center gap-2 rounded border border-white/20 bg-white/5 px-3 text-sm font-semibold text-white transition motion-reduce:transition-none hover:bg-white/15 focus-visible:outline focus-visible:outline-2 focus-visible:outline-flixer-accent disabled:cursor-wait disabled:opacity-60"

@@ -13,12 +13,13 @@ export const ADMIN_TABS = {
 	mail: ["mailOverview", "mailDomains", "mailInboxes", "mailMessages", "mailTemplates"],
 	communications: ["chatSettings", "callSettings"],
 	videoPlayer: ["playerSettings", "widevine"],
-	radio: ["radioStations", "radioAi", "radioElevenLabs", "radioCache"],
+	radio: ["radioStations", "radioElevenLabs", "radioCache"],
+	ai: ["ai", "aiService", "aiRecommendations", "aiKaraoke", "aiLyrics", "aiRadio", "aiActivity"],
 	payments: ["payments", "paymentsCatalog", "paymentsSales"],
 	advertising: ["advertisements"],
 	plugins: ["plugins"],
 	cloud: ["cloud", "prioritySupport"],
-	settings: ["server", "appearance", "ai", "webhooks", "networking", "buddies", "updates", "backups"],
+	settings: ["server", "appearance", "flixerdj", "webhooks", "networking", "buddies", "updates", "backups"],
 } as const;
 
 export type AdminTabId = keyof typeof ADMIN_TABS;
@@ -81,6 +82,8 @@ export function resolveAdminLocation(tabQuery: unknown, pageQuery?: unknown): Ad
 	if (tab === "settings" && page === "issueReports") return { tab: "issues", page: "issueReports" };
 	if (tab === "settings" && page === "chatEncryption") return { tab: "communications", page: "chatSettings" };
 	if (tab === "settings" && page === "calls") return { tab: "communications", page: "callSettings" };
+	if (tab === "settings" && page === "ai") return { tab: "ai", page: "ai" };
+	if (tab === "radio" && page === "radioAi") return { tab: "ai", page: "aiRadio" };
 	if (tab === "library" && page === "advertisements") return { tab: "advertising", page: "advertisements" };
 	if (tab === "providers" && page === "subtitles") return { tab: "providers", page: "metadata" };
 	if (tab === "drm" || (tab === "videoPlayer" && page === "drmTesting")) return { tab: "videoPlayer", page: "widevine" };

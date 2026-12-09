@@ -19,6 +19,7 @@ import { getMobileTabs } from '../composables/homeNav'
 import { useWindowedList } from '../composables/useWindowedList'
 import { useAudioPlayer, type QueueTrack } from '../composables/useAudioPlayer'
 import { useOfflineDownloads } from '../composables/useOfflineDownloads'
+import { useFlixerDjAccess } from '../composables/useFlixerDjAccess'
 import { catchError } from '../utils/catchError'
 import { runOptimistic } from '../utils/optimistic'
 
@@ -28,6 +29,7 @@ const router = useRouter()
 const mobileTabs = computed(getMobileTabs)
 const player = useAudioPlayer()
 const offlineDownloads = useOfflineDownloads()
+const { canUseDj, openFlixerDj } = useFlixerDjAccess()
 const playlistDownloadStats = computed(() => {
   const list = tracks.value
   if (list.length === 0) return { total: 0, active: 0, done: 0 }
@@ -221,6 +223,16 @@ watch(
               <div class="mt-4 flex flex-wrap gap-2">
                 <Button type="button" class="h-auto rounded border-0 bg-white px-4 py-2 text-sm font-bold text-flixer-background transition hover:bg-white/85 disabled:opacity-50" :disabled="!tracks.length" @click="playFrom()">{{ t('social.playAll') }}</Button>
                 <Button type="button" class="h-auto rounded border-0 bg-white/10 px-4 py-2 text-sm font-semibold text-white transition hover:bg-white/20 disabled:opacity-50" :disabled="tracks.length < 2" @click="shuffle">{{ t('social.shuffle') }}</Button>
+                <Button
+                  v-if="canUseDj"
+                  type="button"
+                  class="inline-flex h-auto items-center gap-1.5 rounded border border-purple-400/40 bg-purple-600/25 px-4 py-2 text-sm font-semibold text-purple-100 transition hover:bg-purple-600/40 disabled:opacity-50"
+                  :disabled="!tracks.length"
+                  @click="openFlixerDj(`pl:${playlist.id}`)"
+                >
+                  <Icon icon="lucide:disc-3" class="size-4" aria-hidden="true" />
+                  Flixer DJ
+                </Button>
                 <Button type="button" class="inline-flex h-auto items-center gap-1.5 rounded border-0 bg-white/10 px-4 py-2 text-sm font-semibold text-white transition hover:bg-white/20 disabled:opacity-50" :disabled="!tracks.length" @click="downloadPlaylist">
                   <span v-if="playlistDownloadStats.active > 0" class="size-4 animate-spin rounded-full border-2 border-white/30 border-t-white" aria-hidden="true"></span>
                   <Icon v-else :icon="playlistDownloadStats.total > 0 && playlistDownloadStats.done === playlistDownloadStats.total ? 'lucide:check-circle-2' : 'lucide:download'" class="size-4" aria-hidden="true" />

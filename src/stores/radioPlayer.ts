@@ -109,11 +109,21 @@ export const useRadioPlayerStore = defineStore("radioPlayer", () => {
 		return audioEl;
 	}
 
+	let pendingLiveRefresh = false;
+
 	function applyStationState(np: RadioNowPlaying) {
 		if (!np.stationId) return;
 		const idx = stations.value.findIndex((s) => s.id === np.stationId);
 		if (idx !== -1) {
 			stations.value[idx] = { ...stations.value[idx], nowPlaying: np };
+			if (!np.isLive && activeStationId.value === np.stationId && isPlaying.value) {
+				stop();
+			}
+		} else if (np.isLive && !pendingLiveRefresh) {
+			pendingLiveRefresh = true;
+			void refreshStatus().finally(() => {
+				pendingLiveRefresh = false;
+			});
 		}
 	}
 

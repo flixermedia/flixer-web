@@ -2,6 +2,7 @@ import tailwindcss from "@tailwindcss/vite";
 import basicSsl from "@vitejs/plugin-basic-ssl";
 import vue from "@vitejs/plugin-vue";
 import { existsSync, readFileSync, renameSync } from "node:fs";
+import { resolve } from "node:path";
 import { createLogger, defineConfig, loadEnv, type ProxyOptions, type ServerWatchOptions } from "vite";
 import { VitePWA, type ManifestOptions } from "vite-plugin-pwa";
 import type { GenerateSWOptions } from "workbox-build";
@@ -25,7 +26,7 @@ const apiProxyTarget = env.VITE_API_PROXY_TARGET || "http://localhost:8083";
 const streamerProxyTarget = env.VITE_STREAMER_PROXY_TARGET || "http://localhost:8091";
 
 const watch: ServerWatchOptions = {
-	ignored: ["**/locales/**"],
+	// ignored: ["**/locales/**", "!**/locales/**/en.json"],
 };
 
 const proxyOptions: Record<string, string | ProxyOptions> = {
@@ -52,8 +53,10 @@ const proxyOptions: Record<string, string | ProxyOptions> = {
 	"/streamer": {
 		target: streamerProxyTarget,
 		changeOrigin: true,
+		ws: true,
 		configure: (proxy) => {
 			proxy.on("proxyReq", (proxyReq) => proxyReq.removeHeader("origin"));
+			proxy.on("proxyReqWs", (proxyReq) => proxyReq.removeHeader("origin"));
 		},
 	},
 };
@@ -158,6 +161,10 @@ export default defineConfig({
 		},
 	},
 	resolve: {
+		alias: [
+			{ find: "@flixer/dj/style.css", replacement: resolve(import.meta.dirname, "../flixer-dj/src/styles/theme.css") },
+			{ find: "@flixer/dj", replacement: resolve(import.meta.dirname, "../flixer-dj/src/index.ts") },
+		],
 		dedupe: ["vue", "vue-router"],
 		extensions: [".ts", ".tsx", ".mts", ".cts", ".js", ".jsx", ".mjs", ".cjs", ".json"],
 	},
@@ -205,6 +212,7 @@ export default defineConfig({
 		host: "0.0.0.0",
 		port: 5175,
 		allowedHosts: true,
+		fs: { allow: [".."] },
 		...(hasOriginCert ? { https: { cert: readFileSync(certPath), key: readFileSync(keyPath) } } : {}),
 		proxy: proxyOptions,
 		watch: watch,

@@ -202,12 +202,15 @@ const STATIC_SECTIONS: StaticSectionEntry[] = [
   { id: 'section:webhooks:main', kind: 'section', tab: 'settings', page: 'webhooks', titleKey: 'webhooks.adminTitle', subtitleKey: 'webhooks.adminDescription', keywords: ['events', 'http', 'callbacks', 'discord', 'slack'] },
   { id: 'setting:webhooks:enable', kind: 'setting', tab: 'settings', page: 'webhooks', titleKey: 'webhooks.enable', keywords: ['webhooks', 'toggle'] },
 
-  // Settings -> AI
-  { id: 'section:ai:main', kind: 'section', tab: 'settings', page: 'ai', titleKey: 'admin.ai.title', keywords: ['recommendations', 'embeddings', 'llm', 'machine learning'] },
-  { id: 'setting:ai:enabled', kind: 'setting', tab: 'settings', page: 'ai', titleKey: 'admin.ai.enabled', keywords: ['ai', 'toggle'] },
-  { id: 'section:ai:service', kind: 'section', tab: 'settings', page: 'ai', titleKey: 'admin.ai.serviceTitle', keywords: ['ai service', 'model', 'endpoint'] },
-  { id: 'section:ai:recs', kind: 'section', tab: 'settings', page: 'ai', titleKey: 'admin.ai.userRecommendationsTitle', keywords: ['cache', 'refresh', 'recommendations'] },
-  { id: 'section:ai:activity', kind: 'section', tab: 'settings', page: 'ai', titleKey: 'admin.ai.activityTitle', keywords: ['ai logs', 'jobs'] },
+  // Flixer AI
+  { id: 'section:ai:main', kind: 'section', tab: 'ai', page: 'ai', titleKey: 'admin.ai.title', keywords: ['recommendations', 'embeddings', 'llm', 'machine learning'] },
+  { id: 'setting:ai:enabled', kind: 'setting', tab: 'ai', page: 'ai', titleKey: 'admin.ai.enabled', keywords: ['ai', 'toggle'] },
+  { id: 'section:ai:service', kind: 'section', tab: 'ai', page: 'aiService', titleKey: 'admin.ai.serviceTitle', keywords: ['ai service', 'model', 'endpoint'] },
+  { id: 'section:ai:recs', kind: 'section', tab: 'ai', page: 'aiRecommendations', titleKey: 'admin.ai.userRecommendationsTitle', keywords: ['cache', 'refresh', 'recommendations'] },
+  { id: 'section:ai:karaoke', kind: 'section', tab: 'ai', page: 'aiKaraoke', titleKey: 'admin.ai.karaokeTitle', keywords: ['karaoke', 'vocals', 'stems', 'separation'] },
+  { id: 'section:ai:lyrics', kind: 'section', tab: 'ai', page: 'aiLyrics', titleKey: 'admin.ai.lyricsTitle', keywords: ['lyrics', 'whisper', 'sync', 'transcription'] },
+  { id: 'section:ai:radio', kind: 'section', tab: 'ai', page: 'aiRadio', titleKey: 'admin.ai.radioTitle', keywords: ['radio', 'dj', 'llm', 'piper', 'tts', 'voice'] },
+  { id: 'section:ai:activity', kind: 'section', tab: 'ai', page: 'aiActivity', titleKey: 'admin.ai.activityTitle', keywords: ['ai logs', 'jobs'] },
 
   // Settings -> Users
   { id: 'section:users:main', kind: 'section', tab: 'users', page: 'users', titleKey: 'admin.users.title', subtitleKey: 'admin.users.description', keywords: ['accounts', 'roles', 'passwords', 'create user', 'ban'] },

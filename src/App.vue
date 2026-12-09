@@ -162,7 +162,7 @@ if (Capacitor.isNativePlatform()) {
 
 	<!-- Player components -->
 	<NativeMoreMenu v-if="nativeNavigationEnabled && !nativeMoreMenuNativeActive" />
-	<MiniPlayer v-if="!nativeMusicPlayerNativeActive && !(isTvMode && route.name === 'tv-player')" />
+	<MiniPlayer v-if="!route.meta.hideChrome && !nativeMusicPlayerNativeActive && !(isTvMode && route.name === 'tv-player')" />
 	<PlayerOverlay v-if="playing && !isTvMode" :item-id="playing.id" :start-at-seconds="playing.startAt"
 		:title="playing.title" :autoplay="playing.autoplay" :live-playback="playing.livePlayback"
 		:start-mini="playing.startMini" @close="closeVideo" />
@@ -178,9 +178,9 @@ if (Capacitor.isNativePlatform()) {
 	<!-- Maintenance & admin update overlays -->
 	<MaintenanceOverlay v-if="maintenanceActive && !overlayOpen" />
 	<UpdateProgressOverlay v-if="overlayOpen" />
-	<AdminCommandPalette v-if="route.meta.requiresAdmin && profile?.role === 'admin'" />
-	<PrioritySupportFloatingChat v-if="profile?.role === 'admin'" />
-	<UserFloatingChat v-if="profile?.id" />
+	<AdminCommandPalette v-if="!route.meta.hideChrome && route.meta.requiresAdmin && profile?.role === 'admin'" />
+	<PrioritySupportFloatingChat v-if="!route.meta.hideChrome && profile?.role === 'admin'" />
+	<UserFloatingChat v-if="!route.meta.hideChrome && profile?.id" />
 
 	<!-- Modal target -->
 	<ModalTarget group="default" class="z-50">

@@ -1,26 +1,94 @@
 <script setup lang="ts">
 import { openModal } from '@kolirt/vue-modal'
-import { onMounted, ref } from 'vue'
+import { onBeforeUnmount, onMounted, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { listMediaLibraries, type MediaLibrary } from '../../../api'
+import { useRouter } from 'vue-router'
+import { getAccessToken, listMediaLibraries, type MediaLibrary } from '../../../api'
 import {
   controlAdminRadioStation,
   deleteAdminRadioStation,
   listAdminRadioStations,
+  type RadioNowPlaying,
   type RadioStationAdmin,
 } from '../../../api/radio'
 import { notify } from '../../../composables/notify'
 import AdminSection from '../AdminSection.vue'
 import UiButton from '../../ui/UiButton.vue'
 import RadioStationEditorModal from './RadioStationEditorModal.vue'
+import RadioConnectModal from './RadioConnectModal.vue'
 
 const { t } = useI18n()
+const router = useRouter()
 
 const loading = ref(true)
 const actingId = ref<string | null>(null)
+const actingAction = ref<'start' | 'stop' | 'delete' | null>(null)
+const startingStations = ref<Record<string, boolean>>({})
+const stationWarnings = ref<Record<string, string>>({})
 const stations = ref<RadioStationAdmin[]>([])
 const musicLibraries = ref<MediaLibrary[]>([])
 const posterVersion = ref(0)
+
+let ws: WebSocket | null = null
+let wsReconnectTimer: ReturnType<typeof setTimeout> | undefined
+let unmounted = false
+const startTimeouts = new Map<string, ReturnType<typeof setTimeout>>()
+
+function clearStartWait(stationId: string) {
+  delete startingStations.value[stationId]
+  const timer = startTimeouts.get(stationId)
+  if (timer) {
+    clearTimeout(timer)
+    startTimeouts.delete(stationId)
+  }
+}
+
+function applyStationState(np: RadioNowPlaying) {
+  if (!np.stationId) return
+  const idx = stations.value.findIndex((s) => s.id === np.stationId)
+  if (idx !== -1) {
+    const station = stations.value[idx]
+    stations.value[idx] = { ...station, nowPlaying: np }
+    if (np.isLive && startingStations.value[np.stationId]) {
+      clearStartWait(np.stationId)
+      delete stationWarnings.value[np.stationId]
+      notify.success(`${station.name} is now playing.`)
+    }
+  }
+}
+
+function connectWs() {
+  if (unmounted || (ws && (ws.readyState === WebSocket.OPEN || ws.readyState === WebSocket.CONNECTING))) return
+  const token = getAccessToken()
+  if (!token || typeof window === 'undefined') return
+  const proto = window.location.protocol === 'https:' ? 'wss:' : 'ws:'
+  const socket = new WebSocket(`${proto}//${window.location.host}/api/radio/ws`)
+  ws = socket
+  socket.addEventListener('open', () => {
+    socket.send(JSON.stringify({ type: 'auth', token }))
+  })
+  socket.addEventListener('message', (event) => {
+    try {
+      const msg = JSON.parse(String(event.data)) as { type?: string; data?: RadioNowPlaying | RadioNowPlaying[] }
+      if (msg.type === 'now_playing' && msg.data && !Array.isArray(msg.data)) {
+        applyStationState(msg.data)
+      } else if (msg.type === 'stations_state' && Array.isArray(msg.data)) {
+        for (const np of msg.data) applyStationState(np)
+      }
+    } catch {
+      // Ignore malformed WS message
+    }
+  })
+  socket.addEventListener('close', () => {
+    if (ws === socket) ws = null
+    if (!unmounted && !wsReconnectTimer) {
+      wsReconnectTimer = setTimeout(() => {
+        wsReconnectTimer = undefined
+        connectWs()
+      }, 3000)
+    }
+  })
+}
 
 async function refresh() {
   loading.value = true
@@ -37,6 +105,16 @@ async function refresh() {
 
 onMounted(() => {
   void refresh()
+  connectWs()
+})
+
+onBeforeUnmount(() => {
+  unmounted = true
+  if (wsReconnectTimer) clearTimeout(wsReconnectTimer)
+  for (const timer of startTimeouts.values()) clearTimeout(timer)
+  startTimeouts.clear()
+  ws?.close()
+  ws = null
 })
 
 async function openCreate() {
@@ -61,8 +139,21 @@ async function openEdit(station: RadioStationAdmin) {
   }
 }
 
+function openConnect(station: RadioStationAdmin) {
+  void openModal(RadioConnectModal, {
+    group: 'default',
+    props: { station },
+  }).catch(() => null)
+}
+
+function openFlixerDj(station: RadioStationAdmin) {
+  const resolved = router.resolve({ name: 'flixer-dj', params: { stationId: station.id } })
+  window.open(resolved.href, '_blank', 'noopener')
+}
+
 async function removeStation(station: RadioStationAdmin) {
   actingId.value = station.id
+  actingAction.value = 'delete'
   try {
     await deleteAdminRadioStation(station.id)
     notify.success(`Deleted ${station.name}`)
@@ -71,6 +162,7 @@ async function removeStation(station: RadioStationAdmin) {
     notify.error(error instanceof Error ? error.message : 'Failed to delete station')
   } finally {
     actingId.value = null
+    actingAction.value = null
   }
 }
 
@@ -79,14 +171,56 @@ async function triggerControl(
   action: 'start' | 'skip' | 'dj_break' | 'skip_to_dj_cue' | 'stop',
 ) {
   actingId.value = station.id
+  actingAction.value = action === 'stop' ? 'stop' : 'start'
+  delete stationWarnings.value[station.id]
+  if (action === 'start') {
+    startingStations.value[station.id] = true
+  }
   try {
     await controlAdminRadioStation(station.id, action)
-    notify.success(`${station.name}: ${action.replaceAll('_', ' ')} triggered`)
-    await refresh()
+    if (action === 'start') {
+      await refresh()
+      const updated = stations.value.find((s) => s.id === station.id)
+      if (updated?.nowPlaying.isLive) {
+        clearStartWait(station.id)
+        notify.success(`${station.name} is now playing.`)
+      } else {
+        const existing = startTimeouts.get(station.id)
+        if (existing) clearTimeout(existing)
+        startTimeouts.set(
+          station.id,
+          setTimeout(async () => {
+            startTimeouts.delete(station.id)
+            if (!startingStations.value[station.id]) return
+            await refresh()
+            const latest = stations.value.find((s) => s.id === station.id)
+            clearStartWait(station.id)
+            if (latest?.nowPlaying.isLive) {
+              notify.success(`${station.name} is now playing.`)
+            } else {
+              const msg = `${station.name} did not start — verify it has eligible tracks in its music library.`
+              stationWarnings.value[station.id] = msg
+              notify.error(msg)
+            }
+          }, 5000),
+        )
+      }
+    } else if (action === 'stop') {
+      clearStartWait(station.id)
+      await refresh()
+      notify.success(`${station.name} stopped.`)
+    } else {
+      await refresh()
+      notify.success(`${station.name}: ${action.replaceAll('_', ' ')} triggered`)
+    }
   } catch (error) {
-    notify.error(error instanceof Error ? error.message : 'Station control failed')
+    clearStartWait(station.id)
+    const msg = error instanceof Error ? error.message : 'Station control failed'
+    stationWarnings.value[station.id] = msg
+    notify.error(msg)
   } finally {
     actingId.value = null
+    actingAction.value = null
   }
 }
 </script>
@@ -127,16 +261,31 @@ async function triggerControl(
             <div class="flex flex-wrap items-center gap-2">
               <h4 class="font-semibold text-flixer-text">{{ station.name }}</h4>
               <span
-                v-if="station.nowPlaying.isLive"
-                class="rounded-full bg-emerald-500/20 px-2 py-0.5 text-[11px] font-semibold text-emerald-300"
+                v-if="station.mode === 'manual'"
+                class="rounded-full bg-flixer-primary/25 border border-flixer-accent/40 px-2 py-0.5 text-[11px] font-semibold text-flixer-accent"
               >
-                LIVE · {{ station.nowPlaying.listenerCount }} listening
+                Manual
+              </span>
+              <span
+                v-if="startingStations[station.id] || (actingId === station.id && actingAction === 'start')"
+                class="inline-flex items-center gap-1.5 rounded-full bg-amber-500/20 px-2 py-0.5 text-[11px] font-semibold text-amber-200"
+              >
+                <span class="size-1.5 animate-pulse rounded-full bg-amber-300" />
+                Starting…
+              </span>
+              <span
+                v-else-if="station.nowPlaying.isLive"
+                class="inline-flex items-center gap-1.5 rounded-full bg-emerald-500/20 px-2 py-0.5 text-[11px] font-semibold text-emerald-300"
+              >
+                <span class="size-1.5 animate-pulse rounded-full bg-emerald-400" />
+                Playing · {{ station.nowPlaying.listenerCount }} listening
               </span>
               <span
                 v-else-if="station.enabled"
-                class="rounded-full bg-amber-500/15 px-2 py-0.5 text-[11px] font-medium text-amber-300"
+                class="inline-flex items-center gap-1.5 rounded-full bg-white/10 px-2 py-0.5 text-[11px] font-medium text-flixer-muted"
               >
-                {{ station.pauseWhenIdle ? 'Idle (pauses at 0)' : 'Enabled (24/7)' }}
+                <span class="size-1.5 rounded-full bg-flixer-muted/60" />
+                Stopped
               </span>
               <span
                 v-else
@@ -153,6 +302,9 @@ async function triggerControl(
               <span v-if="station.nowPlaying.track.artist" class="text-flixer-muted">
                 — {{ station.nowPlaying.track.artist }}
               </span>
+            </p>
+            <p v-if="stationWarnings[station.id]" class="mt-1 text-xs text-amber-300">
+              {{ stationWarnings[station.id] }}
             </p>
             <div class="mt-1.5 flex flex-wrap gap-1.5 text-[11px] text-flixer-muted">
               <span class="rounded bg-flixer-surface px-2 py-0.5">
@@ -172,13 +324,17 @@ async function triggerControl(
         </div>
 
         <div class="flex flex-wrap items-center gap-2 shrink-0">
+          <template v-if="station.mode === 'manual'">
+            <UiButton variant="secondary" @click="openConnect(station)">Connect</UiButton>
+            <UiButton variant="primary" @click="openFlixerDj(station)">FlixerDJ</UiButton>
+          </template>
           <UiButton
-            v-if="!station.nowPlaying.isLive && station.enabled"
+            v-if="station.mode !== 'manual' && !station.nowPlaying.isLive && station.enabled"
             variant="secondary"
-            :disabled="actingId === station.id"
+            :disabled="actingId === station.id || Boolean(startingStations[station.id])"
             @click="triggerControl(station, 'start')"
           >
-            Start
+            {{ startingStations[station.id] || (actingId === station.id && actingAction === 'start') ? 'Starting…' : 'Start' }}
           </UiButton>
           <UiButton
             v-if="station.nowPlaying.isLive"
@@ -186,7 +342,7 @@ async function triggerControl(
             :disabled="actingId === station.id"
             @click="triggerControl(station, 'stop')"
           >
-            Stop
+            {{ actingId === station.id && actingAction === 'stop' ? 'Stopping…' : 'Stop' }}
           </UiButton>
           <UiButton variant="secondary" @click="openEdit(station)">Edit</UiButton>
           <UiButton
@@ -194,7 +350,7 @@ async function triggerControl(
             :disabled="actingId === station.id"
             @click="removeStation(station)"
           >
-            Delete
+            {{ actingId === station.id && actingAction === 'delete' ? 'Deleting…' : 'Delete' }}
           </UiButton>
         </div>
       </div>

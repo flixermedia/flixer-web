@@ -1,5 +1,6 @@
 @layer ui-sdk;
 @import "tailwindcss";
+@source "../../flixer-dj/src";
 @import "@ui-sdk/core/web.css" layer(components);
 
 @layer components.ui-sdk {

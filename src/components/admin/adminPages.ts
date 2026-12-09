@@ -45,8 +45,8 @@ const Backups = lazy(() => import("./BackupsPanel.vue"));
 const Ai = lazy(() => import("./AiPanel.vue"));
 const Widevine = lazy(() => import("./DrmSettingsPage.vue"));
 const PlayerSettings = lazy(() => import("./PlayerSettingsSection.vue"));
+const FlixerDjSettings = lazy(() => import("./FlixerDjSettingsPanel.vue"));
 const RadioStations = lazy(() => import("./radio/RadioStationsPanel.vue"));
-const RadioAi = lazy(() => import("./radio/RadioAiPanel.vue"));
 const RadioElevenLabs = lazy(() => import("./radio/RadioElevenLabsPanel.vue"));
 const RadioCache = lazy(() => import("./radio/RadioCachePanel.vue"));
 const ChatEncryption = lazy(() => import("./ChatEncryptionSettingsSection.vue"));
@@ -114,7 +114,13 @@ export const ADMIN_PAGE_BLOCKS: Record<AdminPageId, PageBlock[]> = {
 	oauth: [{ component: OidcClients }],
 	server: [{ component: General }],
 	webhooks: [{ component: UserWebhooks }],
-	ai: [{ component: Ai }],
+	ai: [{ component: Ai, props: { screen: "settings" } }],
+	aiService: [{ component: Ai, props: { screen: "service" } }],
+	aiRecommendations: [{ component: Ai, props: { screen: "recommendations" } }],
+	aiKaraoke: [{ component: Ai, props: { screen: "karaoke" } }],
+	aiLyrics: [{ component: Ai, props: { screen: "lyrics" } }],
+	aiRadio: [{ component: Ai, props: { screen: "radio" } }],
+	aiActivity: [{ component: Ai, props: { screen: "activity" } }],
 	issueReports: [{ component: IssueReportSettings }],
 	users: [{ component: Users }, { component: Devices, props: { part: "devices" } }],
 	invites: [{ component: Invites }],
@@ -124,9 +130,9 @@ export const ADMIN_PAGE_BLOCKS: Record<AdminPageId, PageBlock[]> = {
 	updates: [{ component: Updates }],
 	backups: [{ component: Backups }],
 	playerSettings: [{ component: PlayerSettings }],
+	flixerdj: [{ component: FlixerDjSettings }],
 	widevine: [{ component: Widevine }],
 	radioStations: [{ component: RadioStations }],
-	radioAi: [{ component: RadioAi }],
 	radioElevenLabs: [{ component: RadioElevenLabs }],
 	radioCache: [{ component: RadioCache }],
 	chatSettings: [{ component: ChatEncryption }],
