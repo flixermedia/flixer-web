@@ -5,8 +5,8 @@ import {
   type DjLibraryAdapter,
   type DjStudioConfig,
   type DjTrack,
-} from '@flixer/dj'
-import '@flixer/dj/style.css'
+} from '@flixermedia/dj'
+import '@flixermedia/dj/style.css'
 import { computed, onMounted, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { buildAudioBitrateUrl, getItemPlaybackInfo } from '../api'

@@ -14,7 +14,7 @@
     "erasableSyntaxOnly": true,
     "noFallthroughCasesInSwitch": true,
     "paths": {
-      "@flixer/dj": ["../flixer-dj/src/index.ts"]
+      "@flixermedia/dj": ["../flixer-dj/src/index.ts"]
     }
   },
   "include": [
