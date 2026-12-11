@@ -12,6 +12,7 @@ defineProps<{ trailer: ItemTrailer }>()
 const { close } = useModalContext()
 const { t } = useI18n()
 const cropAspect = ref<number | null>(null)
+const streamFailed = ref(false)
 const info: StreamInfo = {
   playMethod: 'DirectPlay',
   source: { videoCodec: 'h264', audioCodec: 'aac', width: 0, height: 0, durationSeconds: 0 },
@@ -27,8 +28,8 @@ const info: StreamInfo = {
         <Button type="button" class="h-auto rounded border border-flixer-border bg-transparent px-4 py-2 text-sm font-semibold text-inherit hover:bg-white/5 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-flixer-accent" @click="close()">{{ t('common.close') }}</Button>
       </header>
       <div class="pt-6">
-        <div v-if="trailer.streamUrl" class="aspect-video w-full bg-black" :style="cropAspect ? { aspectRatio: String(cropAspect) } : undefined">
-          <VideoPlayer :stream-url="trailer.streamUrl" :info="info" :title="trailer.name" :autoplay="false" crop-category="trailers" standalone @crop-aspect-change="cropAspect = $event" />
+        <div v-if="trailer.streamUrl && !streamFailed" class="aspect-video w-full bg-black" :style="cropAspect ? { aspectRatio: String(cropAspect) } : undefined">
+          <VideoPlayer :stream-url="trailer.streamUrl" :info="info" :title="trailer.name" :autoplay="false" crop-category="trailers" standalone @crop-aspect-change="cropAspect = $event" @error="streamFailed = true" />
         </div>
         <template v-else-if="trailer.key">
           <iframe class="aspect-video w-full" :src="`https://www.youtube-nocookie.com/embed/${trailer.key}`" :title="trailer.name" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share" allowfullscreen referrerpolicy="strict-origin-when-cross-origin"></iframe>
