@@ -485,7 +485,7 @@ function attemptAutoRecovery(reason: string, shouldResume: boolean): boolean {
   recoveryAttempt += 1
   const attempt = recoveryAttempt
   const token = loadToken
-  const resumeAt = Math.max(0, position.value || current.value || props.initialTime || 0)
+  const resumeAt = Math.max(0, position.value || current.value || props.startAt || 0)
   const delayMs = Math.min(8000, 1000 * Math.pow(2, attempt - 1))
 
   clearRecoveryTimers()

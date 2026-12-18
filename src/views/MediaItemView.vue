@@ -1237,21 +1237,21 @@ watch(
                   </div>
                   <div class="min-w-0 flex-1">
                     <p class="truncate text-sm font-semibold text-white">{{ episodeLabel(episode) }}</p>
-                    <p v-if="episode.runtimeMinutes || (episode.type === 'track' && item.type !== 'audiobook')" class="flex flex-wrap items-center gap-2 text-xs text-flixer-muted">
+                    <p v-if="episode.runtimeMinutes || episode.type === 'track'" class="flex flex-wrap items-center gap-2 text-xs text-flixer-muted">
                       <span v-if="episode.runtimeMinutes">{{ runtime(episode.runtimeMinutes) }}</span>
-                      <span v-if="episode.type === 'track' && item.type !== 'audiobook' && episode.lyricsStatus === 'word_synced'"
+                      <span v-if="episode.type === 'track' && episode.lyricsStatus === 'word_synced'"
                         class="inline-flex items-center rounded bg-cyan-500/20 px-1.5 py-0.5 text-[10px] font-semibold text-cyan-300">
                         Word-by-word synced
                       </span>
-                      <span v-else-if="episode.type === 'track' && item.type !== 'audiobook' && episode.lyricsStatus === 'synced'"
+                      <span v-else-if="episode.type === 'track' && episode.lyricsStatus === 'synced'"
                         class="inline-flex items-center rounded bg-emerald-500/20 px-1.5 py-0.5 text-[10px] font-semibold text-emerald-300">
                         Synced lyrics
                       </span>
-                      <span v-else-if="episode.type === 'track' && item.type !== 'audiobook' && episode.lyricsStatus === 'unsynced'"
+                      <span v-else-if="episode.type === 'track' && episode.lyricsStatus === 'unsynced'"
                         class="inline-flex items-center rounded bg-amber-500/20 px-1.5 py-0.5 text-[10px] font-semibold text-amber-300">
                         Unsynced lyrics
                       </span>
-                      <span v-else-if="episode.type === 'track' && item.type !== 'audiobook' && isAdmin"
+                      <span v-else-if="episode.type === 'track' && isAdmin"
                         class="inline-flex items-center rounded bg-white/10 px-1.5 py-0.5 text-[10px] font-medium text-flixer-muted">
                         No lyrics
                       </span>
@@ -1260,7 +1260,7 @@ watch(
                       }}</p>
                   </div>
                 </RouterLink>
-                <Button v-if="episode.type === 'track' && item.type !== 'audiobook' && isAdmin" type="button"
+                <Button v-if="episode.type === 'track' && isAdmin" type="button"
                   class="mr-1 grid size-10 shrink-0 place-items-center rounded border-0 p-0 transition motion-reduce:transition-none focus-visible:outline focus-visible:outline-2 focus-visible:outline-flixer-accent"
                   :class="episode.lyricsStatus === 'unsynced'
                     ? 'bg-amber-500/20 text-amber-300 hover:bg-amber-500/30'

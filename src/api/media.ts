@@ -3,7 +3,7 @@ import { api, apiRequest } from "./client";
 import { isNativeApp, resolveServerResourceUrl } from "../platform/serverConnection";
 import { fetchNativeImage } from "../composables/nativeImageCache";
 import type { FlixerApiRouteBody, FlixerApiRouteData, FlixerApiRouteQuery } from "flixer-api-client";
-import type { BrowseKind as ApiBrowseKind, BrowseSort, ContinueCard as ApiContinueCard, HomeCard as ApiHomeCard, HomeContent as ApiHomeContent, HomeFeatured as ApiHomeFeatured, HomeLibrary as ApiHomeLibrary, IndexerProviderSetting as ApiIndexerProviderSetting, ItemDetail as ApiItemDetail, ItemSummary as ApiItemSummary, MediaBrowseResult, MediaImageType, MediaItemChanges as ApiMediaItemChanges, MediaItemDetail as ApiMediaItemDetail, MediaItemImage as ApiMediaItemImage, MediaItemPage, MediaItemQuery, MediaItemSummary, MediaItemType as ApiMediaItemType, MediaLibrary as ApiMediaLibrary, MediaLibraryInput as ApiMediaLibraryInput, MediaLibraryType as ApiMediaLibraryType, MediaRoot, NetworkShare as ApiNetworkShare, NetworkShareInput as ApiNetworkShareInput, PersonCredits as ApiPersonCredits, SearchFilters as ApiSearchFilters, SubtitleSearchResult } from "flixer-api-client";
+import type { BrowseKind as ApiBrowseKind, BrowseSort, ContinueCard as ApiContinueCard, HomeCard as ApiHomeCard, HomeContent as ApiHomeContent, HomeFeatured as ApiHomeFeatured, HomeLibrary as ApiHomeLibrary, IndexerProviderSetting as ApiIndexerProviderSetting, ItemDetail as ApiItemDetail, MediaBrowseResult, MediaImageType, MediaItemChanges as ApiMediaItemChanges, MediaItemDetail as ApiMediaItemDetail, MediaItemImage as ApiMediaItemImage, MediaItemPage, MediaItemQuery, MediaItemSummary, MediaItemType as ApiMediaItemType, MediaLibrary as ApiMediaLibrary, MediaLibraryInput as ApiMediaLibraryInput, MediaLibraryType as ApiMediaLibraryType, MediaRoot, NetworkShare as ApiNetworkShare, NetworkShareInput as ApiNetworkShareInput, PersonCredits as ApiPersonCredits, SearchFilters as ApiSearchFilters, SubtitleSearchResult } from "flixer-api-client";
 export type BrowseKind = ApiBrowseKind | "books";
 export type MediaItemType = ApiMediaItemType | "book" | "audiobook";
 export type MediaLibraryType = ApiMediaLibraryType | "books";
@@ -31,7 +31,8 @@ export type PersonCredits = Omit<ApiPersonCredits, "profile"> & {
 	profile: PersonProfileData | null;
 };
 export type LyricsStatus = "word_synced" | "synced" | "unsynced" | "none";
-export type ItemSummary = ApiItemSummary & { lyricsStatus?: LyricsStatus | null };
+type UnlockedApiItemDetail = Exclude<ApiItemDetail, { locked: true }>;
+export type ItemSummary = Omit<UnlockedApiItemDetail["children"][number], "episodes"> & { lyricsStatus?: LyricsStatus | null };
 export type MediaItemImage = ApiMediaItemImage & { blurhash?: string | null; path?: string | null };
 export type HomeLibrary = Omit<ApiHomeLibrary, "cover"> & { cover: (NonNullable<ApiHomeLibrary["cover"]> & { blurhash?: string | null }) | null };
 export type ContinueCard = ApiContinueCard & { imageBlurhash?: string | null };
@@ -53,8 +54,10 @@ export interface MediaSourceOption {
 	remoteItemId?: string;
 }
 
-export type ItemDetail = Omit<ApiItemDetail, "children" | "type"> & {
+export type ItemDetail = Omit<UnlockedApiItemDetail, "children" | "type"> & {
 	type: MediaItemType;
+	locked?: boolean;
+	lockReason?: "rating" | "unrated" | "tags";
 	hasTheme?: boolean;
 	posterBlurhash?: string | null;
 	backdropBlurhash?: string | null;

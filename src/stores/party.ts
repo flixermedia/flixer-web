@@ -24,9 +24,7 @@ export interface PartyCallSignal {
 }
 
 const STORAGE_KEY = "flixer.party";
-const CLOSE_UNAUTHORIZED = 4401;
 const CLOCK_SYNC_MS = 5_000;
-const MAX_BACKOFF_MS = 15_000;
 const MAX_CHAT_KEPT = 200;
 
 function t(key: string, values?: Record<string, unknown>): string {

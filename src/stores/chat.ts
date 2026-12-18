@@ -31,9 +31,6 @@ export interface ChatCallError {
 
 export type PresenceStatus = "online" | "away" | "offline";
 
-const MAX_BACKOFF_MS = 15_000;
-const CLOSE_UNAUTHORIZED = 4401;
-
 let audioContext: AudioContext | null = null;
 const fallbackChime = typeof Audio === "undefined" ? null : new Audio("/chat-chime.mp3");
 let fallbackUnlocked = false;

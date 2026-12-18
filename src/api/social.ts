@@ -55,7 +55,6 @@ export interface ChatMlsDeviceSummary {
 
 export interface ChatMessageWithSequence extends ChatMessage {
 	sequence: string;
-	encrypted?: boolean;
 }
 
 export async function getFavorites(): Promise<FlixerApiRouteData<"get", "/favorites">> {

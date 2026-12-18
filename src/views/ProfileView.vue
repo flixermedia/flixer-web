@@ -5,7 +5,7 @@ import { Capacitor } from '@capacitor/core'
 import { Share } from '@capacitor/share'
 import { openModal } from '@kolirt/vue-modal'
 import axios from 'axios'
-import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { computed, onBeforeUnmount, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { RouterLink, useRoute, useRouter } from 'vue-router'
 import { acceptFriend, getSocialProfile, removeFriend, requestFriend, startDirectChat, type PlaylistSummary, type Profile, type SocialItem } from '../api'
@@ -37,7 +37,6 @@ const failed = ref(false)
 const notFound = ref(false)
 const filter = ref('all')
 const player = useAudioPlayer()
-let pollTimer: ReturnType<typeof setInterval> | undefined
 let generation = 0
 const username = computed(() => String(route.params.username ?? ''))
 const favoriteGroups = computed(() =>

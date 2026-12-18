@@ -155,9 +155,9 @@ async function load(reset: boolean) {
     total.value = 0
   }
   const artistView = showingArtists.value
-  const request: Promise<{ total: number; items: BrowseArtist[] | HomeCard[] }> = artistView
+  const request: Promise<{ total: number; items: Array<BrowseArtist | HomeCard> }> = artistView
     ? browseArtists(sort.value, offset, controller.signal)
-    : browseMedia(props.kind, sort.value, offset, controller.signal, props.kind === 'music' ? {} : filters.value)
+    : browseMedia(props.kind, sort.value, offset, controller.signal, props.kind === 'music' ? {} : filters.value) as Promise<{ total: number; items: HomeCard[] }>
   const [error, page] = await catchError(request)
   if (error) {
     if ((error as { code?: string }).code === 'ERR_CANCELED') return

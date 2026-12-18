@@ -25,12 +25,10 @@ import { notify } from "../composables/notify";
 import { playChime, unlockAudio } from "../composables/useChat";
 import { describeRequestError } from "../composables/useProfile";
 import { i18n } from "../i18n";
-import { buildApiWebSocketUrl } from "../platform/serverConnection";
 import { catchError } from "../utils/catchError";
 import { runOptimistic } from "../utils/optimistic";
 import { registerSessionReset } from "./pinia";
 
-const RECONNECT_DELAY_MS = 3000;
 const STORAGE_OPEN_KEY = "flixer:priority-support-open";
 const STORAGE_MINIMIZED_KEY = "flixer:priority-support-minimized";
 const STORAGE_HAD_ROOM_KEY = "flixer:priority-support-had-room";

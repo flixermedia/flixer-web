@@ -72,6 +72,7 @@ export const adminUser: AdminUser = {
 	createdAt: minutesAgo(60 * 24 * 90),
 	avatarUrl: null,
 	current: false,
+	originalAccess: "inherit",
 };
 
 export const mediaLibraries: MediaLibrary[] = [

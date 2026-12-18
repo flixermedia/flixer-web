@@ -214,20 +214,6 @@ function runStemSplitWebSocket(job: LyricsBackgroundJob): Promise<boolean> {
 				}
 			}
 		});
-
-		ws.onerror = () => {
-			const errMsg = "Lost WebSocket connection while splitting stems.";
-			job.phase = "failed";
-			job.error = errMsg;
-			notify.error(errMsg, undefined, {
-				onClick: () => reopenLyricsSyncModal(job.itemId, job.title),
-			});
-			finish(false);
-		};
-
-		ws.onclose = () => {
-			if (!settled) finish(false);
-		};
 	});
 }
 

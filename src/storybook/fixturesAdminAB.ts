@@ -17,9 +17,9 @@ export const serverSettings: ServerSetting[] = [
 const daysAgo = (days: number) => new Date(Date.now() - days * 86_400_000).toISOString();
 
 export const adminUsers: AdminUser[] = [
-	{ id: "u1", username: "alice", displayName: "Alice Admin", email: "alice@example.com", emailVerified: true, role: "admin", disabled: false, passkeys: 2, activeSessions: 2, lastActiveAt: daysAgo(0), createdAt: daysAgo(400), avatarUrl: null, current: true },
-	{ id: "u2", username: "bob", displayName: "Bob", email: "bob@example.com", emailVerified: false, role: "user", disabled: false, passkeys: 0, activeSessions: 1, lastActiveAt: daysAgo(1), createdAt: daysAgo(200), avatarUrl: null, current: false },
-	{ id: "u3", username: "carol", displayName: "Carol", email: null, emailVerified: false, role: "user", disabled: true, passkeys: 1, activeSessions: 0, lastActiveAt: daysAgo(60), createdAt: daysAgo(120), avatarUrl: null, current: false },
+	{ id: "u1", username: "alice", displayName: "Alice Admin", email: "alice@example.com", emailVerified: true, role: "admin", disabled: false, passkeys: 2, activeSessions: 2, lastActiveAt: daysAgo(0), createdAt: daysAgo(400), avatarUrl: null, current: true, originalAccess: "inherit" },
+	{ id: "u2", username: "bob", displayName: "Bob", email: "bob@example.com", emailVerified: false, role: "user", disabled: false, passkeys: 0, activeSessions: 1, lastActiveAt: daysAgo(1), createdAt: daysAgo(200), avatarUrl: null, current: false, originalAccess: "inherit" },
+	{ id: "u3", username: "carol", displayName: "Carol", email: null, emailVerified: false, role: "user", disabled: true, passkeys: 1, activeSessions: 0, lastActiveAt: daysAgo(60), createdAt: daysAgo(120), avatarUrl: null, current: false, originalAccess: "inherit" },
 ];
 
 export const mediaLibraries: MediaLibrary[] = [
