@@ -19,7 +19,7 @@ const emit = defineEmits<{ saved: [library: MediaLibrary]; cancel: [] }>()
 
 const { t } = useI18n()
 
-const TYPES: MediaLibraryType[] = ['movies', 'tvshows', 'music', 'homevideos', 'mixed']
+const TYPES: MediaLibraryType[] = ['movies', 'tvshows', 'music', 'books', 'homevideos', 'mixed']
 const IMAGE_STORAGES: NonNullable<MediaImageStorage>[] = ['cache', 'alongside']
 const typeOptions = computed(() => TYPES.map((value) => ({ value, label: t(`admin.libraries.types.${value}`) })))
 const imageStorageOptions = computed(() => IMAGE_STORAGES.map((value) => ({ value, label: t(`admin.libraries.imageStorages.${value}`) })))

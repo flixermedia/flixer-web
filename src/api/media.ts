@@ -3,8 +3,11 @@ import { api, apiRequest } from "./client";
 import { isNativeApp, resolveServerResourceUrl } from "../platform/serverConnection";
 import { fetchNativeImage } from "../composables/nativeImageCache";
 import type { FlixerApiRouteBody, FlixerApiRouteData, FlixerApiRouteQuery } from "flixer-api-client";
-import type { BrowseKind, BrowseSort, ContinueCard as ApiContinueCard, HomeCard as ApiHomeCard, HomeContent as ApiHomeContent, HomeFeatured as ApiHomeFeatured, HomeLibrary as ApiHomeLibrary, IndexerProviderSetting as ApiIndexerProviderSetting, ItemDetail as ApiItemDetail, ItemSummary as ApiItemSummary, MediaBrowseResult, MediaImageType, MediaItemChanges as ApiMediaItemChanges, MediaItemDetail as ApiMediaItemDetail, MediaItemImage as ApiMediaItemImage, MediaItemPage, MediaItemQuery, MediaItemSummary, MediaItemType, MediaLibrary as ApiMediaLibrary, MediaLibraryInput as ApiMediaLibraryInput, MediaRoot, NetworkShare as ApiNetworkShare, NetworkShareInput as ApiNetworkShareInput, PersonCredits as ApiPersonCredits, SearchFilters as ApiSearchFilters, SubtitleSearchResult } from "flixer-api-client";
-export type { BrowseKind, BrowseSort, IndexerSubtitleSetting, MediaBrowseResult, MediaImageStorage, MediaImageType, MediaItemPage, MediaItemQuery, MediaItemSummary, MediaItemType, MediaLibraryFolder, MediaLibraryFolderInput, MediaLibraryType, MediaRoot, SubtitleFile, SubtitleSearchResult } from "flixer-api-client";
+import type { BrowseKind as ApiBrowseKind, BrowseSort, ContinueCard as ApiContinueCard, HomeCard as ApiHomeCard, HomeContent as ApiHomeContent, HomeFeatured as ApiHomeFeatured, HomeLibrary as ApiHomeLibrary, IndexerProviderSetting as ApiIndexerProviderSetting, ItemDetail as ApiItemDetail, ItemSummary as ApiItemSummary, MediaBrowseResult, MediaImageType, MediaItemChanges as ApiMediaItemChanges, MediaItemDetail as ApiMediaItemDetail, MediaItemImage as ApiMediaItemImage, MediaItemPage, MediaItemQuery, MediaItemSummary, MediaItemType as ApiMediaItemType, MediaLibrary as ApiMediaLibrary, MediaLibraryInput as ApiMediaLibraryInput, MediaLibraryType as ApiMediaLibraryType, MediaRoot, NetworkShare as ApiNetworkShare, NetworkShareInput as ApiNetworkShareInput, PersonCredits as ApiPersonCredits, SearchFilters as ApiSearchFilters, SubtitleSearchResult } from "flixer-api-client";
+export type BrowseKind = ApiBrowseKind | "books";
+export type MediaItemType = ApiMediaItemType | "book" | "audiobook";
+export type MediaLibraryType = ApiMediaLibraryType | "books";
+export type { BrowseSort, IndexerSubtitleSetting, MediaBrowseResult, MediaImageStorage, MediaImageType, MediaItemPage, MediaItemQuery, MediaItemSummary, MediaLibraryFolder, MediaLibraryFolderInput, MediaRoot, SubtitleFile, SubtitleSearchResult } from "flixer-api-client";
 
 export interface PersonExternalCredit {
 	id: string;
@@ -40,6 +43,7 @@ export type HomeContent = Omit<ApiHomeContent, "libraries" | "featured" | "conti
 	recentMovies: HomeCard[];
 	recentShows: HomeCard[];
 	recentAlbums: HomeCard[];
+	recentBooks?: HomeCard[];
 };
 export interface MediaSourceOption {
 	kind: "local" | "buddy";
@@ -49,17 +53,19 @@ export interface MediaSourceOption {
 	remoteItemId?: string;
 }
 
-export type ItemDetail = Omit<ApiItemDetail, "children"> & {
+export type ItemDetail = Omit<ApiItemDetail, "children" | "type"> & {
+	type: MediaItemType;
 	hasTheme?: boolean;
 	posterBlurhash?: string | null;
 	backdropBlurhash?: string | null;
 	sources?: MediaSourceOption[];
 	lyricsStatus?: LyricsStatus | null;
+	audiobookId?: string | null;
 	children: Array<ItemSummary & { episodes?: ItemSummary[] }>;
 };
 
-export type MediaLibrary = ApiMediaLibrary & { ignoreLocalImages?: boolean };
-export type MediaLibraryInput = ApiMediaLibraryInput & { ignoreLocalImages?: boolean };
+export type MediaLibrary = Omit<ApiMediaLibrary, "type"> & { type: MediaLibraryType; ignoreLocalImages?: boolean };
+export type MediaLibraryInput = Omit<ApiMediaLibraryInput, "type"> & { type: MediaLibraryType; ignoreLocalImages?: boolean };
 
 export type IndexerProviderSetting = ApiIndexerProviderSetting & { appId?: string };
 
@@ -355,8 +361,8 @@ export async function getHomeMusicRecommendations(signal?: AbortSignal): Promise
 	return response.data;
 }
 
-export async function getWatchProgress(itemId: string): Promise<FlixerApiRouteData<"get", "/media/items/{param}/progress">> {
-	const response = await api.get<FlixerApiRouteData<"get", "/media/items/{param}/progress">>(`/media/items/${encodeURIComponent(itemId)}/progress`);
+export async function getWatchProgress(itemId: string): Promise<FlixerApiRouteData<"get", "/media/items/{param}/progress"> & { durationSeconds?: number; locator?: string | null }> {
+	const response = await api.get<FlixerApiRouteData<"get", "/media/items/{param}/progress"> & { durationSeconds?: number; locator?: string | null }>(`/media/items/${encodeURIComponent(itemId)}/progress`);
 	return response.data;
 }
 
@@ -365,8 +371,12 @@ export async function setItemWatched(itemId: string, watched: boolean): Promise<
 	await api.put(`/media/items/${encodeURIComponent(itemId)}/watched`, request);
 }
 
-export async function saveWatchProgress(itemId: string, positionSeconds: number, durationSeconds: number): Promise<void> {
-	const request: FlixerApiRouteBody<"put", "/media/items/{param}/progress"> = { positionSeconds: Math.floor(positionSeconds), durationSeconds: Math.floor(durationSeconds) };
+export async function saveWatchProgress(itemId: string, positionSeconds: number, durationSeconds: number, locator?: string): Promise<void> {
+	const request: FlixerApiRouteBody<"put", "/media/items/{param}/progress"> & { locator?: string } = {
+		positionSeconds: Math.floor(positionSeconds),
+		durationSeconds: Math.floor(durationSeconds),
+		...(locator ? { locator } : {}),
+	};
 	await api.put(`/media/items/${encodeURIComponent(itemId)}/progress`, request);
 }
 
@@ -564,7 +574,7 @@ export async function createMediaLibrary(library: MediaLibraryInput): Promise<Me
 	return response.data;
 }
 
-export async function updateMediaLibrary(id: string, changes: FlixerApiRouteBody<"patch", "/admin/media-libraries/{param}">): Promise<MediaLibrary> {
+export async function updateMediaLibrary(id: string, changes: Omit<FlixerApiRouteBody<"patch", "/admin/media-libraries/{param}">, "type"> & { type?: MediaLibraryType }): Promise<MediaLibrary> {
 	const response = await api.patch<MediaLibrary>(`/admin/media-libraries/${encodeURIComponent(id)}`, changes);
 	return response.data;
 }

@@ -34,6 +34,7 @@ const LIBRARY_ICONS: Record<MediaLibrary["type"], string> = {
 	tvshows: "lucide:tv",
 	music: "lucide:music",
 	homevideos: "lucide:video",
+	books: "lucide:book-open",
 	mixed: "lucide:folders",
 };
 

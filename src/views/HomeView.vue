@@ -72,13 +72,14 @@ onBeforeUnmount(stopLowerObserver)
 
 const isEmpty = computed(() => {
   const home = content.value
-  return !!home && !recommendationsLoading.value && !musicRecommendationsLoading.value && home.libraries.length === 0 && home.featured.length === 0 && home.continueWatching.length === 0 && home.recentMovies.length === 0 && home.recentShows.length === 0 && home.recentAlbums.length === 0 && recommendations.value.length === 0 && musicRecommendations.value.length === 0 && watchLater.value.length === 0 && (isTvMode.value || videoQueue.items.value.length === 0) && !hasDismissedRecommendations.value
+  return !!home && !recommendationsLoading.value && !musicRecommendationsLoading.value && home.libraries.length === 0 && home.featured.length === 0 && home.continueWatching.length === 0 && home.recentMovies.length === 0 && home.recentShows.length === 0 && home.recentAlbums.length === 0 && (home.recentBooks?.length ?? 0) === 0 && recommendations.value.length === 0 && musicRecommendations.value.length === 0 && watchLater.value.length === 0 && (isTvMode.value || videoQueue.items.value.length === 0) && !hasDismissedRecommendations.value
 })
 
 // Libraries open the section that matches their content type.
 function libraryRoute(type: string) {
   if (type === 'tvshows') return '/shows'
   if (type === 'music') return '/music'
+  if (type === 'books') return '/books'
   return '/movies'
 }
 
@@ -368,6 +369,11 @@ onMounted(() => {
         </section>
         <MediaRow key="music" v-if="lowerRowsMounted && content.recentAlbums.length > 0" :title="t('home.recentMusic')">
           <MediaCard v-for="item in content.recentAlbums" :key="item.id" variant="square" :title="item.title"
+            :subtitle="item.year ? String(item.year) : undefined" :item-id="item.id" :image-index="item.poster"
+            :version="item.updatedAt" :blurhash="item.posterBlurhash" />
+        </MediaRow>
+        <MediaRow key="books" v-if="lowerRowsMounted && (content.recentBooks?.length ?? 0) > 0" :title="t('home.recentBooks')">
+          <MediaCard v-for="item in content.recentBooks" :key="item.id" :title="item.title"
             :subtitle="item.year ? String(item.year) : undefined" :item-id="item.id" :image-index="item.poster"
             :version="item.updatedAt" :blurhash="item.posterBlurhash" />
         </MediaRow>

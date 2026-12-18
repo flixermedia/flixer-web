@@ -254,6 +254,7 @@ onBeforeUnmount(() => {
 				<!-- Right: Lyrics, Volume, Close -->
 				<div class="flex items-center justify-end gap-1">
 					<UiButton
+						v-if="!current?.isAudiobook"
 						variant="ghost"
 						size="icon-sm"
 						pill
@@ -292,6 +293,7 @@ onBeforeUnmount(() => {
 					</div>
 
 					<UiButton
+						v-if="!current?.isAudiobook"
 						variant="ghost"
 						size="icon-sm"
 						pill
@@ -426,7 +428,7 @@ onBeforeUnmount(() => {
 
 				<!-- Right: Essential Controls + Overflow Menu -->
 				<div class="flex items-center justify-end gap-1">
-					<div v-if="!radioActive" ref="karaokeRoot" class="relative">
+					<div v-if="!radioActive && !current?.isAudiobook" ref="karaokeRoot" class="relative">
 						<UiButton
 							variant="ghost"
 							size="icon-sm"
@@ -496,6 +498,7 @@ onBeforeUnmount(() => {
 					</div>
 
 					<UiButton
+						v-if="!current?.isAudiobook"
 						variant="ghost"
 						size="icon-sm"
 						pill
@@ -507,6 +510,7 @@ onBeforeUnmount(() => {
 					/>
 
 					<UiButton
+						v-if="!current?.isAudiobook"
 						variant="ghost"
 						size="icon-sm"
 						pill
@@ -641,6 +645,7 @@ onBeforeUnmount(() => {
 					</div>
 
 					<UiButton
+						v-if="!current?.isAudiobook"
 						variant="ghost"
 						size="icon-sm"
 						pill

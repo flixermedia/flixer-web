@@ -7,7 +7,7 @@ import { computed, nextTick, onBeforeUnmount, onMounted, ref, shallowRef, watch 
 import { useI18n } from 'vue-i18n'
 import RemotePlaybackModal from '../components/player/RemotePlaybackModal.vue'
 import { RouterLink, useRoute, useRouter } from 'vue-router'
-import { fetchHomeImage, getItemDetail, getItemPlaybackInfo, getItemTrailer, getTrickplay, setItemWatched, type ItemDetail, type ItemSummary, type LyricsStatus, type Trickplay } from '../api'
+import { fetchHomeImage, getItemDetail, getItemPlaybackInfo, getItemTrailer, getTrickplay, getWatchProgress, setItemWatched, type ItemDetail, type ItemSummary, type LyricsStatus, type Trickplay } from '../api'
 import LyricsSyncModal from '../components/admin/LyricsSyncModal.vue'
 import MediaChapterModal from '../components/admin/MediaChapterModal.vue'
 import MediaItemModal from '../components/admin/MediaItemModal.vue'
@@ -300,11 +300,14 @@ async function playTrailer() {
 }
 
 const audioPlayer = useAudioPlayer()
-const isAlbum = computed(() => item.value?.type === 'album')
+const isAlbum = computed(() => item.value?.type === 'album' || item.value?.type === 'audiobook')
 const isTrack = computed(() => item.value?.type === 'track')
+const isBook = computed(() => item.value?.type === 'book')
+const hasCompanionAudiobook = computed(() => isBook.value && Boolean(item.value?.audiobookId))
+const isSingleAudiobook = computed(() => item.value?.type === 'audiobook' && item.value.children.length === 0)
 const isMusic = computed(() => isAlbum.value || isTrack.value)
 const usesBanner = computed(() => isMusic.value && item.value !== null && item.value.backdrop === null)
-const FAVORITABLE = ['movie', 'series', 'album', 'track', 'video']
+const FAVORITABLE = ['movie', 'series', 'album', 'track', 'book', 'audiobook', 'video']
 const canFavorite = computed(() => !!item.value && FAVORITABLE.includes(item.value.type))
 const canReportIssue = computed(() => !isAdmin.value && issueReports.enabled.value && !!item.value)
 async function reportIssue() {
@@ -461,27 +464,79 @@ function preloadSeasonPosters(series: ItemDetail) {
   }
 }
 function queueTrack(track: { id: string; title: string }, album: ItemDetail): QueueTrack {
+  const isAb = album.type === 'audiobook' || album.type === 'book'
   return {
     id: track.id,
-    title: track.title,
+    title: isAb ? normalizeAudiobookChapterTitle(track.title) : track.title,
     artist: album.artist,
     artistId: album.artistId,
     album: album.title,
     albumId: album.id,
     art: album.poster !== null ? { itemId: album.id, index: album.poster, version: album.updatedAt } : null,
+    isAudiobook: isAb,
   }
 }
-function playAlbum(startId?: string) {
+async function playAlbum(startId?: string) {
   const album = item.value
   if (!album) return
-  const tracks = album.children.map((track) => queueTrack(track, album))
-  audioPlayer.playQueue(
-    tracks,
-    Math.max(
-      0,
-      tracks.findIndex((track) => track.id === startId),
-    ),
+  const isAb = album.type === 'audiobook' || (album.type === 'book' && Boolean(album.audiobookId))
+  const audiobookId = album.type === 'book' && album.audiobookId ? album.audiobookId : album.id
+  const targetRef = album.type === 'book' && album.audiobookId ? { ...album, id: album.audiobookId } : album
+  const tracks =
+    album.children.length === 0
+      ? [queueTrack(targetRef, targetRef)]
+      : album.children.map((track) => queueTrack(track, targetRef))
+
+  let startIndex = startId ? Math.max(0, tracks.findIndex((track) => track.id === startId)) : 0
+  let startAt = 0
+  if (isAb && !startId) {
+    const [, progress] = await catchError(getWatchProgress(audiobookId))
+    if (progress?.locator) {
+      try {
+        const parsed = JSON.parse(progress.locator) as { trackId?: string; positionSeconds?: number }
+        if (parsed.trackId) {
+          const idx = tracks.findIndex((t) => t.id === parsed.trackId)
+          if (idx >= 0) startIndex = idx
+        }
+        if (typeof parsed.positionSeconds === 'number' && Number.isFinite(parsed.positionSeconds) && parsed.positionSeconds > 0) {
+          startAt = parsed.positionSeconds
+        }
+      } catch {
+        // Ignore malformed locator
+      }
+    } else if (progress && progress.positionSeconds > 0 && tracks.length === 1) {
+      startAt = progress.positionSeconds
+    }
+  }
+  audioPlayer.playQueue(tracks, startIndex, startAt)
+}
+function normalizeAudiobookChapterTitle(title: string): string {
+  return (
+    title
+      .replace(/^\d{1,3}(?:-\d{1,3})?[\s._-]+/, '')
+      .replace(/\s+(?:part|pt\.?)\s*\d+$/i, '')
+      .replace(/(?:\s+|(?<=\d))[A-Z]$/, '')
+      .trim() || title
   )
+}
+const audiobookChapters = computed(() => {
+  const current = item.value
+  if (!current || (current.type !== 'book' && current.type !== 'audiobook') || current.children.length === 0) return []
+  const groups: Array<{ id: string; title: string; runtimeMinutes: number }> = []
+  for (const track of current.children) {
+    const label = normalizeAudiobookChapterTitle(track.title)
+    const prev = groups[groups.length - 1]
+    if (prev && prev.title.toLowerCase() === label.toLowerCase()) {
+      prev.runtimeMinutes += track.runtimeMinutes ?? 0
+    } else {
+      groups.push({ id: track.id, title: label, runtimeMinutes: track.runtimeMinutes ?? 0 })
+    }
+  }
+  return groups
+})
+function openBookReader() {
+  if (!item.value) return
+  void router.push({ name: 'book-reader', params: { id: item.value.id } })
 }
 // A track page queues its whole album, starting at that track.
 async function playTrackPage() {
@@ -684,6 +739,7 @@ async function downloadCurrent() {
     }, 'audio')
     return
   }
+  if (current.type === 'book' || current.type === 'audiobook') return
   const target = playTarget.value ?? current
   const quality = await openModal<DownloadQuality | null>(DownloadQualityModal, { group: 'default', props: { title: current.title } }).catch(() => null)
   if (!quality) return
@@ -700,11 +756,14 @@ async function downloadCurrent() {
     art: poster.value ?? (current.poster !== null ? { itemId: current.id, index: current.poster, version: current.updatedAt } : current.backdrop !== null ? { itemId: current.id, index: current.backdrop, version: current.updatedAt } : null),
   }, quality)
 }
-const hasMoreActions = computed(() =>
+const hasPrimaryMoreActions = computed(() =>
   (canReportIssue.value && !isTvMode.value)
   || (partyItemId.value !== null && (!isTvMode.value || isTrack.value))
   || isMusic.value
-  || (!isTvMode.value && (canMarkWatched.value || isAdmin.value)),
+  || (!isTvMode.value && canMarkWatched.value),
+)
+const hasMoreActions = computed(() =>
+  hasPrimaryMoreActions.value || (!isTvMode.value && isAdmin.value),
 )
 // A series counts as watched once every episode is.
 const itemWatched = computed(() => {
@@ -937,11 +996,29 @@ watch(
                   <Icon icon="lucide:shopping-cart" class="size-5" aria-hidden="true" />
                   {{ unlockLabel }}
                 </Button>
+                <Button v-else-if="isBook" type="button"
+                  class="inline-flex h-11 items-center gap-2 rounded border-0 bg-white px-4 text-sm font-bold text-flixer-background transition motion-reduce:transition-none hover:bg-white/85 focus-visible:outline focus-visible:outline-2 focus-visible:outline-flixer-accent"
+                  @click="openBookReader()">
+                  <Icon icon="lucide:book-open" class="size-5" aria-hidden="true" />
+                  {{ t('books.read') }}
+                </Button>
+                <Button v-if="!paywalled && hasCompanionAudiobook" type="button"
+                  class="inline-flex h-11 items-center gap-2 rounded border border-white/25 bg-white/15 px-4 text-sm font-bold text-white transition motion-reduce:transition-none hover:bg-white/25 focus-visible:outline focus-visible:outline-2 focus-visible:outline-flixer-accent"
+                  @click="playAlbum()">
+                  <Icon icon="lucide:headphones" class="size-5" aria-hidden="true" />
+                  {{ t('books.listen') }}
+                </Button>
+                <Button v-else-if="isSingleAudiobook" type="button"
+                  class="inline-flex h-11 items-center gap-2 rounded border-0 bg-white px-4 text-sm font-bold text-flixer-background transition motion-reduce:transition-none hover:bg-white/85 focus-visible:outline focus-visible:outline-2 focus-visible:outline-flixer-accent"
+                  @click="playAlbum()">
+                  <Icon icon="lucide:headphones" class="size-5" aria-hidden="true" />
+                  {{ t('books.listen') }}
+                </Button>
                 <Button v-else-if="isAlbum && item.children.length > 0" type="button"
                   class="inline-flex h-11 items-center gap-2 rounded border-0 bg-white px-4 text-sm font-bold text-flixer-background transition motion-reduce:transition-none hover:bg-white/85 focus-visible:outline focus-visible:outline-2 focus-visible:outline-flixer-accent"
                   @click="playAlbum()">
                   <Icon icon="lucide:play" class="size-5" aria-hidden="true" />
-                  {{ t('music.playAlbum') }}
+                  {{ item.type === 'audiobook' ? t('books.listen') : t('music.playAlbum') }}
                 </Button>
                 <Button v-else-if="isTrack" type="button"
                   class="inline-flex h-11 items-center gap-2 rounded border-0 bg-white px-4 text-sm font-bold text-flixer-background transition motion-reduce:transition-none hover:bg-white/85 focus-visible:outline focus-visible:outline-2 focus-visible:outline-flixer-accent"
@@ -1060,7 +1137,7 @@ watch(
                       {{ itemWatched ? t('mediaItem.markUnwatched') : t('mediaItem.markWatched') }}
                     </Button>
 
-                    <div v-if="!isTvMode && isAdmin" class="mt-1 border-t border-white/10 pt-1">
+                    <div v-if="!isTvMode && isAdmin" :class="hasPrimaryMoreActions ? 'mt-1 border-t border-white/10 pt-1' : ''">
                       <p class="px-3 py-1 text-[10px] font-semibold uppercase tracking-wider text-flixer-muted">
                         {{ t('header.administration') }}
                       </p>
@@ -1125,7 +1202,26 @@ watch(
             </div>
           </section>
 
-          <section v-if="episodes.length > 0" :aria-label="listTitle" class="page-gutter">
+          <section v-if="audiobookChapters.length > 0" :aria-label="t('mediaItem.chapters')" class="page-gutter">
+            <h2 class="mb-3 text-xl font-semibold text-white">{{ t('mediaItem.chapters') }}</h2>
+            <ul class="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-3">
+              <li v-for="chapter in audiobookChapters" :key="chapter.id">
+                <button
+                  type="button"
+                  class="flex w-full items-center justify-between gap-3 rounded border border-flixer-border bg-flixer-surface/40 px-3.5 py-2.5 text-left transition motion-reduce:transition-none hover:border-white/25 hover:bg-white/5 focus-visible:outline focus-visible:outline-2 focus-visible:outline-flixer-accent"
+                  @click="playAlbum(chapter.id)"
+                >
+                  <span class="min-w-0 truncate text-sm font-medium text-white">{{ chapter.title }}</span>
+                  <span class="flex shrink-0 items-center gap-2 text-xs text-flixer-muted">
+                    <span v-if="chapter.runtimeMinutes">{{ runtime(chapter.runtimeMinutes) }}</span>
+                    <Icon icon="lucide:play" class="size-3.5 text-white/70" aria-hidden="true" />
+                  </span>
+                </button>
+              </li>
+            </ul>
+          </section>
+
+          <section v-if="!isBook && item.type !== 'audiobook' && episodes.length > 0" :aria-label="listTitle" class="page-gutter">
             <h2 v-if="!isShow" class="mb-3 text-xl font-semibold text-white">{{ listTitle }}</h2>
             <ul
               class="divide-y divide-flixer-border overflow-hidden rounded border border-flixer-border bg-flixer-surface/40">
@@ -1141,21 +1237,21 @@ watch(
                   </div>
                   <div class="min-w-0 flex-1">
                     <p class="truncate text-sm font-semibold text-white">{{ episodeLabel(episode) }}</p>
-                    <p v-if="episode.runtimeMinutes || episode.type === 'track'" class="flex flex-wrap items-center gap-2 text-xs text-flixer-muted">
+                    <p v-if="episode.runtimeMinutes || (episode.type === 'track' && item.type !== 'audiobook')" class="flex flex-wrap items-center gap-2 text-xs text-flixer-muted">
                       <span v-if="episode.runtimeMinutes">{{ runtime(episode.runtimeMinutes) }}</span>
-                      <span v-if="episode.type === 'track' && episode.lyricsStatus === 'word_synced'"
+                      <span v-if="episode.type === 'track' && item.type !== 'audiobook' && episode.lyricsStatus === 'word_synced'"
                         class="inline-flex items-center rounded bg-cyan-500/20 px-1.5 py-0.5 text-[10px] font-semibold text-cyan-300">
                         Word-by-word synced
                       </span>
-                      <span v-else-if="episode.type === 'track' && episode.lyricsStatus === 'synced'"
+                      <span v-else-if="episode.type === 'track' && item.type !== 'audiobook' && episode.lyricsStatus === 'synced'"
                         class="inline-flex items-center rounded bg-emerald-500/20 px-1.5 py-0.5 text-[10px] font-semibold text-emerald-300">
                         Synced lyrics
                       </span>
-                      <span v-else-if="episode.type === 'track' && episode.lyricsStatus === 'unsynced'"
+                      <span v-else-if="episode.type === 'track' && item.type !== 'audiobook' && episode.lyricsStatus === 'unsynced'"
                         class="inline-flex items-center rounded bg-amber-500/20 px-1.5 py-0.5 text-[10px] font-semibold text-amber-300">
                         Unsynced lyrics
                       </span>
-                      <span v-else-if="episode.type === 'track' && isAdmin"
+                      <span v-else-if="episode.type === 'track' && item.type !== 'audiobook' && isAdmin"
                         class="inline-flex items-center rounded bg-white/10 px-1.5 py-0.5 text-[10px] font-medium text-flixer-muted">
                         No lyrics
                       </span>
@@ -1164,7 +1260,7 @@ watch(
                       }}</p>
                   </div>
                 </RouterLink>
-                <Button v-if="episode.type === 'track' && isAdmin" type="button"
+                <Button v-if="episode.type === 'track' && item.type !== 'audiobook' && isAdmin" type="button"
                   class="mr-1 grid size-10 shrink-0 place-items-center rounded border-0 p-0 transition motion-reduce:transition-none focus-visible:outline focus-visible:outline-2 focus-visible:outline-flixer-accent"
                   :class="episode.lyricsStatus === 'unsynced'
                     ? 'bg-amber-500/20 text-amber-300 hover:bg-amber-500/30'

@@ -104,6 +104,19 @@ export async function getItemPlaybackInfo(id: string): Promise<PlaybackInfo> {
   return { ...response.data, advertisements: response.data.advertisements?.map((ad) => ({ ...ad, streamUrl: resolveServerResourceUrl(ad.streamUrl) })), mediaSource: { ...response.data.mediaSource, streamUrl: resolveServerResourceUrl(response.data.mediaSource.streamUrl) } }
 }
 
+export interface BookDeliveryInfo {
+  id: string
+  title: string
+  format: string
+  url: string
+  expiresAt: string
+}
+
+export async function getBookDeliveryInfo(id: string): Promise<BookDeliveryInfo> {
+  const response = await api.post<BookDeliveryInfo>(`/playback/items/${encodeURIComponent(id)}/book-info`)
+  return { ...response.data, url: resolveServerResourceUrl(response.data.url) }
+}
+
 export async function getItemDownloadInfo(id: string): Promise<PlaybackInfo & { canDownload?: boolean }> {
   const response = await api.post<PlaybackInfo & { canDownload?: boolean }>(`/playback/items/${encodeURIComponent(id)}/download-info`)
   return { ...response.data, mediaSource: { ...response.data.mediaSource, streamUrl: resolveServerResourceUrl(response.data.mediaSource.streamUrl) } }

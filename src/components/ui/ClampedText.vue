@@ -9,7 +9,21 @@ const props = defineProps<{ text: string; title: string; clip?: boolean }>()
 const { t } = useI18n()
 const element = ref<HTMLElement | null>(null)
 const overflowing = ref(false)
-const preview = computed(() => props.clip ? props.text.trim().replace(/\r?\n[\t ]*(?:\r?\n[\t ]*)+/g, '\n') : props.text)
+function stripHtml(raw: string): string {
+  if (!/<[a-z][\s\S]*>/i.test(raw)) return raw
+  const withBreaks = raw
+    .replace(/<br\s*\/?>/gi, '\n')
+    .replace(/<\/(?:p|div|h[1-6]|li|blockquote)>/gi, '\n\n')
+  if (typeof DOMParser !== 'undefined') {
+    const doc = new DOMParser().parseFromString(withBreaks, 'text/html')
+    const text = doc.body.textContent ?? ''
+    return text.replace(/\r\n/g, '\n').replace(/\n{3,}/g, '\n\n').trim()
+  }
+  return withBreaks.replace(/<[^>]+>/g, '').replace(/\n{3,}/g, '\n\n').trim()
+}
+
+const plainText = computed(() => stripHtml(props.text))
+const preview = computed(() => props.clip ? plainText.value.trim().replace(/\r?\n[\t ]*(?:\r?\n[\t ]*)+/g, '\n') : plainText.value)
 
 function measure() {
   const el = element.value
@@ -31,7 +45,7 @@ watch(
 )
 
 function open() {
-  void openModal(TextModal, { props: { title: props.title, text: props.text } }).catch(() => undefined)
+  void openModal(TextModal, { props: { title: props.title, text: plainText.value } }).catch(() => undefined)
 }
 </script>
 

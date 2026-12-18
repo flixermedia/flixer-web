@@ -2553,6 +2553,7 @@
         "movies": "Movies",
         "tvshows": "TV Shows",
         "music": "Music",
+        "books": "Books",
         "homevideos": "Home Videos",
         "mixed": "Mixed Content"
       },
@@ -4935,9 +4936,11 @@
     "recentTvShows": "Recently Added TV Shows",
     "musicRecommendations": "Recommended Music",
     "recentMusic": "Recently Added Music",
+    "recentBooks": "Recently Added Books",
     "libraryMovies": "Movies",
     "libraryTvShows": "TV Shows",
     "libraryMusic": "Music",
+    "libraryBooks": "Books",
     "loading": "Loading your library…",
     "loadError": "Flixer couldn’t load your library. Please try again.",
     "retry": "Try Again",
@@ -4953,6 +4956,8 @@
       "artist": "Artist",
       "collection": "Collection",
       "track": "Track",
+      "book": "Book",
+      "audiobook": "Audiobook",
       "video": "Video"
     },
     "nav": {
@@ -4961,11 +4966,17 @@
       "tvShows": "TV Shows",
       "tv": "TV",
       "music": "Music",
+      "books": "Books",
       "guide": "Guide",
       "more": "More",
       "search": "Search",
       "requestContent": "Request Content"
     }
+  },
+  "books": {
+    "read": "Read",
+    "listen": "Listen",
+    "toc": "Contents"
   },
   "epg": {
     "eyebrow": "LIVE TV · PROGRAMME GUIDE",
@@ -5022,6 +5033,7 @@
     "movies": "Movies",
     "tv": "TV Shows",
     "music": "Music",
+    "books": "Books",
     "artists": "Artists",
     "albums": "Albums",
     "musicView": "Music view",

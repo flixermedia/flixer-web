@@ -329,6 +329,20 @@ const router = createRouter({
 			meta: { requiresAuth: true },
 		},
 		{
+			path: "/books",
+			name: "books",
+			component: () => import("../views/BrowseView.vue"),
+			props: { kind: "books" },
+			meta: { requiresAuth: true },
+		},
+		{
+			path: "/read/:id",
+			name: "book-reader",
+			component: () => import("../views/BookReaderView.vue"),
+			props: true,
+			meta: { requiresAuth: true, hideChrome: true },
+		},
+		{
 			path: "/lyrics",
 			name: "lyrics",
 			component: () => import("../views/LyricsView.vue"),
