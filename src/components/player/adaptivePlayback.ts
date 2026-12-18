@@ -76,6 +76,31 @@ export async function configureWidevinePlayer(player: shaka.Player) {
   }
 }
 
+export function configureResilientPlayback(player: shaka.Player, options: { live?: boolean } = {}) {
+  const retryParameters = {
+    maxAttempts: 6,
+    baseDelay: 1000,
+    backoffFactor: 2,
+    fuzzFactor: 0.5,
+    timeout: 45000,
+  }
+  const live = Boolean(options.live)
+  player.configure({
+    manifest: { retryParameters },
+    streaming: {
+      retryParameters,
+      bufferingGoal: live ? 30 : 180,
+      bufferBehind: live ? 20 : 60,
+      rebufferingGoal: 2,
+      evictionGoal: live ? 15 : 45,
+      ignoreTextStreamFailures: true,
+      stallEnabled: true,
+      stallThreshold: 1,
+      stallSkip: 0.1,
+    },
+  })
+}
+
 export function isCriticalShakaError(event: Event): boolean {
   const error = (event as CustomEvent<shaka.util.Error>).detail
   return error?.severity === shaka.util.Error.Severity.CRITICAL

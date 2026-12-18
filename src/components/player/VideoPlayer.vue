@@ -3,7 +3,7 @@ import { computed, onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vu
 import { Capacitor } from '@capacitor/core'
 import { Button } from '@ui-sdk/vue/button'
 import { playerActionButton } from './playerActionStyles'
-import { configureWidevinePlayer, createShakaPlayer, destroyShakaPlayer, isCriticalShakaError, isShakaSupported } from './adaptivePlayback'
+import { configureResilientPlayback, configureWidevinePlayer, createShakaPlayer, destroyShakaPlayer, isCriticalShakaError, isShakaSupported } from './adaptivePlayback'
 import { useI18n } from 'vue-i18n'
 import { buildHlsUrl, buildStreamUrl, detectCompatProfile, getStreamInfo, getSubtitleText, getSubtitleTracks, getTrickplay, listSettings, supportsNativeHls, type PlayMethod, type PlayerChapter, type PlayerSegment, type PlayerSubtitle, type StreamInfo, type Trickplay } from '../../api'
 import { useParty } from '../../composables/useParty'
@@ -458,6 +458,51 @@ let adaptivePlayer: ReturnType<typeof createShakaPlayer> | undefined
 let adaptivePlayerDestroy: Promise<void> = Promise.resolve()
 let adaptiveStartupTimer: ReturnType<typeof setTimeout> | undefined
 
+const MAX_AUTO_RECOVERIES = 5
+const STALL_RECOVERY_DELAY_MS = 20_000
+let recoveryAttempt = 0
+let recoveryTimer: ReturnType<typeof setTimeout> | undefined
+let stallRecoveryTimer: ReturnType<typeof setTimeout> | undefined
+let lastProgressPosition = 0
+
+function clearRecoveryTimers() {
+  clearTimeout(recoveryTimer)
+  recoveryTimer = undefined
+  clearTimeout(stallRecoveryTimer)
+  stallRecoveryTimer = undefined
+}
+
+function scheduleStallRecovery() {
+  clearTimeout(stallRecoveryTimer)
+  stallRecoveryTimer = setTimeout(() => {
+    if (!waiting.value || paused.value || ended.value || errorMessage.value) return
+    attemptAutoRecovery('Stream stalled', true)
+  }, STALL_RECOVERY_DELAY_MS)
+}
+
+function attemptAutoRecovery(reason: string, shouldResume: boolean): boolean {
+  if (recoveryAttempt >= MAX_AUTO_RECOVERIES) return false
+  recoveryAttempt += 1
+  const attempt = recoveryAttempt
+  const token = loadToken
+  const resumeAt = Math.max(0, position.value || current.value || props.initialTime || 0)
+  const delayMs = Math.min(8000, 1000 * Math.pow(2, attempt - 1))
+
+  clearRecoveryTimers()
+  clearTimeout(adaptiveStartupTimer)
+  adaptiveStartupTimer = undefined
+  errorMessage.value = ''
+  waiting.value = true
+  console.warn(`[player] ${reason}; auto-recovering (${attempt}/${MAX_AUTO_RECOVERIES}) in ${delayMs}ms at ${resumeAt.toFixed(1)}s`)
+
+  recoveryTimer = setTimeout(() => {
+    recoveryTimer = undefined
+    if (token !== loadToken) return
+    void loadSource({ start: resumeAt, resume: shouldResume })
+  }, delayMs)
+  return true
+}
+
 async function destroyAdaptivePlayer() {
   const player = adaptivePlayer
   adaptivePlayer = undefined
@@ -518,6 +563,7 @@ async function loadSource(opts: { start?: number; height?: number; resume?: bool
   }
   bufferedEnd.value = start
 
+  clearRecoveryTimers()
   clearTimeout(adaptiveStartupTimer)
   adaptiveStartupTimer = undefined
   hasVideoFrame.value = false
@@ -537,15 +583,17 @@ async function loadSource(opts: { start?: number; height?: number; resume?: bool
       failed = true
       clearTimeout(adaptiveStartupTimer)
       adaptiveStartupTimer = undefined
+      void destroyAdaptivePlayer()
+      if (attemptAutoRecovery('Adaptive stream interrupted', resume || !paused.value)) return
       errorMessage.value = t('player.videoCouldNotPlay')
       waiting.value = false
       emit('error', errorMessage.value)
-      void destroyAdaptivePlayer()
     }
 
     try {
       const player = createShakaPlayer(el)
       adaptivePlayer = player
+      configureResilientPlayback(player, { live: props.live })
       player.addEventListener('error', (event) => {
         if (isCriticalShakaError(event)) failAdaptivePlayback()
       })
@@ -856,6 +904,12 @@ function onSeeked() {
 
 function onTimeUpdate() {
   sync()
+  if (Math.abs(position.value - lastProgressPosition) >= 0.25) {
+    lastProgressPosition = position.value
+    recoveryAttempt = 0
+    clearTimeout(stallRecoveryTimer)
+    stallRecoveryTimer = undefined
+  }
   viewing.sample(props.analyticsTarget, position.value, Boolean(video.value && !video.value.paused && !video.value.seeking && !waiting.value))
   emit('position', position.value)
 }
@@ -991,12 +1045,21 @@ function onVolumeChange() {
   }
 }
 
+function onVideoWaiting() {
+  waiting.value = true
+  viewing.sample(props.analyticsTarget, position.value, false)
+  if (!paused.value && !ended.value && !errorMessage.value) {
+    scheduleStallRecovery()
+  }
+}
+
 function onVideoError() {
   const el = video.value
   if (!el || (!el.getAttribute('src') && !adaptivePlayer)) return
-  errorMessage.value = mode.value === 'DirectPlay' ? t('player.videoCouldNotPlay') : t('player.streamStoppedUnexpectedly')
   clearTimeout(adaptiveStartupTimer)
   adaptiveStartupTimer = undefined
+  if (attemptAutoRecovery('Stream stopped unexpectedly', !paused.value)) return
+  errorMessage.value = mode.value === 'DirectPlay' ? t('player.videoCouldNotPlay') : t('player.streamStoppedUnexpectedly')
   waiting.value = false
   emit('error', errorMessage.value)
 }
@@ -1004,12 +1067,16 @@ function onVideoError() {
 function onPlaybackReady() {
   clearTimeout(adaptiveStartupTimer)
   adaptiveStartupTimer = undefined
+  clearTimeout(stallRecoveryTimer)
+  stallRecoveryTimer = undefined
   const wasWaiting = waiting.value
   waiting.value = false
   if (wasWaiting) emit('ready')
 }
 
 function retry() {
+  recoveryAttempt = 0
+  clearRecoveryTimers()
   loadSource({ start: position.value, resume: true })
 }
 
@@ -1212,6 +1279,9 @@ watch(
   () => props.streamUrl,
   () => {
     viewing.finish()
+    recoveryAttempt = 0
+    lastProgressPosition = 0
+    clearRecoveryTimers()
     height.value = 0
     loadSource({ start: 0, resume: props.autoplay })
     void loadSubtitleTracks()
@@ -1246,6 +1316,7 @@ onBeforeUnmount(() => {
   viewing.finish()
   clearTimeout(hideTimer)
   clearTimeout(adaptiveStartupTimer)
+  clearRecoveryTimers()
   stopProgressTimer()
   if (!ended.value && !waiting.value) reportProgress()
   stopLoop()
@@ -1271,7 +1342,7 @@ onBeforeUnmount(() => {
           :style="cropVideoStyle" preload="auto" playsinline @click="onSurfaceClick" @dblclick="toggleFullscreen"
           @play="onPlay" @pause="onPause" @seeking="resetCrop(); viewing.sample(analyticsTarget, position, false)"
           @seeked="onSeeked" @ended="onEnded"
-          @waiting="waiting = true; viewing.sample(analyticsTarget, position, false)" @playing="onPlaybackReady"
+          @waiting="onVideoWaiting" @playing="onPlaybackReady"
           @canplay="onPlaybackReady" @timeupdate="onTimeUpdate" @progress="updateBuffered"
           @loadeddata="hasVideoFrame = true" @loadedmetadata="onLoadedMetadata" @volumechange="onVolumeChange"
           @enterpictureinpicture="onEnterPip" @leavepictureinpicture="onLeavePip" @error="onVideoError" />

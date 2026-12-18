@@ -22,6 +22,7 @@ vi.mock('shaka-player', () => ({
 
 import {
   applyWidevinePlaybackSettings,
+  configureResilientPlayback,
   configureWidevinePlayer,
   createShakaPlayer,
   destroyShakaPlayer,
@@ -77,6 +78,23 @@ describe('adaptivePlayback', () => {
     expect(playerInstance.configure).toHaveBeenCalledWith({
       drm: { servers: { 'com.widevine.alpha': 'https://license.example/widevine' } },
     })
+  })
+
+  it('configures larger buffers and resilient retry parameters', () => {
+    configureResilientPlayback(playerInstance as never, { live: false })
+    expect(playerInstance.configure).toHaveBeenCalledWith(
+      expect.objectContaining({
+        manifest: expect.objectContaining({
+          retryParameters: expect.objectContaining({ maxAttempts: 6, timeout: 45000 }),
+        }),
+        streaming: expect.objectContaining({
+          bufferingGoal: 180,
+          bufferBehind: 60,
+          rebufferingGoal: 2,
+          ignoreTextStreamFailures: true,
+        }),
+      }),
+    )
   })
 
   it('uses newly applied settings when an older settings request is still pending', async () => {

@@ -2,7 +2,7 @@ import { defineStore } from "pinia";
 import { computed, ref } from "vue";
 import { Capacitor } from "@capacitor/core";
 import { Directory, Filesystem } from "@capacitor/filesystem";
-import { buildAudioBitrateUrl, buildHlsUrl, fetchHomeImage, getAccessToken, getItemPlaybackInfo, getPreferences, getStreamInfo, getTrackLyrics, reportListening, updatePreferences } from "../api";
+import { buildAudioBitrateUrl, buildHlsUrl, fetchHomeImage, getAccessToken, getItemPlaybackInfo, getPreferences, getStreamInfo, getTrackLyrics, reportListening, saveWatchProgress, updatePreferences } from "../api";
 import { addMusicQueueItems, buildKaraokeChunkUrl, buildKaraokeStemUrl, getMusicQueue, getMusicRadio, prepareKaraoke, removeMusicQueueEntry, reorderMusicQueue, replaceMusicQueue, saveMusicQueueAsPlaylist, updateMusicQueueState, type AudioAnalysis, type KaraokeStatusResponse, type MusicRadioParams } from "../api/music";
 import { buildApiWebSocketUrl } from "../platform/serverConnection";
 import type { createShakaPlayer } from "../components/player/adaptivePlayback";
@@ -28,6 +28,7 @@ export interface QueueTrack {
 	/** Artwork of the album (or track) as an item id and image index. */
 	art: { itemId: string; index: number; version?: string } | null;
 	sourceContext?: string | null;
+	isAudiobook?: boolean;
 }
 
 export type RepeatMode = "off" | "all" | "one";
@@ -342,9 +343,10 @@ export const useAudioPlayerStore = defineStore("audioPlayer", () => {
 
 	async function startHls(audio: HTMLAudioElement, streamUrl: string, startAt: number, token: number): Promise<boolean> {
 		hlsPlay = true;
-		const { configureWidevinePlayer, createShakaPlayer, destroyShakaPlayer, isCriticalShakaError } = await import("../components/player/adaptivePlayback");
+		const { configureResilientPlayback, configureWidevinePlayer, createShakaPlayer, destroyShakaPlayer, isCriticalShakaError } = await import("../components/player/adaptivePlayback");
 		const player = createShakaPlayer(audio);
 		hlsPlayer = player;
+		configureResilientPlayback(player, { live: false });
 		await configureWidevinePlayer(player);
 		let loaded = false;
 		player.addEventListener("error", (event) => {
@@ -777,18 +779,51 @@ export const useAudioPlayerStore = defineStore("audioPlayer", () => {
 		}
 	}
 
-	function loadQueue(tracks: QueueTrack[], startIndex = 0, sync = true) {
+	let lastAudiobookSaveAt = 0;
+
+	function saveAudiobookProgress(force = false) {
+		const track = current.value;
+		if (!track?.isAudiobook || !getAccessToken()) return;
+		const now = Date.now();
+		if (!force && now - lastAudiobookSaveAt < 10_000) return;
+		lastAudiobookSaveAt = now;
+		const targetId = track.albumId || track.id;
+		const trackPos = Math.max(0, Math.floor(playbackPosition()));
+		const trackDur = Math.max(0, Math.floor(duration.value || track.durationSeconds || 0));
+		let totalPos = trackPos;
+		let totalDur = trackDur;
+		if (queue.value.length > 1) {
+			const currentIdx = queue.value.findIndex((t) => t.id === track.id);
+			let beforeSec = 0;
+			let allDur = 0;
+			for (let i = 0; i < queue.value.length; i++) {
+				const d = Math.max(0, Math.floor(queue.value[i]?.durationSeconds ?? 0));
+				if (i === currentIdx) {
+					beforeSec = allDur;
+					allDur += Math.max(d, trackDur);
+				} else {
+					allDur += d;
+				}
+			}
+			totalPos = beforeSec + trackPos;
+			totalDur = allDur;
+		}
+		const locator = JSON.stringify({ trackId: track.id, positionSeconds: trackPos });
+		void saveWatchProgress(targetId, totalPos, totalDur, locator).catch(() => undefined);
+	}
+
+	function loadQueue(tracks: QueueTrack[], startIndex = 0, sync = true, startAt = 0) {
 		if (tracks.length === 0) return;
 		queue.value = tracks;
 		buildOrder(Math.min(Math.max(startIndex, 0), tracks.length - 1));
 		if (sync) scheduleQueueSync();
-		void loadCurrent();
+		void loadCurrent(true, startAt);
 	}
 
-	function playQueue(tracks: QueueTrack[], startIndex = 0) {
+	function playQueue(tracks: QueueTrack[], startIndex = 0, startAt = 0) {
 		const track = tracks[Math.min(Math.max(startIndex, 0), tracks.length - 1)];
 		if (track && requestPartyControl({ action: "change-item", itemId: track.id })) return;
-		loadQueue(tracks, startIndex);
+		loadQueue(tracks, startIndex, true, startAt);
 	}
 
 	function playNext(tracks: QueueTrack[]) {
@@ -1224,6 +1259,7 @@ export const useAudioPlayerStore = defineStore("audioPlayer", () => {
 			if (graph.karaokeActive || graph.activeDeckId !== deckId || standbyTransitionInFlight) return;
 			isPlaying.value = false;
 			reportStopped();
+			saveAudiobookProgress(true);
 			scheduleStateSync();
 			if (typeof navigator !== "undefined" && "mediaSession" in navigator) navigator.mediaSession.playbackState = "paused";
 		});
@@ -1231,6 +1267,7 @@ export const useAudioPlayerStore = defineStore("audioPlayer", () => {
 			if (graph.karaokeActive || graph.activeDeckId !== deckId) return;
 			const pos = playbackPosition();
 			if (seekTimer === undefined) currentTime.value = pos;
+			saveAudiobookProgress(false);
 			const total = duration.value;
 			if (total > 0 && !inMusicParty && repeat.value !== "one") {
 				const remaining = total - pos;
@@ -1249,11 +1286,15 @@ export const useAudioPlayerStore = defineStore("audioPlayer", () => {
 			updatePositionState();
 		});
 		audio.addEventListener("seeked", () => {
-			if (!graph.karaokeActive && graph.activeDeckId === deckId) updatePositionState();
+			if (!graph.karaokeActive && graph.activeDeckId === deckId) {
+				updatePositionState();
+				saveAudiobookProgress(true);
+			}
 		});
 		audio.addEventListener("ended", () => {
 			if (graph.karaokeActive || graph.activeDeckId !== deckId || standbyTransitionInFlight) return;
 			reportStopped();
+			saveAudiobookProgress(true);
 			webhookPlayback.stop(currentTime.value);
 			if (musicSettings.value.gaplessEnabled && !inMusicParty && repeat.value !== "one" && standbyPreparedForId) {
 				void triggerCrossfadeTransition();
