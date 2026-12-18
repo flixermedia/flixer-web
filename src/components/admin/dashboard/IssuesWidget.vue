@@ -6,7 +6,7 @@ import AdminSection from '../AdminSection.vue'
 import { useWidgetData } from './useWidgetData'
 
 const { t } = useI18n()
-const { data, failed } = useWidgetData(listAdminIssueReports, 30_000)
+const { data, failed } = useWidgetData(listAdminIssueReports)
 
 const openReports = computed(() => (data.value ?? []).filter((item) => item.status === 'open' || item.status === 'in_progress'))
 const counts = computed(() => {

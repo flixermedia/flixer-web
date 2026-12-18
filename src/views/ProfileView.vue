@@ -199,12 +199,8 @@ watch(
   },
   { immediate: true },
 )
-onMounted(() => {
-  pollTimer = setInterval(() => void load(), 30_000)
-})
 onBeforeUnmount(() => {
   generation++
-  if (pollTimer) clearInterval(pollTimer)
 })
 </script>
 

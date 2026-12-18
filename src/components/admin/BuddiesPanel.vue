@@ -81,7 +81,7 @@ let transferPollTimer: ReturnType<typeof setInterval> | null = null;
 
 function resolveSharePosterUrl(url?: string | null): string | null {
 	if (!url) return null;
-	return url.startsWith("/api/") || url.startsWith("http") ? url : `/api${url}`;
+	return url.startsWith("/api/") || url.startsWith("http") ? url : `/api/v1${url}`;
 }
 
 function formatBytes(raw?: string | number | null): string {

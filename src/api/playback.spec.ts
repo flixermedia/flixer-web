@@ -25,6 +25,12 @@ describe('detectCompatProfile', () => {
   })
 })
 
+describe('buildHlsUrl', () => {
+  it('builds /streamer/api/v1/streams/{token}/hls/index.m3u8 URLs', () => {
+    expect(buildHlsUrl('/streamer/api/v1/streams/token', { height: 720 })).toBe('/streamer/api/v1/streams/token/hls/index.m3u8?height=720')
+  })
+})
+
 describe('buildAudioBitrateUrl', () => {
   it('adds bitrate to relative and absolute stream URLs without dropping existing parameters', () => {
     expect(buildAudioBitrateUrl('/streamer/stream/token?quality=high', 320)).toBe('/streamer/stream/token?quality=high&audioBitrate=320')
@@ -34,8 +40,8 @@ describe('buildAudioBitrateUrl', () => {
 
 describe('remote buddy stream URLs', () => {
   it('preserves ?t= query parameter in buildStreamUrl and buildHlsUrl', () => {
-    expect(buildStreamUrl('/api/playback/remote-stream?t=abc123', { start: 5, height: 720 })).toBe('/api/playback/remote-stream?t=abc123&height=720&start=5.00')
-    expect(buildHlsUrl('/api/playback/remote-stream?t=abc123', { height: 720 })).toBe('/api/playback/remote-stream?t=abc123&height=720')
+    expect(buildStreamUrl('/api/v1/playback/remote-stream?t=abc123', { start: 5, height: 720 })).toBe('/api/v1/playback/remote-stream?t=abc123&height=720&start=5.00')
+    expect(buildHlsUrl('/api/v1/playback/remote-stream?t=abc123', { height: 720 })).toBe('/api/v1/playback/remote-stream?t=abc123&height=720')
   })
 })
 

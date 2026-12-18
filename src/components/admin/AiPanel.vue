@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref } from "vue";
+import { useWsTunnel } from "../../composables/useWsTunnel";
 import { useI18n } from "vue-i18n";
 import {
 	clearAiKaraokeCache,
@@ -60,9 +61,8 @@ const clearingRecommendations = ref(false);
 const status = ref<AiAdminStatus | null>(null);
 const gpuStatus = ref<AiGpuStatus | null>(null);
 const startingGpuInstall = ref(false);
-let gpuSocket: WebSocket | null = null;
-let statusSocket: WebSocket | null = null;
-let statusReconnectTimer: ReturnType<typeof setTimeout> | undefined;
+let unsubGpu: (() => void) | null = null;
+let unsubStatus: (() => void) | null = null;
 let unmounted = false;
 const recommendationUsers = ref<AiRecommendationCacheUser[]>([]);
 const selectedRecommendationUserId = ref("");
@@ -116,11 +116,10 @@ onMounted(() => {
 
 onBeforeUnmount(() => {
 	unmounted = true;
-	if (statusReconnectTimer) clearTimeout(statusReconnectTimer);
-	statusSocket?.close();
-	statusSocket = null;
-	gpuSocket?.close();
-	gpuSocket = null;
+	unsubStatus?.();
+	unsubStatus = null;
+	unsubGpu?.();
+	unsubGpu = null;
 });
 
 function applyAdminStatus(result: AiAdminStatus) {
@@ -138,70 +137,34 @@ function applyAdminStatus(result: AiAdminStatus) {
 }
 
 function connectStatusSocket() {
-	if (unmounted || statusSocket || typeof window === "undefined") return;
-	const token = getAccessToken();
-	if (!token) return;
-	const proto = window.location.protocol === "https:" ? "wss:" : "ws:";
-	const ws = new WebSocket(`${proto}//${window.location.host}/api/admin/ai/live`);
-	statusSocket = ws;
-	ws.addEventListener("open", () => {
-		ws.send(JSON.stringify({ type: "auth", token }));
-	});
-	ws.addEventListener("message", (event) => {
-		try {
-			const msg = JSON.parse(String(event.data)) as { type?: string; status?: AiAdminStatus };
-			if (msg.type === "snapshot" && msg.status) {
-				applyAdminStatus(msg.status);
-			}
-		} catch {
-			// Ignore malformed frames.
-		}
-	});
-	ws.addEventListener("close", () => {
-		if (statusSocket === ws) statusSocket = null;
-		if (!unmounted && !statusReconnectTimer) {
-			statusReconnectTimer = setTimeout(() => {
-				statusReconnectTimer = undefined;
-				connectStatusSocket();
-			}, 3000);
+	if (unmounted || unsubStatus || typeof window === "undefined" || !getAccessToken()) return;
+	unsubStatus = useWsTunnel().subscribe("ai:status", (payload) => {
+		const msg = payload as { type?: string; status?: AiAdminStatus } | undefined;
+		if (msg?.type === "snapshot" && msg.status) {
+			applyAdminStatus(msg.status);
 		}
 	});
 }
 
 function connectGpuSocket() {
-	if (gpuSocket || typeof window === "undefined") return;
-	const token = getAccessToken();
-	if (!token) return;
-	const proto = window.location.protocol === "https:" ? "wss:" : "ws:";
-	const ws = new WebSocket(`${proto}//${window.location.host}/api/admin/ai/gpu/live`);
-	gpuSocket = ws;
-	ws.addEventListener("open", () => {
-		ws.send(JSON.stringify({ type: "auth", token }));
-	});
-	ws.addEventListener("message", (event) => {
-		try {
-			const msg = JSON.parse(String(event.data)) as Partial<AiGpuStatus> & { type?: string };
-			if (msg.type === "status" && typeof msg.status === "string") {
-				gpuStatus.value = {
-					gpuDetected: Boolean(msg.gpuDetected),
-					installed: Boolean(msg.installed),
-					aiAllowed: Boolean(msg.aiAllowed),
-					status: msg.status,
-					progress: typeof msg.progress === "number" ? msg.progress : 0,
-					stage: typeof msg.stage === "string" ? msg.stage : "",
-					error: typeof msg.error === "string" ? msg.error : null,
-					requiresRestart: Boolean(msg.requiresRestart),
-				};
-				if (msg.status === "ready" || msg.status === "failed") {
-					void refresh();
-				}
+	if (unsubGpu || typeof window === "undefined" || !getAccessToken()) return;
+	unsubGpu = useWsTunnel().subscribe("ai:gpu", (payload) => {
+		const msg = payload as (Partial<AiGpuStatus> & { type?: string }) | undefined;
+		if (msg?.type === "status" && typeof msg.status === "string") {
+			gpuStatus.value = {
+				gpuDetected: Boolean(msg.gpuDetected),
+				installed: Boolean(msg.installed),
+				aiAllowed: Boolean(msg.aiAllowed),
+				status: msg.status,
+				progress: typeof msg.progress === "number" ? msg.progress : 0,
+				stage: typeof msg.stage === "string" ? msg.stage : "",
+				error: typeof msg.error === "string" ? msg.error : null,
+				requiresRestart: Boolean(msg.requiresRestart),
+			};
+			if (msg.status === "ready" || msg.status === "failed") {
+				void refresh();
 			}
-		} catch {
-			// Ignore malformed frames.
 		}
-	});
-	ws.addEventListener("close", () => {
-		if (gpuSocket === ws) gpuSocket = null;
 	});
 }
 

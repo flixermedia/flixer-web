@@ -6,7 +6,7 @@ import AdminSection from '../AdminSection.vue'
 import { useWidgetData } from './useWidgetData'
 
 const { t } = useI18n()
-const { data, failed } = useWidgetData(listPluginInstallations, 60_000)
+const { data, failed } = useWidgetData(listPluginInstallations)
 
 const summary = computed(() => {
   const list = data.value ?? []

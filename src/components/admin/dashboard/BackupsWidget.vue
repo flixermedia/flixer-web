@@ -5,7 +5,7 @@ import AdminSection from '../AdminSection.vue'
 import { useWidgetData } from './useWidgetData'
 
 const { t } = useI18n()
-const { data, failed } = useWidgetData(getBackupStatus, 60000)
+const { data, failed } = useWidgetData(getBackupStatus)
 </script>
 
 <template>

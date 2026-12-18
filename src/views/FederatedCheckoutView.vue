@@ -29,7 +29,7 @@ function formatAmount(minor: number, currency: string) {
 
 onMounted(async () => {
 	try {
-		const res = await axios.get(`/api/payments/federated/sessions/${encodeURIComponent(sessionId)}`, { params: { t: token } });
+		const res = await axios.get(`/api/v1/payments/federated/sessions/${encodeURIComponent(sessionId)}`, { params: { t: token } });
 		session.value = res.data;
 	} catch (err: unknown) {
 		const e = err as { response?: { data?: { message?: string } }; message?: string };
@@ -44,7 +44,7 @@ async function submitPayment() {
 	submitting.value = true;
 	error.value = null;
 	try {
-		const res = await axios.post(`/api/payments/federated/sessions/${encodeURIComponent(sessionId)}/pay`, {
+		const res = await axios.post(`/api/v1/payments/federated/sessions/${encodeURIComponent(sessionId)}/pay`, {
 			t: token,
 			paymentMethodId: paymentMethodRef.value.trim(),
 			sourceId: paymentMethodRef.value.trim(),

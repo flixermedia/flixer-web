@@ -36,7 +36,7 @@ async function decide(action: 'login' | 'approve' | 'deny') {
     busy.value = false
     return
   }
-  if (target.origin !== window.location.origin || !target.pathname.startsWith('/api/oidc/')) {
+  if (target.origin !== window.location.origin || !target.pathname.startsWith('/api/v1/oidc/')) {
     errorMessage.value = t('oidc.invalidReturn')
     busy.value = false
     return

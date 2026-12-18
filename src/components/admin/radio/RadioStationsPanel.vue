@@ -16,6 +16,7 @@ import AdminSection from '../AdminSection.vue'
 import UiButton from '../../ui/UiButton.vue'
 import RadioStationEditorModal from './RadioStationEditorModal.vue'
 import RadioConnectModal from './RadioConnectModal.vue'
+import { useWsTunnel } from '../../../composables/useWsTunnel'
 
 const { t } = useI18n()
 const router = useRouter()
@@ -29,8 +30,7 @@ const stations = ref<RadioStationAdmin[]>([])
 const musicLibraries = ref<MediaLibrary[]>([])
 const posterVersion = ref(0)
 
-let ws: WebSocket | null = null
-let wsReconnectTimer: ReturnType<typeof setTimeout> | undefined
+let unsubscribeRadio: (() => void) | null = null
 let unmounted = false
 const startTimeouts = new Map<string, ReturnType<typeof setTimeout>>()
 
@@ -58,34 +58,14 @@ function applyStationState(np: RadioNowPlaying) {
 }
 
 function connectWs() {
-  if (unmounted || (ws && (ws.readyState === WebSocket.OPEN || ws.readyState === WebSocket.CONNECTING))) return
-  const token = getAccessToken()
-  if (!token || typeof window === 'undefined') return
-  const proto = window.location.protocol === 'https:' ? 'wss:' : 'ws:'
-  const socket = new WebSocket(`${proto}//${window.location.host}/api/radio/ws`)
-  ws = socket
-  socket.addEventListener('open', () => {
-    socket.send(JSON.stringify({ type: 'auth', token }))
-  })
-  socket.addEventListener('message', (event) => {
-    try {
-      const msg = JSON.parse(String(event.data)) as { type?: string; data?: RadioNowPlaying | RadioNowPlaying[] }
-      if (msg.type === 'now_playing' && msg.data && !Array.isArray(msg.data)) {
-        applyStationState(msg.data)
-      } else if (msg.type === 'stations_state' && Array.isArray(msg.data)) {
-        for (const np of msg.data) applyStationState(np)
-      }
-    } catch {
-      // Ignore malformed WS message
-    }
-  })
-  socket.addEventListener('close', () => {
-    if (ws === socket) ws = null
-    if (!unmounted && !wsReconnectTimer) {
-      wsReconnectTimer = setTimeout(() => {
-        wsReconnectTimer = undefined
-        connectWs()
-      }, 3000)
+  if (unmounted || unsubscribeRadio || typeof window === 'undefined' || !getAccessToken()) return
+  unsubscribeRadio = useWsTunnel().subscribe('radio', (payload) => {
+    const msg = payload as { type?: string; data?: RadioNowPlaying | RadioNowPlaying[]; state?: RadioNowPlaying[] } | undefined
+    if (!msg) return
+    if (msg.type === 'now_playing' && msg.data && !Array.isArray(msg.data)) {
+      applyStationState(msg.data)
+    } else if ((msg.type === 'stations_state' || msg.type === 'state') && Array.isArray(msg.state ?? msg.data)) {
+      for (const np of (msg.state ?? msg.data) as RadioNowPlaying[]) applyStationState(np)
     }
   })
 }
@@ -110,11 +90,10 @@ onMounted(() => {
 
 onBeforeUnmount(() => {
   unmounted = true
-  if (wsReconnectTimer) clearTimeout(wsReconnectTimer)
   for (const timer of startTimeouts.values()) clearTimeout(timer)
   startTimeouts.clear()
-  ws?.close()
-  ws = null
+  unsubscribeRadio?.()
+  unsubscribeRadio = null
 })
 
 async function openCreate() {

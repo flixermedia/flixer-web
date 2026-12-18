@@ -4,7 +4,7 @@ import { Capacitor } from "@capacitor/core";
 import { Directory, Filesystem } from "@capacitor/filesystem";
 import { buildAudioBitrateUrl, buildHlsUrl, fetchHomeImage, getAccessToken, getItemPlaybackInfo, getPreferences, getStreamInfo, getTrackLyrics, reportListening, saveWatchProgress, updatePreferences } from "../api";
 import { addMusicQueueItems, buildKaraokeChunkUrl, buildKaraokeStemUrl, getMusicQueue, getMusicRadio, prepareKaraoke, removeMusicQueueEntry, reorderMusicQueue, replaceMusicQueue, saveMusicQueueAsPlaylist, updateMusicQueueState, type AudioAnalysis, type KaraokeStatusResponse, type MusicRadioParams } from "../api/music";
-import { buildApiWebSocketUrl } from "../platform/serverConnection";
+import { useWsTunnel } from "../composables/useWsTunnel";
 import type { createShakaPlayer } from "../components/player/adaptivePlayback";
 import { WebhookPlaybackTracker } from "../components/player/webhookPlaybackTracker";
 import { computeNormalizationGain, createDualDeckAudioGraph, DEFAULT_MUSIC_SETTINGS, type EqBandGains, type MusicAudioSettings } from "../composables/audioEngine";
@@ -176,7 +176,8 @@ export const useAudioPlayerStore = defineStore("audioPlayer", () => {
 	const karaokeError = ref<string | null>(null);
 	const vocalVolume = ref<number>(readInitialVocalVolume());
 	let karaokeGeneration = 0;
-	let karaokeSocket: WebSocket | null = null;
+	let karaokeUnsub: (() => void) | null = null;
+	let karaokeChannel: string | null = null;
 	const sleepTimerMode = ref<"minutes" | "end_of_track" | null>(null);
 	const sleepTimerRemaining = ref<number | null>(null);
 
@@ -388,8 +389,8 @@ export const useAudioPlayerStore = defineStore("audioPlayer", () => {
 			currentTime.value = targetPos;
 			if (!hasChunk) {
 				isLoading.value = true;
-				if (karaokeSocket?.readyState === WebSocket.OPEN) {
-					karaokeSocket.send(JSON.stringify({ type: "seek", seconds: targetPos }));
+				if (karaokeUnsub && karaokeChannel) {
+					useWsTunnel().send(karaokeChannel, { type: "seek", seconds: targetPos });
 				}
 			}
 			return;
@@ -748,7 +749,7 @@ export const useAudioPlayerStore = defineStore("audioPlayer", () => {
 				if (token !== loadToken) return;
 				directPlay = !infoError && info?.directAllowed !== false && Boolean(info?.source?.audioCodec) && browserCanPlay(info.mimeType, info.source.audioCodec);
 			}
-			const isRemoteStream = prepared.streamUrl.includes("/api/playback/remote-stream");
+			const isRemoteStream = prepared.streamUrl.includes("/api/v1/playback/remote-stream");
 			const canHls = !isRemoteStream && audioBitrate.value === ORIGINAL_AUDIO_QUALITY && !directPlay && canPlayHlsAudio();
 			audio.defaultPlaybackRate = inMusicParty ? 1 : playbackRate.value;
 			audio.playbackRate = inMusicParty ? 1 : playbackRate.value;
@@ -1321,9 +1322,10 @@ export const useAudioPlayerStore = defineStore("audioPlayer", () => {
 
 	function cancelKaraokePrep() {
 		karaokeGeneration++;
-		if (karaokeSocket) {
-			karaokeSocket.close();
-			karaokeSocket = null;
+		if (karaokeUnsub) {
+			karaokeUnsub();
+			karaokeUnsub = null;
+			karaokeChannel = null;
 		}
 	}
 
@@ -1350,9 +1352,10 @@ export const useAudioPlayerStore = defineStore("audioPlayer", () => {
 	async function activateKaraokeForTrack(trackId: string) {
 		if (!karaokeEnabled.value || current.value?.id !== trackId || inMusicParty) return;
 		const gen = ++karaokeGeneration;
-		if (karaokeSocket) {
-			karaokeSocket.close();
-			karaokeSocket = null;
+		if (karaokeUnsub) {
+			karaokeUnsub();
+			karaokeUnsub = null;
+			karaokeChannel = null;
 		}
 		karaokeState.value = "preparing";
 		karaokeProgress.value = 0;
@@ -1452,34 +1455,20 @@ export const useAudioPlayerStore = defineStore("audioPlayer", () => {
 			}
 		}
 
-		const token = getAccessToken();
-		if (!token || typeof WebSocket === "undefined") return;
-		const ws = new WebSocket(buildApiWebSocketUrl("/music/karaoke/live"));
-		karaokeSocket = ws;
-
-		ws.onopen = () => {
-			if (gen !== karaokeGeneration || karaokeSocket !== ws) {
-				ws.close();
-				return;
-			}
-			ws.send(JSON.stringify({ type: "auth", token }));
-		};
-
-		ws.onmessage = (event) => {
+		if (!getAccessToken() || typeof WebSocket === "undefined") return;
+		const channel = `karaoke:${trackId}`;
+		karaokeChannel = channel;
+		const unsub = useWsTunnel().subscribe(channel, (payload) => {
 			if (gen !== karaokeGeneration || current.value?.id !== trackId || !karaokeEnabled.value) {
-				ws.close();
+				unsub();
+				if (karaokeUnsub === unsub) {
+					karaokeUnsub = null;
+					karaokeChannel = null;
+				}
 				return;
 			}
-			let msg: ({ type?: string } & Partial<KaraokeStatusResponse>) | undefined;
-			try {
-				msg = JSON.parse(String(event.data)) as { type?: string } & Partial<KaraokeStatusResponse>;
-			} catch {
-				return;
-			}
-			if (msg.type === "ready") {
-				ws.send(JSON.stringify({ type: "subscribe", itemId: trackId }));
-				return;
-			}
+			const msg = payload as ({ type?: string } & Partial<KaraokeStatusResponse>) | undefined;
+			if (!msg) return;
 			if (msg.type === "chunk" && typeof msg.chunkIndex === "number") {
 				if (typeof msg.progress === "number") karaokeProgress.value = msg.progress;
 				const startSec = typeof msg.startSeconds === "number" ? msg.startSeconds : msg.chunkIndex * chunkDuration;
@@ -1494,8 +1483,11 @@ export const useAudioPlayerStore = defineStore("audioPlayer", () => {
 					}
 				}
 				if (msg.status === "ready") {
-					ws.close();
-					if (karaokeSocket === ws) karaokeSocket = null;
+					unsub();
+					if (karaokeUnsub === unsub) {
+						karaokeUnsub = null;
+						karaokeChannel = null;
+					}
 					karaokeProgress.value = 100;
 					if (!enteredProgressive && !graph.progressiveActive) {
 						void enterReadyKaraoke(trackId, gen);
@@ -1503,22 +1495,19 @@ export const useAudioPlayerStore = defineStore("audioPlayer", () => {
 						karaokeState.value = "ready";
 					}
 				} else if (msg.status === "failed") {
-					ws.close();
-					if (karaokeSocket === ws) karaokeSocket = null;
+					unsub();
+					if (karaokeUnsub === unsub) {
+						karaokeUnsub = null;
+						karaokeChannel = null;
+					}
 					if (!enteredProgressive) {
 						karaokeState.value = "error";
 						karaokeError.value = msg.error ?? "Vocal separation failed";
 					}
 				}
 			}
-		};
-
-		ws.onerror = () => {
-			if (gen === karaokeGeneration && karaokeSocket === ws && karaokeState.value === "preparing" && !enteredProgressive) {
-				karaokeState.value = "error";
-				karaokeError.value = "Lost connection to Karaoke live updates";
-			}
-		};
+		});
+		karaokeUnsub = unsub;
 	}
 
 	function toggleKaraoke() {

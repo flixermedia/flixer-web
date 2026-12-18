@@ -1,7 +1,8 @@
 import { defineStore } from "pinia";
 import { computed, ref } from "vue";
 import { AUTH_TOKEN_CHANGED_EVENT, getAccessToken, getChatUnread, listSettings, postChatCallSignal, postChatPresence, type ChatMessageWithSequence } from "../api";
-import { buildApiWebSocketUrl } from "../platform/serverConnection";
+import { useWsTunnel } from "../composables/useWsTunnel";
+import { triggerChatMlsTopUp } from "../composables/chatMlsClient";
 import { catchError } from "../utils/catchError";
 import { useNotificationPreferencesStore } from "./notificationPreferences";
 import { useNotificationsStore } from "./notifications";
@@ -144,11 +145,9 @@ export const useChatStore = defineStore("chat", () => {
 	const handlers = new Set<(event: ChatEvent) => void>();
 	const callHandlers = new Set<(event: ChatCallSignal | ChatCallError) => void>();
 	let users = 0;
-	let socket: WebSocket | null = null;
+	let unsubscribeChat: (() => void) | null = null;
 	let socketReady = false;
-	let retryTimer: ReturnType<typeof setTimeout> | undefined;
 	let pollTimer: ReturnType<typeof setInterval> | undefined;
-	let attempts = 0;
 	let connectedBefore = false;
 	const readyWaiters = new Set<() => void>();
 	let lastUnreadRefreshAt = 0;
@@ -188,16 +187,15 @@ export const useChatStore = defineStore("chat", () => {
 	}
 
 	async function waitForChatSocket(timeoutMs = 3000): Promise<boolean> {
-		if (socket?.readyState === WebSocket.OPEN && socketReady) return true;
-		if (users > 0 && (!socket || socket.readyState >= WebSocket.CLOSING)) {
-			socket = null;
+		if (unsubscribeChat && socketReady) return true;
+		if (users > 0 && !unsubscribeChat) {
 			connect();
 		}
-		if (!socket) return false;
+		if (!unsubscribeChat) return false;
 		return await new Promise<boolean>((resolve) => {
 			const timer = setTimeout(() => {
 				readyWaiters.delete(onReady);
-				resolve(socket?.readyState === WebSocket.OPEN);
+				resolve(Boolean(unsubscribeChat && socketReady));
 			}, timeoutMs);
 			const onReady = () => {
 				clearTimeout(timer);
@@ -209,7 +207,7 @@ export const useChatStore = defineStore("chat", () => {
 	}
 
 	function isChatSocketOpen(): boolean {
-		return socket?.readyState === WebSocket.OPEN && socketReady;
+		return Boolean(unsubscribeChat && socketReady);
 	}
 
 	function emitChatCallSignals(signals: ChatCallSignal[]): void {
@@ -219,8 +217,8 @@ export const useChatStore = defineStore("chat", () => {
 	}
 
 	function sendChatCallSignal(conversationId: string, callId: string, payload: string): boolean {
-		if (!socket || socket.readyState !== WebSocket.OPEN) return false;
-		socket.send(JSON.stringify({ type: "call-signal", conversationId, callId, payload }));
+		if (!unsubscribeChat || !socketReady) return false;
+		useWsTunnel().send("chat", { type: "call-signal", conversationId, callId, payload });
 		return true;
 	}
 
@@ -292,8 +290,8 @@ export const useChatStore = defineStore("chat", () => {
 	}
 
 	function sendPresence() {
-		if (socket?.readyState === WebSocket.OPEN) {
-			socket.send(JSON.stringify({ type: "presence", active: !document.hidden }));
+		if (unsubscribeChat && socketReady) {
+			useWsTunnel().send("chat", { type: "presence", active: !document.hidden });
 			return;
 		}
 		void syncPresenceHttp(false);
@@ -301,71 +299,44 @@ export const useChatStore = defineStore("chat", () => {
 
 	function connect() {
 		const token = getAccessToken();
-		if (!token || users === 0 || socket) return;
-		const ws = new WebSocket(buildApiWebSocketUrl("/chat/live"));
-		socket = ws;
-		ws.onopen = () => ws.send(JSON.stringify({ type: "auth", token, active: !document.hidden }));
-		ws.onmessage = (raw) => {
-			let message: { type?: string; presence?: Record<string, PresenceStatus>; username?: string; status?: PresenceStatus; unreadCount?: number; count?: number };
-			try {
-				message = JSON.parse(String(raw.data));
-			} catch {
-				return;
-			}
+		if (!token || users === 0 || unsubscribeChat) return;
+		socketReady = true;
+		for (const resolve of readyWaiters) resolve();
+		readyWaiters.clear();
+		void refreshUnread();
+		if (connectedBefore) for (const handler of handlers) handler({ type: "resync" });
+		connectedBefore = true;
+		unsubscribeChat = useWsTunnel().subscribe("chat", (raw) => {
+			const message = raw as { type?: string; presence?: Record<string, PresenceStatus>; username?: string; status?: PresenceStatus; unreadCount?: number; count?: number } | undefined;
+			if (!message) return;
 			if (message.type === "ready") {
-				attempts = 0;
-				socketReady = true;
-				for (const resolve of readyWaiters) resolve();
-				readyWaiters.clear();
 				if (message.presence) presenceByUsername.value = message.presence;
 				if (typeof message.unreadCount === "number") unread.value = message.unreadCount;
-				else void refreshUnread();
-				if (connectedBefore) for (const handler of handlers) handler({ type: "resync" });
-				connectedBefore = true;
 			} else if (message.type === "unread" && typeof message.count === "number") {
 				unread.value = message.count;
 			} else if (message.type === "presence" && message.username && message.status) {
 				presenceByUsername.value = { ...presenceByUsername.value, [message.username]: message.status };
 			} else if (message.type === "message" || message.type === "changed" || message.type === "deleted") {
 				handle(message as ChatEvent);
+			} else if (message.type === "key-packages-low") {
+				triggerChatMlsTopUp();
 			} else if (message.type === "call-signal" || message.type === "call-error") {
 				for (const handler of callHandlers) handler(message as ChatCallSignal | ChatCallError);
 			}
-		};
-		ws.onclose = (event) => {
-			if (socket !== ws) return;
-			socket = null;
-			socketReady = false;
-			if (users === 0) return;
-			if (event.code === CLOSE_UNAUTHORIZED) {
-				retryTimer = setTimeout(async () => {
-					await refreshUnread(false, true);
-					if (users > 0 && getAccessToken() && !socket) connect();
-				}, Math.min(30_000, 2_000 * 2 ** attempts++));
-				return;
-			}
-			retryTimer = setTimeout(connect, Math.min(MAX_BACKOFF_MS, 1000 * 2 ** attempts++));
-		};
+		});
 	}
 
 	function disconnect() {
-		clearTimeout(retryTimer);
-		const ws = socket;
-		socket = null;
+		unsubscribeChat?.();
+		unsubscribeChat = null;
 		socketReady = false;
-		ws?.close();
 		connectedBefore = false;
-		attempts = 0;
 	}
 
 	function onTokenChanged() {
 		if (users === 0) return;
 		if (getAccessToken()) {
-			if (socket && socket.readyState < WebSocket.CLOSING) {
-				socket.close();
-			}
-			socket = null;
-			socketReady = false;
+			disconnect();
 			connect();
 		} else {
 			disconnect();
@@ -390,7 +361,7 @@ export const useChatStore = defineStore("chat", () => {
 			if (!pollTimer) {
 				pollTimer = setInterval(() => {
 					if (users === 0) return;
-					if (!socket && getAccessToken()) connect();
+					if (!unsubscribeChat && getAccessToken()) connect();
 				}, 15_000);
 			}
 		}
@@ -417,8 +388,7 @@ export const useChatStore = defineStore("chat", () => {
 	}
 
 	function ensureConnected() {
-		if (users > 0 && (!socket || socket.readyState >= WebSocket.CLOSING)) {
-			socket = null;
+		if (users > 0 && !unsubscribeChat) {
 			socketReady = false;
 			connect();
 		}

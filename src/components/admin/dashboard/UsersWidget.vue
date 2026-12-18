@@ -6,7 +6,7 @@ import AdminSection from '../AdminSection.vue'
 import { useWidgetData } from './useWidgetData'
 
 const { t } = useI18n()
-const { data, failed } = useWidgetData(listAdminUsers, 30000)
+const { data, failed } = useWidgetData(listAdminUsers)
 const summary = computed(() => {
   const users = data.value ?? []
   return { total: users.length, admins: users.filter((u) => u.role === 'admin').length, signedIn: users.filter((u) => u.activeSessions > 0).length, disabled: users.filter((u) => u.disabled).length }

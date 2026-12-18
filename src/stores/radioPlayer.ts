@@ -2,6 +2,7 @@ import { defineStore } from "pinia";
 import { computed, ref, watch } from "vue";
 import { getRadioTrackLyrics, listRadioStations, stationStreamUrl, type RadioNowPlaying, type RadioStationSummary } from "../api/radio";
 import { getAccessToken } from "../api/client";
+import { useWsTunnel } from "../composables/useWsTunnel";
 import { parseLrc, type ParsedLyrics } from "../composables/lrc";
 import { registerSessionReset } from "./pinia";
 
@@ -36,7 +37,7 @@ export const useRadioPlayerStore = defineStore("radioPlayer", () => {
 	});
 
 	let audioEl: HTMLAudioElement | null = null;
-	let ws: WebSocket | null = null;
+	let unsubscribeRadio: (() => void) | null = null;
 	let elapsedTimer: ReturnType<typeof setInterval> | null = null;
 	let lastLyricsTrackId: string | null = null;
 
@@ -128,38 +129,21 @@ export const useRadioPlayerStore = defineStore("radioPlayer", () => {
 	}
 
 	function connectWs(): void {
-		if (ws && (ws.readyState === WebSocket.OPEN || ws.readyState === WebSocket.CONNECTING)) return;
-		const token = getAccessToken();
-		if (!token) return;
-		const proto = window.location.protocol === "https:" ? "wss:" : "ws:";
-		const socket = new WebSocket(`${proto}//${window.location.host}/api/radio/ws`);
-		ws = socket;
-
-		socket.addEventListener("open", () => {
-			socket.send(JSON.stringify({ type: "auth", token }));
-		});
-		socket.addEventListener("message", (event) => {
-			try {
-				const msg = JSON.parse(String(event.data)) as { type?: string; data?: RadioNowPlaying | RadioNowPlaying[] };
-				if (msg.type === "now_playing" && msg.data && !Array.isArray(msg.data)) {
-					applyStationState(msg.data);
-				} else if (msg.type === "stations_state" && Array.isArray(msg.data)) {
-					for (const np of msg.data) applyStationState(np);
-				}
-			} catch {
-				// Ignore malformed WS message
+		if (unsubscribeRadio || !getAccessToken()) return;
+		unsubscribeRadio = useWsTunnel().subscribe("radio", (payload) => {
+			const msg = payload as { type?: string; data?: RadioNowPlaying | RadioNowPlaying[]; state?: RadioNowPlaying[] } | undefined;
+			if (!msg) return;
+			if (msg.type === "now_playing" && msg.data && !Array.isArray(msg.data)) {
+				applyStationState(msg.data);
+			} else if ((msg.type === "stations_state" || msg.type === "state") && Array.isArray(msg.state ?? msg.data)) {
+				for (const np of (msg.state ?? msg.data) as RadioNowPlaying[]) applyStationState(np);
 			}
-		});
-		socket.addEventListener("close", () => {
-			if (ws === socket) ws = null;
 		});
 	}
 
 	function disconnectWs(): void {
-		if (ws) {
-			ws.close();
-			ws = null;
-		}
+		unsubscribeRadio?.();
+		unsubscribeRadio = null;
 	}
 
 	async function refreshStatus(): Promise<void> {

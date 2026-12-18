@@ -1,5 +1,6 @@
 /** Playback metadata, stream URL helpers, and streamer-only requests. */
 import axios from 'axios'
+import { unwrapEnvelope } from 'flixer-api-client'
 import { api } from './client'
 import { resolveServerResourceUrl } from '../platform/serverConnection'
 import { catchError } from '../utils/catchError'
@@ -62,9 +63,16 @@ export function buildAudioBitrateUrl(streamUrl: string, bitrate: number): string
   return `${url.pathname}${url.search}${url.hash}`
 }
 
+function streamerSubpath(streamUrl: string, suffix: string): string {
+  const cleanSuffix = suffix.replace(/^\/+/, '')
+  const [pathPart, queryPart] = streamUrl.split('?', 2)
+  const base = `${pathPart.replace(/\/+$/, '')}/${cleanSuffix}`
+  return queryPart ? `${base}?${queryPart}` : base
+}
+
 export function buildHlsUrl(streamUrl: string, options: { height?: number; audioTrack?: number } = {}): string {
-  if (streamUrl.includes('/api/playback/remote-stream')) return buildStreamUrl(streamUrl, options)
-  const base = `${streamUrl.replace('/streamer/stream/', '/streamer/hls/')}/index.m3u8`
+  if (streamUrl.includes('/api/v1/playback/remote-stream')) return buildStreamUrl(streamUrl, options)
+  const base = streamerSubpath(streamUrl, 'hls/index.m3u8')
   const params = new URLSearchParams()
   if (options.height) params.set('height', String(options.height))
   if (options.audioTrack !== undefined) params.set('audioTrack', String(options.audioTrack))
@@ -81,12 +89,12 @@ export function supportsNativeHls(): boolean {
 
 // The streamer is reached through the same-origin proxy (/streamer), not the Flixer API; the token in the URL is the credential.
 export async function getStreamInfo(streamUrl: string, options: { height?: number; start?: number; audioTrack?: number; compat?: CompatProfile } = {}): Promise<StreamInfo> {
-  const base = streamUrl.includes('/api/playback/remote-stream')
-    ? streamUrl.replace('/api/playback/remote-stream', '/api/playback/remote-stream-info')
-    : streamUrl.replace('/streamer/stream/', '/streamer/info/')
+  const base = streamUrl.includes('/api/v1/playback/remote-stream')
+    ? streamUrl.replace('/api/v1/playback/remote-stream', '/api/v1/playback/remote-stream-info')
+    : streamerSubpath(streamUrl, 'info')
   const url = buildStreamUrl(base, options)
   const response = await axios.get<StreamInfo>(url, { timeout: 20_000 })
-  return response.data
+  return unwrapEnvelope<StreamInfo>(response.data)
 }
 
 export async function listSampleVideos(): Promise<SampleVideo[]> {
@@ -130,13 +138,13 @@ export interface PlayerSubtitle {
 
 /** Subtitle files beside the video, listed by the streamer for a stream token. Empty when there are none. */
 export async function getSubtitleTracks(streamUrl: string): Promise<PlayerSubtitle[]> {
-  if (streamUrl.includes('/api/playback/remote-stream')) return []
-  const [error, response] = await catchError(axios.get<{ tracks: PlayerSubtitle[] }>(streamUrl.replace('/streamer/stream/', '/streamer/subtitles/'), { timeout: 20_000 }))
+  if (streamUrl.includes('/api/v1/playback/remote-stream')) return []
+  const [error, response] = await catchError(axios.get<{ tracks: PlayerSubtitle[] }>(streamerSubpath(streamUrl, 'subtitles'), { timeout: 20_000 }))
   if (error) {
     if (axios.isAxiosError(error) && error.response?.status === 404) return []
     throw error
   }
-  return response.data.tracks ?? []
+  return unwrapEnvelope<{ tracks: PlayerSubtitle[] }>(response.data).tracks ?? []
 }
 
 /** How the streamer's HLS image-playlist hover previews are laid out. */
@@ -208,9 +216,8 @@ export function parseTrickplayPlaylist(playlist: string, playlistUrl: string): T
 
 /** Hover-preview thumbnails for a video, or null when none have been generated for it yet. */
 export async function getTrickplay(streamUrl: string): Promise<Trickplay | null> {
-  if (streamUrl.includes('/api/playback/remote-stream')) return null
-  const base = streamUrl.replace('/streamer/stream/', '/streamer/trickplay/')
-  const playlistUrl = `${base}/tiles.m3u8`
+  if (streamUrl.includes('/api/v1/playback/remote-stream')) return null
+  const playlistUrl = streamerSubpath(streamUrl, 'trickplay/tiles.m3u8')
   const [error, response] = await catchError(
     axios.get<string>(playlistUrl, {
       responseType: 'text',
@@ -224,8 +231,8 @@ export async function getTrickplay(streamUrl: string): Promise<Trickplay | null>
 
 /** WebVTT text for one subtitle file. */
 export async function getSubtitleText(streamUrl: string, id: string): Promise<string> {
-  if (streamUrl.includes('/api/playback/remote-stream')) return ''
-  const response = await axios.get<string>(streamUrl.replace('/streamer/stream/', '/streamer/subtitles/'), {
+  if (streamUrl.includes('/api/v1/playback/remote-stream')) return ''
+  const response = await axios.get<string>(streamerSubpath(streamUrl, 'subtitles'), {
     params: { file: id },
     responseType: 'text',
     transformResponse: (data: string) => data,
@@ -236,9 +243,9 @@ export async function getSubtitleText(streamUrl: string, id: string): Promise<st
 
 /** Raw LRC text for a track's stream token, or null when the track has no lyrics file. */
 export async function getTrackLyrics(streamUrl: string): Promise<string | null> {
-  const requestUrl = streamUrl.includes('/api/playback/remote-stream')
-    ? streamUrl.replace('/api/playback/remote-stream', '/api/playback/remote-stream-lyrics')
-    : streamUrl.replace('/streamer/stream/', '/streamer/lyrics/')
+  const requestUrl = streamUrl.includes('/api/v1/playback/remote-stream')
+    ? streamUrl.replace('/api/v1/playback/remote-stream', '/api/v1/playback/remote-stream-lyrics')
+    : streamerSubpath(streamUrl, 'lyrics')
   const [error, response] = await catchError(axios.get<string>(requestUrl, { responseType: 'text', transformResponse: (data: string) => data, timeout: 20_000 }))
   if (error) {
     if (axios.isAxiosError(error) && error.response?.status === 404) return null

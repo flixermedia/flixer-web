@@ -21,7 +21,8 @@ export function normalizeNativeServerUrl(value: string): string {
     throw new Error('invalid')
   }
   let pathname = url.pathname.replace(/\/+$/, '')
-  if (pathname.endsWith('/api')) pathname = pathname.slice(0, -4)
+  if (pathname.endsWith('/api/v1')) pathname = pathname.slice(0, -7)
+  else if (pathname.endsWith('/api')) pathname = pathname.slice(0, -4)
   return `${url.origin}${pathname}`
 }
 
@@ -37,12 +38,12 @@ export function forgetNativeServerUrl(): void {
 }
 
 export function getApiBaseUrl(): string {
-  if (import.meta.env.DEV) return '/api'
+  if (import.meta.env.DEV) return '/api/v1'
   if (isNativeApp()) {
     const serverUrl = getNativeServerUrl()
-    return serverUrl ? `${serverUrl}/api` : '/api'
+    return serverUrl ? `${serverUrl}/api/v1` : '/api/v1'
   }
-  return import.meta.env.VITE_API_BASE_URL || '/api'
+  return import.meta.env.VITE_API_BASE_URL || '/api/v1'
 }
 
 export function resolveServerResourceUrl(path: string): string {

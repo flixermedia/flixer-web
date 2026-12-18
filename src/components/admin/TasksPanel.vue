@@ -1,10 +1,11 @@
 <script setup lang="ts">
 import { Input } from '@ui-sdk/vue/input'
-import { onMounted, onUnmounted, reactive, ref } from 'vue'
+import { onMounted, reactive, ref, watch } from 'vue'
 import UiButton from '../ui/UiButton.vue'
 import UiSelect from '../ui/UiSelect.vue'
 import { useI18n } from 'vue-i18n'
 import { listAdminScheduledTasks, runAdminScheduledTask, saveAdminScheduledTaskSchedule, stopAdminScheduledTask, type AdminScheduledTask, type AdminScheduledTaskState } from '../../api'
+import { useLiveTopic } from '../../composables/useLive'
 import { describeRequestError } from '../../composables/useProfile'
 import { parseTaskSchedule, taskScheduleCron, type ScheduleFrequency, type TaskScheduleDraft } from './taskSchedule'
 import AdminSection from './AdminSection.vue'
@@ -22,7 +23,11 @@ const loadError = ref('')
 const actionError = ref('')
 const busyId = ref<string | null>(null)
 const savingId = ref<string | null>(null)
-let refreshTimer: ReturnType<typeof setInterval> | undefined
+const liveOverview = useLiveTopic('overview')
+
+watch(liveOverview.data, (next, prev) => {
+  if (next && prev) void loadTasks()
+})
 
 const stateTone: Record<AdminScheduledTaskState, 'good' | 'accent' | 'bad' | 'neutral'> = {
   running: 'good',
@@ -146,11 +151,6 @@ function formatLastRun(value: string | null) {
 
 onMounted(() => {
   void loadTasks()
-  refreshTimer = setInterval(() => void loadTasks(), 5_000)
-})
-
-onUnmounted(() => {
-  if (refreshTimer) clearInterval(refreshTimer)
 })
 </script>
 
