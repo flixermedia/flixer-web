@@ -803,7 +803,7 @@ async function loadRecent() {
   cursor.value = ''
   try {
     const result = await client.recent()
-    if (generation === sessionGeneration) events.value = result
+    if (generation === sessionGeneration) events.value = Array.isArray(result) ? result : ((result as { events?: LoggerEvent[]; items?: LoggerEvent[] } | null | undefined)?.events ?? (result as { items?: LoggerEvent[] } | null | undefined)?.items ?? [])
   } catch {
     if (generation === sessionGeneration) error.value = t('admin.logging.queryError')
   } finally {
@@ -873,7 +873,8 @@ async function search(next = false) {
     if (!request || (next && !cursor.value)) return
     const result = await client.search({ ...request, ...(next ? { cursor: cursor.value } : {}) })
     if (generation !== sessionGeneration) return
-    events.value = next ? [...events.value, ...result.events] : result.events
+    const pageEvents = Array.isArray(result?.events) ? result.events : []
+    events.value = next ? [...events.value, ...pageEvents] : pageEvents
     cursor.value = result.next_cursor
   } catch (reason) {
     if (generation === sessionGeneration) error.value = t(

@@ -370,7 +370,7 @@ async function resetPoster() {
           <h3 class="text-xs font-semibold uppercase tracking-wider text-flixer-muted">Station Poster</h3>
           <div class="flex flex-wrap items-center gap-3 rounded-xl border border-flixer-border/70 bg-flixer-background/40 p-3">
             <img
-              :src="`/api/radio/stations/${encodeURIComponent(props.station.id)}/poster?v=${posterVersion}`"
+              :src="`/api/v1/radio/stations/${encodeURIComponent(props.station.id)}/poster?v=${posterVersion}`"
               alt="Station poster"
               class="h-16 w-16 rounded-lg object-cover border border-flixer-border"
             />

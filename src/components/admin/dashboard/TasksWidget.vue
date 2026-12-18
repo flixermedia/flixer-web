@@ -10,7 +10,7 @@ import AdminSection from '../AdminSection.vue'
 import { useWidgetData } from './useWidgetData'
 
 const { t } = useI18n()
-const { data, failed, refresh } = useWidgetData(listAdminScheduledTasks, 20_000)
+const { data, failed, refresh } = useWidgetData(listAdminScheduledTasks)
 const runningId = ref<string | null>(null)
 
 const summary = computed(() => {

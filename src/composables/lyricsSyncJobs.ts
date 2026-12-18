@@ -2,7 +2,7 @@ import { openModal } from "@kolirt/vue-modal";
 import { reactive } from "vue";
 import { autoSyncAdminTrackLyrics, getAccessToken, type LyricsAutoSyncJob, type LyricsAutoSyncResult } from "../api";
 import { prepareKaraoke, type KaraokeStatusResponse } from "../api/music";
-import { buildApiWebSocketUrl } from "../platform/serverConnection";
+import { useWsTunnel } from "./useWsTunnel";
 import { catchError } from "../utils/catchError";
 import { notify } from "./notify";
 import { describeRequestError } from "./useProfile";
@@ -25,7 +25,7 @@ export interface LyricsBackgroundJob {
 }
 
 interface InternalRuntime {
-	socket: WebSocket | null;
+	unsubscribe: (() => void) | null;
 	pollTimer: ReturnType<typeof setInterval> | null;
 	elapsedTimer: ReturnType<typeof setInterval> | null;
 	onPartial?: (res: LyricsAutoSyncResult) => void;
@@ -38,7 +38,7 @@ const runtimes = new Map<string, InternalRuntime>();
 function getRuntime(itemId: string): InternalRuntime {
 	let rt = runtimes.get(itemId);
 	if (!rt) {
-		rt = { socket: null, pollTimer: null, elapsedTimer: null };
+		rt = { unsubscribe: null, pollTimer: null, elapsedTimer: null };
 		runtimes.set(itemId, rt);
 	}
 	return rt;
@@ -47,9 +47,9 @@ function getRuntime(itemId: string): InternalRuntime {
 function stopRuntime(itemId: string) {
 	const rt = runtimes.get(itemId);
 	if (!rt) return;
-	if (rt.socket) {
-		rt.socket.close();
-		rt.socket = null;
+	if (rt.unsubscribe) {
+		rt.unsubscribe();
+		rt.unsubscribe = null;
 	}
 	if (rt.pollTimer) {
 		clearInterval(rt.pollTimer);
@@ -175,48 +175,25 @@ function runStemSplitWebSocket(job: LyricsBackgroundJob): Promise<boolean> {
 		}
 
 		const rt = getRuntime(job.itemId);
-		if (rt.socket) {
-			rt.socket.close();
-			rt.socket = null;
+		if (rt.unsubscribe) {
+			rt.unsubscribe();
+			rt.unsubscribe = null;
 		}
 
 		let settled = false;
 		const finish = (ok: boolean) => {
 			if (settled) return;
 			settled = true;
-			if (rt.socket) {
-				rt.socket.close();
-				rt.socket = null;
+			if (rt.unsubscribe) {
+				rt.unsubscribe();
+				rt.unsubscribe = null;
 			}
 			resolve(ok);
 		};
 
-		const ws = new WebSocket(buildApiWebSocketUrl("/music/karaoke/live"));
-		rt.socket = ws;
-
-		ws.onopen = () => {
-			if (rt.socket !== ws) {
-				finish(false);
-				return;
-			}
-			ws.send(JSON.stringify({ type: "auth", token }));
-		};
-
-		ws.onmessage = (event) => {
-			if (rt.socket !== ws) {
-				finish(false);
-				return;
-			}
-			let msg: ({ type?: string } & Partial<KaraokeStatusResponse>) | undefined;
-			try {
-				msg = JSON.parse(String(event.data)) as { type?: string } & Partial<KaraokeStatusResponse>;
-			} catch {
-				return;
-			}
-			if (msg.type === "ready") {
-				ws.send(JSON.stringify({ type: "subscribe", itemId: job.itemId }));
-				return;
-			}
+		rt.unsubscribe = useWsTunnel().subscribe(`karaoke:${job.itemId}`, (payload) => {
+			const msg = payload as ({ type?: string } & Partial<KaraokeStatusResponse>) | undefined;
+			if (!msg) return;
 			if (msg.type === "chunk" && typeof msg.progress === "number") {
 				job.stemProgress = msg.progress;
 				return;
@@ -236,7 +213,7 @@ function runStemSplitWebSocket(job: LyricsBackgroundJob): Promise<boolean> {
 					finish(false);
 				}
 			}
-		};
+		});
 
 		ws.onerror = () => {
 			const errMsg = "Lost WebSocket connection while splitting stems.";
@@ -312,34 +289,11 @@ async function runAutoSyncWebSocket(job: LyricsBackgroundJob, sourceLyrics: stri
 		return;
 	}
 
-	const ws = new WebSocket(buildApiWebSocketUrl("/admin/media/lyrics/live"));
-	rt.socket = ws;
 	let lastPartialLrc = "";
-
-	ws.onopen = () => {
-		if (rt.socket !== ws) {
-			ws.close();
-			return;
-		}
-		ws.send(JSON.stringify({ type: "auth", token }));
-	};
-
-	ws.onmessage = (event) => {
-		if (rt.socket !== ws) {
-			ws.close();
-			return;
-		}
-		let msg: ({ type?: string } & Partial<LyricsAutoSyncJob>) | undefined;
-		try {
-			msg = JSON.parse(String(event.data)) as { type?: string } & Partial<LyricsAutoSyncJob>;
-		} catch {
-			return;
-		}
-		if (msg.type === "ready") {
-			ws.send(JSON.stringify({ type: "subscribe", itemId: job.itemId }));
-			return;
-		}
-		if (msg.type !== "status") return;
+	rt.unsubscribe?.();
+	rt.unsubscribe = useWsTunnel().subscribe(`lyrics-sync:${job.itemId}`, (payload) => {
+		const msg = payload as ({ type?: string } & Partial<LyricsAutoSyncJob>) | undefined;
+		if (!msg || msg.type !== "status") return;
 
 		if (typeof msg.progress === "number") job.syncProgress = msg.progress;
 		if (msg.stage) job.syncStage = msg.stage;
@@ -377,19 +331,7 @@ async function runAutoSyncWebSocket(job: LyricsBackgroundJob, sourceLyrics: stri
 				onClick: () => reopenLyricsSyncModal(job.itemId, job.title),
 			});
 		}
-	};
-
-	ws.onerror = () => {
-		if (rt.socket !== ws) return;
-		stopRuntime(job.itemId);
-		const errMsg = "Lost WebSocket connection for AI lyrics sync.";
-		job.phase = "failed";
-		job.error = errMsg;
-		notify.error(errMsg, undefined, {
-			onClick: () => reopenLyricsSyncModal(job.itemId, job.title),
-		});
-	};
-
+	});
 }
 
 export async function startLyricsBackgroundJob(opts: {

@@ -50,16 +50,16 @@ describe('native server URL', () => {
     platform.native = true
     const { buildApiWebSocketUrl, getApiBaseUrl, resolveServerResourceUrl, saveNativeServerUrl } = await import('./serverConnection')
     saveNativeServerUrl('https://flixer.example.com')
-    expect(getApiBaseUrl()).toBe('https://flixer.example.com/api')
+    expect(getApiBaseUrl()).toBe('https://flixer.example.com/api/v1')
     expect(resolveServerResourceUrl('/streamer/stream/token')).toBe('https://flixer.example.com/streamer/stream/token')
-    expect(buildApiWebSocketUrl('/live')).toBe('wss://flixer.example.com/api/live')
+    expect(buildApiWebSocketUrl('/live')).toBe('wss://flixer.example.com/api/v1/live')
   })
 
   it('routes native development API and streamer requests through the same-origin Vite proxy', async () => {
     vi.stubEnv('DEV', true)
     platform.native = true
     const { getApiBaseUrl, resolveServerResourceUrl } = await import('./serverConnection')
-    expect(getApiBaseUrl()).toBe('/api')
+    expect(getApiBaseUrl()).toBe('/api/v1')
     const streamUrl = new URL(resolveServerResourceUrl('https://flixer.example.com/streamer/stream/token?quality=high'))
     expect(streamUrl.origin).toBe(window.location.origin)
     expect(`${streamUrl.pathname}${streamUrl.search}`).toBe('/streamer/stream/token?quality=high')

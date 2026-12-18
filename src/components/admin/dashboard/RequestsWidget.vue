@@ -5,7 +5,7 @@ import AdminSection from '../AdminSection.vue'
 import { useWidgetData } from './useWidgetData'
 
 const { t } = useI18n()
-const { data, failed } = useWidgetData(() => listMediaRequests({ scope: 'all', limit: 1 }), 30000)
+const { data, failed } = useWidgetData(() => listMediaRequests({ scope: 'all', limit: 1 }))
 </script>
 
 <template>

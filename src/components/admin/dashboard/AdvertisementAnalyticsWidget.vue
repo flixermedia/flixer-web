@@ -6,7 +6,7 @@ import AdminSection from '../AdminSection.vue'
 import { useWidgetData } from './useWidgetData'
 
 const { t } = useI18n()
-const { data, failed } = useWidgetData(() => getAnalyticsSnapshot(), 300000)
+const { data, failed } = useWidgetData(() => getAnalyticsSnapshot())
 const views = computed(() => data.value?.adViews.reduce((sum, ad) => sum + ad.views, 0) ?? 0)
 const watched = computed(() => Math.round(data.value?.adViews.reduce((sum, ad) => sum + ad.watched_seconds, 0) ?? 0))
 </script>

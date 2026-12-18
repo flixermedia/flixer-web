@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { Icon } from '@iconify/vue'
-import { computed, onMounted } from 'vue'
+import { computed, onMounted, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { RouterLink, useRoute } from 'vue-router'
 import { getUserPresence, useChatFeature } from '../../composables/useChat'
@@ -63,8 +63,15 @@ const peerStatus = computed(() => {
 
 onMounted(() => {
   void restoreOpenChat(() => isOnChatPage.value)
-  void refreshChatCallAvailability()
 })
+
+watch(
+  () => isOpen.value && !isOnChatPage.value && chatEnabled.value,
+  (open) => {
+    if (open) void refreshChatCallAvailability()
+  },
+  { immediate: true },
+)
 </script>
 
 <template>

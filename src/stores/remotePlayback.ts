@@ -1,7 +1,7 @@
 import { defineStore } from "pinia";
 import { computed, readonly, ref } from "vue";
 import { AUTH_TOKEN_CHANGED_EVENT, getAccessToken } from "../api";
-import { buildApiWebSocketUrl } from "../platform/serverConnection";
+import { useWsTunnel } from "../composables/useWsTunnel";
 import { randomUuid } from "../utils/randomUuid";
 import { registerSessionReset } from "./pinia";
 
@@ -89,15 +89,13 @@ export const useRemotePlaybackStore = defineStore("remotePlayback", () => {
 	const handlers = new Set<CommandHandler>();
 	const previewHandlers = new Set<PreviewHandler>();
 	const previewListeners = new Set<(requestId: string, dataUrl: string) => void>();
-	let socket: WebSocket | null = null;
-	let reconnectTimer: ReturnType<typeof setTimeout> | undefined;
-	let attempts = 0;
+	let unsubscribeRemote: (() => void) | null = null;
 	let started = false;
 	let desiredState: RemotePlaybackState | null = null;
 
 	function send(message: unknown): boolean {
-		if (socket?.readyState !== WebSocket.OPEN) return false;
-		socket.send(JSON.stringify(message));
+		if (!unsubscribeRemote) return false;
+		useWsTunnel().send("playback-remote", message);
 		return true;
 	}
 
@@ -106,29 +104,19 @@ export const useRemotePlaybackStore = defineStore("remotePlayback", () => {
 	}
 
 	function connect(): void {
-		const token = getAccessToken();
-		if (!started || !token || socket?.readyState === WebSocket.CONNECTING || socket?.readyState === WebSocket.OPEN) return;
-		status.value = attempts ? "reconnecting" : "connecting";
-		const ws = new WebSocket(buildApiWebSocketUrl("/playback/remote"));
-		socket = ws;
-		ws.addEventListener("open", () => {
-			if (socket !== ws) return ws.close();
-			ws.send(JSON.stringify({ type: "auth", token }));
-		});
-		ws.addEventListener("message", async (event) => {
-			if (socket !== ws || typeof event.data !== "string") return;
-			let message: Record<string, unknown>;
-			try {
-				message = JSON.parse(event.data) as Record<string, unknown>;
-			} catch {
-				return;
-			}
-			if (message.type === "ready") {
-				status.value = "connected";
-				attempts = 0;
-				publishCurrentState();
-			} else if (message.type === "devices" && Array.isArray(message.devices)) {
+		if (!started || !getAccessToken() || unsubscribeRemote) return;
+		status.value = "connecting";
+		let publishedInitial = false;
+		unsubscribeRemote = useWsTunnel().subscribe("playback-remote", async (payload) => {
+			const message = payload as Record<string, unknown> | undefined;
+			if (!message) return;
+			status.value = "connected";
+			if (message.type === "devices" && Array.isArray(message.devices)) {
 				devices.value = message.devices.filter(isRemoteDevice);
+				if (!publishedInitial) {
+					publishedInitial = true;
+					publishCurrentState();
+				}
 			} else if (message.type === "command") {
 				const command = parseCommand(message.command);
 				if (!command) return;
@@ -155,27 +143,12 @@ export const useRemotePlaybackStore = defineStore("remotePlayback", () => {
 				for (const listener of previewListeners) listener(message.requestId, message.dataUrl);
 			}
 		});
-		ws.addEventListener("close", () => {
-			if (socket !== ws) return;
-			socket = null;
-			devices.value = [];
-			if (!started || !getAccessToken()) {
-				status.value = "offline";
-				return;
-			}
-			status.value = "reconnecting";
-			attempts++;
-			reconnectTimer = setTimeout(connect, Math.min(1_000 * 2 ** Math.min(attempts, 4), 15_000));
-		});
-		ws.addEventListener("error", () => ws.close());
 	}
 
 	function onTokenChanged(): void {
-		clearTimeout(reconnectTimer);
-		socket?.close();
-		socket = null;
+		unsubscribeRemote?.();
+		unsubscribeRemote = null;
 		devices.value = [];
-		attempts = 0;
 		if (getAccessToken()) connect();
 		else status.value = "offline";
 	}
@@ -194,9 +167,8 @@ export const useRemotePlaybackStore = defineStore("remotePlayback", () => {
 		if (typeof window !== "undefined") {
 			window.removeEventListener(AUTH_TOKEN_CHANGED_EVENT, onTokenChanged);
 		}
-		clearTimeout(reconnectTimer);
-		socket?.close();
-		socket = null;
+		unsubscribeRemote?.();
+		unsubscribeRemote = null;
 		devices.value = [];
 		status.value = "offline";
 		desiredState = null;

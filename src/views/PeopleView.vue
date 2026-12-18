@@ -120,15 +120,11 @@ watch(
   },
   { immediate: true },
 )
-const refreshTimer = setInterval(() => {
-  if (!document.hidden) void search(true)
-}, 15_000)
 function refreshOnFocus() {
   if (!document.hidden) void search(true)
 }
 document.addEventListener('visibilitychange', refreshOnFocus)
 onBeforeUnmount(() => {
-  clearInterval(refreshTimer)
   document.removeEventListener('visibilitychange', refreshOnFocus)
   searchId++
   if (timer) clearTimeout(timer)

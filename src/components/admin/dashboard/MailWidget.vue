@@ -6,7 +6,7 @@ import StatusPill from '../StatusPill.vue'
 import { useWidgetData } from './useWidgetData'
 
 const { t } = useI18n()
-const { data, failed } = useWidgetData(getMailStatus, 45_000)
+const { data, failed } = useWidgetData(getMailStatus)
 </script>
 
 <template>

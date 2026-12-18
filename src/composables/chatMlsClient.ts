@@ -291,10 +291,22 @@ async function registerDevice(userId: string): Promise<LocalDeviceRecord> {
 const reserveSyncedAtByUser = new Map<string, number>();
 const reserveWatchers = new Set<string>();
 
+export function triggerChatMlsTopUp(userId?: string): void {
+	const ids = userId ? [userId] : [...reserveWatchers];
+	for (const id of ids) {
+		const lastSynced = reserveSyncedAtByUser.get(id) ?? 0;
+		if (Date.now() - lastSynced < 5_000) continue;
+		reserveSyncedAtByUser.set(id, Date.now());
+		void initializeChatMlsDevice(id).catch(() => {
+			reserveSyncedAtByUser.delete(id);
+		});
+	}
+}
+
 function startPackageReserveWatcher(userId: string) {
 	if (typeof window === "undefined" || reserveWatchers.has(userId)) return;
 	reserveWatchers.add(userId);
-	const topUp = () => {
+	const topUpOnVisible = () => {
 		if (document.visibilityState === "hidden") return;
 		const lastSynced = reserveSyncedAtByUser.get(userId) ?? 0;
 		if (Date.now() - lastSynced < 30_000) return;
@@ -303,8 +315,7 @@ function startPackageReserveWatcher(userId: string) {
 			reserveSyncedAtByUser.delete(userId);
 		});
 	};
-	window.setInterval(topUp, 60_000);
-	document.addEventListener("visibilitychange", topUp);
+	document.addEventListener("visibilitychange", topUpOnVisible);
 }
 
 export async function initializeChatMlsDevice(userId: string): Promise<LocalDeviceRecord | null> {

@@ -1,6 +1,6 @@
-import { onBeforeUnmount, onMounted, ref, shallowRef } from 'vue'
+import { onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vue'
 import { getAccessToken } from '../api'
-import { buildApiWebSocketUrl } from '../platform/serverConnection'
+import { useWsTunnel } from './useWsTunnel'
 
 export interface LiveLogEntry {
   id: number
@@ -16,19 +16,13 @@ export type LiveLogStatus = 'connecting' | 'live' | 'disconnected' | 'unauthoriz
 
 const MAX_ENTRIES = 1000
 
-function buildUrl(): string {
-  return buildApiWebSocketUrl('/logs/stream')
-}
-
-/** Streams backend logs over a WebSocket, reconnecting with backoff. */
+/** Streams backend logs over the shared `/api/v1/ws` tunnel. */
 export function useLiveLogs() {
   const entries = shallowRef<LiveLogEntry[]>([])
   const status = ref<LiveLogStatus>('connecting')
   const paused = ref(false)
-  let socket: WebSocket | null = null
-  let retryTimer: ReturnType<typeof setTimeout> | undefined
-  let attempts = 0
-  let stopped = false
+  const tunnel = useWsTunnel()
+  let unsubscribeTunnel: (() => void) | null = null
   let pending: LiveLogEntry[] = []
 
   function append(items: LiveLogEntry[]) {
@@ -40,45 +34,28 @@ export function useLiveLogs() {
   }
 
   function connect() {
-    if (stopped) return
-    status.value = 'connecting'
-    const token = getAccessToken()
-    if (!token) {
+    if (!getAccessToken()) {
       status.value = 'unauthorized'
       return
     }
-    const ws = new WebSocket(buildUrl())
-    socket = ws
-    ws.onopen = () => ws.send(JSON.stringify({ type: 'auth', token }))
-    ws.onmessage = (event) => {
-      let msg: { type: string; entries?: LiveLogEntry[]; entry?: LiveLogEntry }
-      try {
-        msg = JSON.parse(String(event.data))
-      } catch {
-        return
-      }
+    status.value = 'connecting'
+    unsubscribeTunnel?.()
+    unsubscribeTunnel = tunnel.subscribe('logs', (data) => {
+      const msg = data as { type?: string; entries?: LiveLogEntry[]; entry?: LiveLogEntry } | undefined
+      if (!msg) return
       if (msg.type === 'snapshot') {
         status.value = 'live'
-        attempts = 0
         pending = []
         entries.value = (msg.entries ?? []).slice(-MAX_ENTRIES)
       } else if (msg.type === 'log' && msg.entry) {
         append([msg.entry])
       }
-    }
-    ws.onclose = (event) => {
-      if (socket !== ws) return
-      socket = null
-      if (event.code === 4401 || event.code === 4403) {
-        status.value = 'unauthorized'
-        return
-      }
-      status.value = 'disconnected'
-      if (stopped) return
-      const delay = Math.min(30000, 1000 * 2 ** attempts++)
-      retryTimer = setTimeout(connect, delay)
-    }
+    })
   }
+
+  watch(tunnel.connected, (isConnected) => {
+    if (!isConnected && status.value === 'live') status.value = 'disconnected'
+  })
 
   function pause() {
     paused.value = true
@@ -99,9 +76,8 @@ export function useLiveLogs() {
 
   onMounted(connect)
   onBeforeUnmount(() => {
-    stopped = true
-    clearTimeout(retryTimer)
-    socket?.close()
+    unsubscribeTunnel?.()
+    unsubscribeTunnel = null
   })
 
   return { entries, status, paused, pause, resume, clear }

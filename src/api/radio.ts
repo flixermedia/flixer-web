@@ -139,7 +139,7 @@ export async function listRadioStations(): Promise<RadioStationsResponse> {
 }
 
 export function stationStreamUrl(stationId: string, streamToken: string): string {
-	return `/api/radio/stations/${encodeURIComponent(stationId)}/stream?token=${encodeURIComponent(streamToken)}`;
+	return `/api/v1/radio/stations/${encodeURIComponent(stationId)}/stream?token=${encodeURIComponent(streamToken)}`;
 }
 
 export async function getRadioTrackLyrics(trackId: string): Promise<string | null> {
@@ -153,7 +153,7 @@ export async function getRadioStatus(): Promise<RadioStatusResponse> {
 }
 
 export function radioStreamUrl(streamToken: string): string {
-	return `/api/radio/stream?token=${encodeURIComponent(streamToken)}`;
+	return `/api/v1/radio/stream?token=${encodeURIComponent(streamToken)}`;
 }
 
 export async function listAdminRadioStations(): Promise<RadioStationAdmin[]> {

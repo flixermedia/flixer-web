@@ -1,12 +1,15 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { getIndexerStatus } from '../../../api'
+import { getIndexerStatus, type IndexerStatus } from '../../../api'
+import { useLiveTopic } from '../../../composables/useLive'
 import AdminSection from '../AdminSection.vue'
 import { useWidgetData } from './useWidgetData'
 
 const { t } = useI18n()
-const { data, failed } = useWidgetData(getIndexerStatus, 5000)
+const { data: initialData, failed } = useWidgetData(getIndexerStatus)
+const live = useLiveTopic<IndexerStatus>('indexer')
+const data = computed(() => live.data.value ?? initialData.value)
 const totals = computed(() => {
   const queues = data.value?.queues ?? []
   const sum = (pick: (q: (typeof queues)[number]) => number) => queues.reduce((total, q) => total + pick(q), 0)

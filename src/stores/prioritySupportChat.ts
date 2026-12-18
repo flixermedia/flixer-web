@@ -2,6 +2,7 @@ import { defineStore } from "pinia";
 import { computed, ref } from "vue";
 import { domToJpeg } from "modern-screenshot";
 import { getAccessToken } from "../api/client";
+import { useWsTunnel } from "../composables/useWsTunnel";
 import {
 	createSupportTicket,
 	deleteSupportTicket,
@@ -82,7 +83,7 @@ export const usePrioritySupportChatStore = defineStore("prioritySupportChat", ()
 	const isSubmittingTicket = ref(false);
 	const deletingTicketId = ref<string | null>(null);
 
-	let socket: WebSocket | null = null;
+	let unsubscribeSupport: (() => void) | null = null;
 	let reconnectTimer: number | null = null;
 	let backgroundRoomTimer: number | null = null;
 	let hasLoadedInitialMessages = false;
@@ -103,14 +104,8 @@ export const usePrioritySupportChatStore = defineStore("prioritySupportChat", ()
 	function disconnectSocket() {
 		clearReconnectTimer();
 		wsConnected.value = false;
-		if (socket) {
-			socket.onopen = null;
-			socket.onmessage = null;
-			socket.onerror = null;
-			socket.onclose = null;
-			socket.close();
-			socket = null;
-		}
+		unsubscribeSupport?.();
+		unsubscribeSupport = null;
 	}
 
 	function closeChat() {
@@ -228,37 +223,22 @@ export const usePrioritySupportChatStore = defineStore("prioritySupportChat", ()
 
 	function connectSocket() {
 		if (!isOpen.value || !hasPrioritySupport.value) return;
-		const token = getAccessToken();
-		if (!token) return;
-		if (socket && (socket.readyState === WebSocket.OPEN || socket.readyState === WebSocket.CONNECTING)) {
-			return;
-		}
+		if (!getAccessToken() || unsubscribeSupport) return;
 
 		clearReconnectTimer();
 		if (messages.value.length === 0) {
 			isLoadingChat.value = true;
 		}
 
-		const ws = new WebSocket(buildApiWebSocketUrl("/cloud/support/live"));
-		socket = ws;
-
-		ws.onopen = () => {
-			ws.send(JSON.stringify({ type: "auth", token }));
-		};
-
-		ws.onmessage = (event) => {
-			let data: {
+		unsubscribeSupport = useWsTunnel().subscribe("support", (payload) => {
+			const data = payload as {
 				type?: string;
 				reason?: string;
 				room?: { rid: string; open: boolean } | null;
 				messages?: SupportChatMessage[];
 				message?: SupportChatMessage | string;
 			};
-			try {
-				data = JSON.parse(String(event.data));
-			} catch {
-				return;
-			}
+			if (!data) return;
 
 			if (data.type === "ready" || data.type === "state") {
 				wsConnected.value = true;
@@ -292,22 +272,7 @@ export const usePrioritySupportChatStore = defineStore("prioritySupportChat", ()
 					chatError.value = data.message;
 				}
 			}
-		};
-
-		ws.onerror = () => {
-			wsConnected.value = false;
-		};
-
-		ws.onclose = () => {
-			wsConnected.value = false;
-			isLoadingChat.value = false;
-			socket = null;
-			if (isOpen.value && hasPrioritySupport.value) {
-				reconnectTimer = window.setTimeout(() => {
-					connectSocket();
-				}, RECONNECT_DELAY_MS);
-			}
-		};
+		});
 	}
 
 	async function fetchMessages(silent = false) {
@@ -386,14 +351,8 @@ export const usePrioritySupportChatStore = defineStore("prioritySupportChat", ()
 	}
 
 	function startBackgroundRoomWatcher() {
-		if (backgroundRoomTimer !== null || typeof window === "undefined") return;
-		backgroundRoomTimer = window.setInterval(async () => {
-			if (isOpen.value || !hasPrioritySupport.value || document.visibilityState === "hidden") return;
-			const [error, data] = await catchError(getSupportMessages());
-			if (error || !data?.room?.open) return;
-			applyMessagesUpdate(data.room, data.messages);
-			await openChat(false);
-		}, 15_000);
+		if (!hasPrioritySupport.value || typeof window === "undefined") return;
+		connectSocket();
 	}
 
 	async function restoreOpenChat() {
@@ -538,8 +497,8 @@ export const usePrioritySupportChatStore = defineStore("prioritySupportChat", ()
 		messages.value = [...messages.value, optimisticMsg];
 
 		try {
-			if (!screenshot && socket && socket.readyState === WebSocket.OPEN && wsConnected.value) {
-				socket.send(JSON.stringify({ type: "send", message: text }));
+			if (!screenshot && unsubscribeSupport && wsConnected.value) {
+				useWsTunnel().send("support", { type: "send", message: text });
 				return;
 			}
 

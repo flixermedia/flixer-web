@@ -7,7 +7,7 @@ import { notify } from "../composables/notify";
 import { expectedPosition, type PartyState } from "../composables/partyClock";
 import { useAudioPlayer, type PartyAudioCommand, type QueueTrack } from "../composables/useAudioPlayer";
 import { i18n } from "../i18n";
-import { buildApiWebSocketUrl } from "../platform/serverConnection";
+import { useWsTunnel } from "../composables/useWsTunnel";
 import { randomUuid } from "../utils/randomUuid";
 import { usePaymentsStore } from "./payments";
 import { registerSessionReset } from "./pinia";
@@ -63,10 +63,9 @@ export const usePartyStore = defineStore("party", () => {
 	const isHost = computed(() => !!party.value && !!profileStore.profile && party.value.host.id === profileStore.profile.id);
 	const isGuest = computed(() => !!party.value && !isHost.value);
 
-	let socket: WebSocket | null = null;
+	let unsubscribeParty: (() => void) | null = null;
+	let partyChannel: string | null = null;
 	let wantedId: string | null = null;
-	let retryTimer: ReturnType<typeof setTimeout> | undefined;
-	let attempts = 0;
 	let clockSyncTimer: ReturnType<typeof setInterval> | undefined;
 	let clockOffset = 0;
 	let bestClockRtt = Number.POSITIVE_INFINITY;
@@ -83,25 +82,23 @@ export const usePartyStore = defineStore("party", () => {
 	}
 
 	function sendCallSignal(callId: string, payload: string, to?: string): boolean {
-		if (socket?.readyState !== WebSocket.OPEN) return false;
-		socket.send(JSON.stringify({ type: "call-signal", callId, payload, ...(to ? { to } : {}) }));
+		if (!unsubscribeParty || !partyChannel) return false;
+		useWsTunnel().send(partyChannel, { type: "call-signal", callId, payload, ...(to ? { to } : {}) });
 		return true;
 	}
 
 	function send(message: unknown) {
-		if (socket?.readyState === WebSocket.OPEN) socket.send(JSON.stringify(message));
+		if (unsubscribeParty && partyChannel) useWsTunnel().send(partyChannel, message);
 	}
 
 	function reset() {
 		wantedId = null;
-		clearTimeout(retryTimer);
 		clearInterval(clockSyncTimer);
 		clockSyncTimer = undefined;
 		pendingPings.clear();
-		retryTimer = undefined;
-		const ws = socket;
-		socket = null;
-		ws?.close();
+		unsubscribeParty?.();
+		unsubscribeParty = null;
+		partyChannel = null;
 		party.value = null;
 		latest.value = null;
 		messages.value = [];
@@ -111,7 +108,6 @@ export const usePartyStore = defineStore("party", () => {
 		appliedItemId = null;
 		applyingAudioItemId = null;
 		audio.correctPartyDrift(audio.currentTime.value);
-		attempts = 0;
 		if (typeof sessionStorage !== "undefined") {
 			sessionStorage.removeItem(STORAGE_KEY);
 		}
@@ -175,7 +171,7 @@ export const usePartyStore = defineStore("party", () => {
 	}
 
 	function sendTimePing() {
-		if (socket?.readyState !== WebSocket.OPEN) return;
+		if (!unsubscribeParty || !partyChannel || !useWsTunnel().connected.value) return;
 		const requestId = `${++nextPingId}`;
 		const wallTime = Date.now();
 		pendingPings.set(requestId, { wallTime, monotonicTime: performance.now() });
@@ -194,8 +190,8 @@ export const usePartyStore = defineStore("party", () => {
 			onFailure?.(t("party.signIn"));
 			return;
 		}
-		const ws = new WebSocket(buildApiWebSocketUrl("/party"));
-		socket = ws;
+		unsubscribeParty?.();
+		partyChannel = `party:${wantedId}`;
 		pendingPings.clear();
 		bestClockRtt = Number.POSITIVE_INFINITY;
 		let settled = !onFirstState;
@@ -205,12 +201,8 @@ export const usePartyStore = defineStore("party", () => {
 			onFailure?.(message);
 		};
 
-		ws.onopen = () => {
-			if (socket === ws) ws.send(JSON.stringify({ type: "auth", token }));
-		};
-		ws.onmessage = (event) => {
-			if (socket !== ws) return;
-			let message: {
+		unsubscribeParty = useWsTunnel().subscribe(partyChannel, (raw) => {
+			const message = raw as {
 				type?: string;
 				party?: PartySnapshot;
 				message?: PartyChatMessage | string;
@@ -224,19 +216,11 @@ export const usePartyStore = defineStore("party", () => {
 				from?: string;
 				to?: string;
 				payload?: string;
-			};
-			try {
-				message = JSON.parse(String(event.data));
-			} catch {
-				return;
-			}
-			if (message.type === "ready") {
-				ws.send(JSON.stringify({ type: "join", partyId: wantedId }));
-				sendTimePing();
-			} else if (message.type === "state" && message.party && typeof message.serverTime === "number") {
+			} | undefined;
+			if (!message) return;
+			if (message.type === "state" && message.party && typeof message.serverTime === "number") {
 				if (party.value?.id === message.party.id && message.party.version < party.value.version) return;
 				status.value = "live";
-				attempts = 0;
 				party.value = message.party;
 				if (!Number.isFinite(bestClockRtt)) clockOffset = message.serverTime - Date.now();
 				latest.value = {
@@ -291,19 +275,7 @@ export const usePartyStore = defineStore("party", () => {
 				}
 				if (latest.value) applyState();
 			}
-		};
-		ws.onclose = (event) => {
-			if (socket !== ws) return;
-			socket = null;
-			if (!wantedId) return;
-			if (event.code === CLOSE_UNAUTHORIZED || !settled) {
-				fail(t("party.joinFailed"));
-				reset();
-				return;
-			}
-			status.value = "reconnecting";
-			retryTimer = setTimeout(() => connect(), Math.min(MAX_BACKOFF_MS, 1000 * 2 ** attempts++));
-		};
+		});
 	}
 
 	function open(id: string): Promise<PartySnapshot> {
@@ -325,7 +297,7 @@ export const usePartyStore = defineStore("party", () => {
 
 	function sendCommand(action: PartyAudioCommand["action"], values: { itemId?: string; position?: number } = {}): boolean {
 		if (!isHost.value) return false;
-		if (socket?.readyState !== WebSocket.OPEN) {
+		if (!unsubscribeParty) {
 			notify.info(t("party.reconnecting"));
 			return false;
 		}
@@ -430,11 +402,8 @@ export const usePartyStore = defineStore("party", () => {
 			void resume();
 			return;
 		}
-		clearTimeout(retryTimer);
-		retryTimer = undefined;
-		const previousSocket = socket;
-		socket = null;
-		previousSocket?.close();
+		unsubscribeParty?.();
+		unsubscribeParty = null;
 		status.value = "reconnecting";
 		connect();
 	}

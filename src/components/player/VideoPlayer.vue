@@ -211,7 +211,7 @@ let lastPointerType = 'mouse'
 const nativeHls = supportsNativeHls()
 const shakaSupported = isShakaSupported()
 const compat = props.live || props.standalone ? '' : detectCompatProfile()
-const isRemoteStream = computed(() => props.streamUrl.includes('/api/playback/remote-stream'))
+const isRemoteStream = computed(() => props.streamUrl.includes('/api/v1/playback/remote-stream'))
 const directPlay = computed(() => !compat && height.value === 0 && streamInfo.value.playMethod === 'DirectPlay')
 const useHls = computed(() => !props.live && !compat && !isRemoteStream.value && (nativeHls || shakaSupported) && !directPlay.value)
 const useShaka = computed(() => {
