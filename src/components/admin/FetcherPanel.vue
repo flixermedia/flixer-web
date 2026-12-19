@@ -5,11 +5,7 @@ import { catchError } from "../../utils/catchError";
 import { notify } from "../../composables/notify";
 import UiButton from "../ui/UiButton.vue";
 
-type Section = "queue" | "indexers" | "hunting" | "libraries";
-
-const props = withDefaults(defineProps<{ section?: Section }>(), {
-	section: "queue",
-});
+type SubTab = "queue" | "media" | "indexers" | "hunting" | "settings";
 
 interface TrackerDef {
 	id: string;
@@ -68,6 +64,7 @@ interface FlixerLibraryRow {
 	folders: Array<{ location: string; available: boolean; writable: boolean; readOnly: boolean }>;
 }
 
+const activeTab = ref<SubTab>("queue");
 const loading = ref(false);
 const downloads = ref<DownloadRow[]>([]);
 const media = ref<MediaRow[]>([]);
@@ -153,11 +150,17 @@ onMounted(() => {
 
 <template>
 	<div class="flex flex-col gap-6">
-		<div class="flex items-center justify-end">
+		<div class="flex flex-wrap items-center justify-between gap-3">
+			<div class="flex flex-wrap gap-2">
+				<UiButton v-for="t in (['queue', 'media', 'indexers', 'hunting', 'settings'] as const)" :key="t"
+					:variant="activeTab === t ? 'primary' : 'secondary'" size="sm" @click="activeTab = t">
+					{{ t.charAt(0).toUpperCase() + t.slice(1) }}
+				</UiButton>
+			</div>
 			<UiButton variant="secondary" size="sm" :disabled="loading" @click="loadAll">Refresh</UiButton>
 		</div>
 
-		<section v-if="props.section === 'queue'" class="rounded-xl border border-flixer-border bg-flixer-surface/60 p-4">
+		<section v-if="activeTab === 'queue'" class="rounded-xl border border-flixer-border bg-flixer-surface/60 p-4">
 			<h3 class="text-sm font-semibold text-white">Download Queue</h3>
 			<p v-if="downloads.length === 0" class="mt-3 text-xs text-flixer-muted">No active or recent downloads.</p>
 			<div v-else class="mt-3 flex flex-col gap-2">
@@ -176,7 +179,7 @@ onMounted(() => {
 			</div>
 		</section>
 
-		<section v-if="props.section === 'queue'" class="rounded-xl border border-flixer-border bg-flixer-surface/60 p-4">
+		<section v-if="activeTab === 'media'" class="rounded-xl border border-flixer-border bg-flixer-surface/60 p-4">
 			<div class="flex items-center justify-between gap-2">
 				<h3 class="text-sm font-semibold text-white">Monitored Media</h3>
 				<router-link :to="{ name: 'admin', query: { tab: 'requests' } }" class="text-xs font-semibold text-flixer-accent hover:underline">Manage in Requests →</router-link>
@@ -196,7 +199,7 @@ onMounted(() => {
 			</div>
 		</section>
 
-		<section v-if="props.section === 'indexers'" class="rounded-xl border border-flixer-border bg-flixer-surface/60 p-4">
+		<section v-if="activeTab === 'indexers'" class="rounded-xl border border-flixer-border bg-flixer-surface/60 p-4">
 			<h3 class="text-sm font-semibold text-white">Modular Trackers &amp; Indexers</h3>
 			<div class="mt-3 flex flex-wrap items-end gap-2">
 				<select v-model="selectedDefId" class="rounded border border-flixer-border bg-flixer-background px-2.5 py-1.5 text-xs text-white">
@@ -222,7 +225,7 @@ onMounted(() => {
 			</div>
 		</section>
 
-		<section v-if="props.section === 'hunting'" class="rounded-xl border border-flixer-border bg-flixer-surface/60 p-4">
+		<section v-if="activeTab === 'hunting'" class="rounded-xl border border-flixer-border bg-flixer-surface/60 p-4">
 			<div class="flex items-center justify-between">
 				<h3 class="text-sm font-semibold text-white">Huntarr Automation</h3>
 				<div class="flex gap-2">
@@ -238,7 +241,7 @@ onMounted(() => {
 			</div>
 		</section>
 
-		<section v-if="props.section === 'libraries'" class="rounded-xl border border-flixer-border bg-flixer-surface/60 p-4">
+		<section v-if="activeTab === 'settings'" class="rounded-xl border border-flixer-border bg-flixer-surface/60 p-4">
 			<div class="flex items-center justify-between">
 				<h3 class="text-sm font-semibold text-white">Synced Flixer Libraries</h3>
 				<router-link :to="{ name: 'admin', query: { tab: 'library' } }" class="text-xs font-semibold text-flixer-accent hover:underline">Manage in Libraries</router-link>

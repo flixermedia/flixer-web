@@ -10,13 +10,12 @@ export function useAdminTabs() {
   return computed<AdminTabItem[]>(() =>
     ADMIN_TAB_IDS.filter((id) => {
       if (id === 'ai' && !companions.value.ai) return false
+      if (id === 'fetcher' && !companions.value.fetcher) return false
       return true
     }).map((id) => ({
       id,
       label: t(`admin.groups.${id}`),
-      pages: pagesOf(id)
-        .filter((page) => !(page.startsWith('fetcher') && !companions.value.fetcher))
-        .map((page) => ({ id: page, label: t(`admin.pages.${page}`) })),
+      pages: pagesOf(id).map((page) => ({ id: page, label: t(`admin.pages.${page}`) })),
     })),
   )
 }

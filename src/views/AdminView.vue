@@ -20,7 +20,7 @@ const tabs = useAdminTabs()
 const { companions } = useCompanions()
 const location = computed(() => resolveAdminLocation(route.query.tab, route.query.page))
 const companionUnavailable = computed(
-  () => (location.value.tab === 'ai' && !companions.value.ai) || (location.value.page.startsWith('fetcher') && !companions.value.fetcher),
+  () => (location.value.tab === 'ai' && !companions.value.ai) || (location.value.tab === 'fetcher' && !companions.value.fetcher),
 )
 const blocks = computed(() => ADMIN_PAGE_BLOCKS[location.value.page])
 const pluginId = computed(() => (location.value.tab === 'plugins' && typeof route.query.plugin === 'string' ? route.query.plugin : ''))

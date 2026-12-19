@@ -16,6 +16,7 @@ export const ADMIN_TAB_ICONS: Record<AdminTabId, string> = {
   videoPlayer: 'lucide:clapperboard',
   radio: 'lucide:radio',
   ai: 'lucide:sparkles',
+  fetcher: 'lucide:download-cloud',
   communications: 'lucide:messages-square',
   payments: 'lucide:credit-card',
   plugins: 'lucide:puzzle',
@@ -88,8 +89,5 @@ export const ADMIN_PAGE_ICONS: Record<AdminPageId, string> = {
   search: 'lucide:search',
   updates: 'lucide:refresh-cw',
   backups: 'lucide:archive',
-  fetcherQueue: 'lucide:download-cloud',
-  fetcherIndexers: 'lucide:radar',
-  fetcherHunting: 'lucide:crosshair',
-  fetcherLibraries: 'lucide:folder-check',
+  fetcher: 'lucide:download-cloud',
 }

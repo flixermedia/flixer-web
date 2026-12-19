@@ -9,13 +9,13 @@ import { useAdminTabs } from "./useAdminTabs";
 describe("useAdminTabs companion gating", () => {
 	const i18n = createI18n({ legacy: false, locale: "en", messages: { en } });
 
-	async function readTabs() {
-		let result: Array<{ id: string; pages: Array<{ id: string }> }> = [];
+	async function readTabs(): Promise<string[]> {
+		let result: string[] = [];
 		const app = createSSRApp(
 			defineComponent({
 				setup() {
 					const tabs = useAdminTabs();
-					result = tabs.value.map((t) => ({ id: t.id, pages: t.pages }));
+					result = tabs.value.map((t) => t.id);
 					return () => null;
 				},
 			}),
@@ -25,26 +25,17 @@ describe("useAdminTabs companion gating", () => {
 		return result;
 	}
 
-	it("hides ai tab and fetcher sub-pages under requests when companions are unavailable", async () => {
+	it("hides ai and fetcher admin tabs when companions are unavailable", async () => {
 		setCompanionAvailabilityForTest({ ai: false, fetcher: false });
-		const tabs = await readTabs();
-		expect(tabs.map((t) => t.id)).not.toContain("ai");
-		expect(tabs.map((t) => t.id)).not.toContain("fetcher");
-		const reqTab = tabs.find((t) => t.id === "requests");
-		expect(reqTab?.pages.map((p) => p.id)).toEqual(["requests"]);
+		const ids = await readTabs();
+		expect(ids).not.toContain("ai");
+		expect(ids).not.toContain("fetcher");
 	});
 
-	it("shows ai tab and fetcher sub-pages under requests when companions are available", async () => {
+	it("shows ai and fetcher admin tabs when companions are available", async () => {
 		setCompanionAvailabilityForTest({ ai: true, fetcher: true });
-		const tabs = await readTabs();
-		expect(tabs.map((t) => t.id)).toContain("ai");
-		const reqTab = tabs.find((t) => t.id === "requests");
-		expect(reqTab?.pages.map((p) => p.id)).toEqual([
-			"requests",
-			"fetcherQueue",
-			"fetcherIndexers",
-			"fetcherHunting",
-			"fetcherLibraries",
-		]);
+		const ids = await readTabs();
+		expect(ids).toContain("ai");
+		expect(ids).toContain("fetcher");
 	});
 });
