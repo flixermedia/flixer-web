@@ -59,7 +59,9 @@ interface FlixerLibraryRow {
 	id: string;
 	name: string;
 	type: string;
-	folders: Array<{ location: string; available: boolean }>;
+	readOnly: boolean;
+	writable: boolean;
+	folders: Array<{ location: string; available: boolean; writable: boolean; readOnly: boolean }>;
 }
 
 const activeTab = ref<SubTab>("queue");
@@ -208,8 +210,10 @@ onMounted(() => {
 				<input v-model="newMediaTitle" type="text" placeholder="Title or Artist/Author" class="min-w-[220px] rounded border border-flixer-border bg-flixer-background px-2.5 py-1.5 text-xs text-white" />
 				<input v-model="newMediaYear" type="text" placeholder="Year" class="w-24 rounded border border-flixer-border bg-flixer-background px-2.5 py-1.5 text-xs text-white" />
 				<select v-model="newMediaLibraryId" class="rounded border border-flixer-border bg-flixer-background px-2.5 py-1.5 text-xs text-white">
-					<option value="">Auto-match Flixer Library</option>
-					<option v-for="lib in flixerLibraries" :key="lib.id" :value="lib.id">{{ lib.name }} ({{ lib.type }})</option>
+					<option value="">Auto-match Writable Flixer Library</option>
+					<option v-for="lib in flixerLibraries" :key="lib.id" :value="lib.id" :disabled="lib.readOnly">
+						{{ lib.name }} ({{ lib.type }}){{ lib.readOnly ? " — Read-Only" : "" }}
+					</option>
 				</select>
 				<UiButton size="sm" @click="addMedia">Add Monitored</UiButton>
 			</div>
@@ -273,11 +277,20 @@ onMounted(() => {
 			</div>
 			<p v-if="flixerLibraries.length === 0" class="mt-3 text-xs text-flixer-muted">No Flixer libraries configured yet.</p>
 			<div v-else class="mt-4 flex flex-col gap-2">
+				<p v-if="flixerLibraries.some((l) => l.readOnly)" class="rounded-lg border border-amber-500/40 bg-amber-500/10 px-3 py-2 text-xs text-amber-200">
+					Read-only libraries cannot receive downloaded media. Flixer Fetcher will only import into writable libraries.
+				</p>
 				<div v-for="lib in flixerLibraries" :key="lib.id" class="flex items-center justify-between rounded-lg border border-flixer-border/60 bg-black/20 px-3 py-2 text-xs">
 					<div>
 						<span class="font-semibold text-white">{{ lib.name }}</span>
 						<span class="ml-2 uppercase text-flixer-accent">{{ lib.type }}</span>
-						<div class="mt-0.5 text-flixer-muted">{{ lib.folders.map((f) => f.location).join(", ") || "No folders" }}</div>
+						<span
+							class="ml-2 rounded px-1.5 py-0.5 text-[10px] font-semibold uppercase"
+							:class="lib.readOnly ? 'bg-amber-500/20 text-amber-300' : 'bg-emerald-500/20 text-emerald-300'"
+						>
+							{{ lib.readOnly ? "Read-Only" : "Writable" }}
+						</span>
+						<div class="mt-0.5 text-flixer-muted">{{ lib.folders.map((f) => `${f.location}${f.readOnly ? " (read-only)" : ""}`).join(", ") || "No folders" }}</div>
 					</div>
 				</div>
 			</div>
