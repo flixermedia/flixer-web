@@ -73,6 +73,11 @@ const definitions = ref<TrackerDef[]>([]);
 const huntConfigs = ref<HuntConfigRow[]>([]);
 const flixerLibraries = ref<FlixerLibraryRow[]>([]);
 
+const newMediaType = ref<"movie" | "series" | "music" | "book">("movie");
+const newMediaTitle = ref("");
+const newMediaYear = ref<string>("");
+const newMediaLibraryId = ref<string>("");
+
 const selectedDefId = ref("1337x");
 const newIndexerBaseUrl = ref("");
 const newIndexerSettings = ref<Record<string, string>>({});
@@ -96,6 +101,26 @@ async function loadAll() {
 	if (!hunt[0] && hunt[1]) huntConfigs.value = hunt[1].data;
 	if (!libs[0] && libs[1]) flixerLibraries.value = libs[1].data;
 	loading.value = false;
+}
+
+async function addMedia() {
+	if (!newMediaTitle.value.trim()) return;
+	const [err] = await catchError(
+		apiRequest({
+			method: "POST",
+			url: "/admin/fetcher/media",
+			data: {
+				mediaType: newMediaType.value,
+				title: newMediaTitle.value.trim(),
+				year: newMediaYear.value ? Number.parseInt(newMediaYear.value, 10) : null,
+				libraryId: newMediaLibraryId.value || null,
+			},
+		}),
+	);
+	if (err) return notify.error("Failed to add monitored item.");
+	newMediaTitle.value = "";
+	newMediaYear.value = "";
+	await loadAll();
 }
 
 async function addIndexerModule() {
@@ -128,12 +153,6 @@ async function testIndexer(id: string) {
 	if (err || !res?.data?.ok) return notify.error(res?.data?.error || "Tracker test failed.");
 	notify.success(`Tracker OK (${res.data.count} results).`);
 	await loadAll();
-}
-
-async function searchMedia(id: string) {
-	const [err] = await catchError(apiRequest({ method: "POST", url: `/admin/fetcher/media/${id}/search` }));
-	if (err) return notify.error("Search failed.");
-	notify.success("Search triggered.");
 }
 
 async function runHunt(mode: "missing" | "upgrade") {
@@ -180,21 +199,31 @@ onMounted(() => {
 		</section>
 
 		<section v-if="activeTab === 'media'" class="rounded-xl border border-flixer-border bg-flixer-surface/60 p-4">
-			<div class="flex items-center justify-between gap-2">
-				<h3 class="text-sm font-semibold text-white">Monitored Media</h3>
-				<router-link :to="{ name: 'admin', query: { tab: 'requests' } }" class="text-xs font-semibold text-flixer-accent hover:underline">Manage in Requests →</router-link>
+			<h3 class="text-sm font-semibold text-white">Monitored Media</h3>
+			<div class="mt-3 flex flex-wrap gap-2">
+				<select v-model="newMediaType" class="rounded border border-flixer-border bg-flixer-background px-2.5 py-1.5 text-xs text-white">
+					<option value="movie">Movie</option>
+					<option value="series">TV Series</option>
+					<option value="music">Music Artist</option>
+					<option value="book">Book / Audiobook</option>
+				</select>
+				<input v-model="newMediaTitle" type="text" placeholder="Title or Artist/Author" class="min-w-[220px] rounded border border-flixer-border bg-flixer-background px-2.5 py-1.5 text-xs text-white" />
+				<input v-model="newMediaYear" type="text" placeholder="Year" class="w-24 rounded border border-flixer-border bg-flixer-background px-2.5 py-1.5 text-xs text-white" />
+				<select v-model="newMediaLibraryId" class="rounded border border-flixer-border bg-flixer-background px-2.5 py-1.5 text-xs text-white">
+					<option value="">Auto-match Writable Flixer Library</option>
+					<option v-for="lib in flixerLibraries" :key="lib.id" :value="lib.id" :disabled="lib.readOnly">
+						{{ lib.name }} ({{ lib.type }}){{ lib.readOnly ? " — Read-Only" : "" }}
+					</option>
+				</select>
+				<UiButton size="sm" @click="addMedia">Add Monitored</UiButton>
 			</div>
-			<p v-if="media.length === 0" class="mt-3 text-xs text-flixer-muted">No monitored media yet. Approved requests from Requests will appear here automatically.</p>
-			<div v-else class="mt-4 flex flex-col gap-2">
+			<div class="mt-4 flex flex-col gap-2">
 				<div v-for="m in media" :key="m.id" class="flex items-center justify-between rounded-lg border border-flixer-border/60 bg-black/20 px-3 py-2 text-xs">
 					<div>
 						<div class="font-medium text-white">{{ m.title }} <span v-if="m.year" class="text-flixer-muted">({{ m.year }})</span></div>
 						<div class="text-flixer-muted">{{ m.mediaType }} · {{ m.hasFile ? `Available (${m.currentQuality ?? 'OK'})` : 'Wanted' }}</div>
 					</div>
-					<div class="flex gap-2">
-						<UiButton size="sm" variant="secondary" @click="searchMedia(m.id)">Search</UiButton>
-						<UiButton size="sm" variant="secondary" @click="apiRequest({ method: 'DELETE', url: `/admin/fetcher/media/${m.id}` }).then(loadAll)">Remove</UiButton>
-					</div>
+					<UiButton size="sm" variant="secondary" @click="apiRequest({ method: 'DELETE', url: `/admin/fetcher/media/${m.id}` }).then(loadAll)">Remove</UiButton>
 				</div>
 			</div>
 		</section>
