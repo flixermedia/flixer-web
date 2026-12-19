@@ -15,7 +15,6 @@ export const ADMIN_TABS = {
 	videoPlayer: ["playerSettings", "widevine"],
 	radio: ["radioStations", "radioElevenLabs", "radioCache"],
 	ai: ["ai", "aiService", "aiRecommendations", "aiKaraoke", "aiLyrics", "aiRadio", "aiActivity"],
-	fetcher: ["fetcher"],
 	payments: ["payments", "paymentsCatalog", "paymentsSales"],
 	advertising: ["advertisements"],
 	plugins: ["plugins"],

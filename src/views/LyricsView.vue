@@ -20,14 +20,12 @@ import { getPreferences } from "../api";
 import { emulateWordTimings } from "../composables/lrc";
 import { catchError } from "../utils/catchError";
 import { useAudioPlayer } from "../composables/useAudioPlayer";
-import { useCompanions } from "../composables/useCompanions";
 import { useRadioPlayerStore } from "../stores/radioPlayer";
 import { isNativeTv, isTvMode } from "../platform/tvMode";
 
 const { t } = useI18n();
 const router = useRouter();
 const player = useAudioPlayer();
-const { companions } = useCompanions();
 const radio = useRadioPlayerStore();
 const { current, isPlaying, isLoading, currentTime, duration, lyrics, lyricsLoading } = player;
 const emulateLyricWordTiming = ref(true);
@@ -110,7 +108,6 @@ onBeforeUnmount(() => {
 			</UiButton>
 			<div v-if="!isRadioMode" class="flex items-center gap-2">
 				<UiButton
-					v-if="companions.ai"
 					:variant="player.karaokeEnabled.value ? 'accent' : 'secondary'"
 					size="icon-md"
 					icon="lucide:mic"

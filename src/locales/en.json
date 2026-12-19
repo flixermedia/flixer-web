@@ -1469,7 +1469,6 @@
       "aiLyrics": "Configure Whisper word-level lyrics alignment, compute precision, and model lifecycle.",
       "aiRadio": "Configure Radio DJ LLM prompts, generation parameters, voice mixing, and idle unload.",
       "aiActivity": "Monitor live events and background jobs from the AI service.",
-      "fetcher": "Manage automated media fetching, trackers, Huntarr, and downloads.",
       "users": "Manage accounts, sign-in policies, devices and access.",
       "networking": "Configure addresses, ports and remote access.",
       "buddies": "Connect and manage federated Flixer Buddy servers.",
@@ -1519,7 +1518,6 @@
       "videoPlayer": "Video Player",
       "radio": "Flixer Radio",
       "ai": "Flixer AI",
-      "fetcher": "Flixer Fetcher",
       "communications": "Communications"
     },
     "cloud": {
@@ -3079,7 +3077,6 @@
         "indexer": "Flixer Indexer",
         "web": "Flixer Web",
         "ai": "Flixer AI",
-      "fetcher": "Flixer Fetcher",
         "logger": "Flixer Logger",
         "updater": "Flixer Updater"
       },
@@ -3809,7 +3806,6 @@
       "aiLyrics": "Lyrics Sync",
       "aiRadio": "Radio AI",
       "aiActivity": "Activity Log",
-      "fetcher": "Flixer Fetcher",
       "cloud": "Flixer Cloud",
       "prioritySupport": "Priority Support",
       "server": "Server",

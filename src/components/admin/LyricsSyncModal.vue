@@ -9,7 +9,6 @@ import { consumeCompletedLyricsJobResult, getLyricsBackgroundJob, setLyricsModal
 import { notify } from "../../composables/notify";
 import { checkLineGrammar } from "../../composables/lyricGrammar";
 import { useAudioPlayer } from "../../composables/useAudioPlayer";
-import { useCompanions } from "../../composables/useCompanions";
 import { describeRequestError } from "../../composables/useProfile";
 import { catchError } from "../../utils/catchError";
 
@@ -17,8 +16,6 @@ const props = defineProps<{
 	itemId: string;
 	title?: string;
 }>();
-
-const { companions } = useCompanions();
 
 defineOptions({ modalGroup: "default" });
 
@@ -1890,7 +1887,6 @@ onBeforeUnmount(() => {
 							</span>
 						</Button>
 						<Button
-							v-if="companions.ai"
 							type="button"
 							class="inline-flex h-8 shrink-0 items-center justify-center gap-1.5 rounded border border-flixer-accent/50 bg-flixer-primary/20 px-2.5 text-xs font-semibold text-white hover:bg-flixer-primary/35 disabled:opacity-50"
 							:disabled="autoSyncing || splittingStems"
@@ -2117,7 +2113,6 @@ onBeforeUnmount(() => {
 							<span>{{ !playing && streamUrl ? "Play (Space)" : "Stamp Word (Enter)" }}</span>
 						</Button>
 						<Button
-							v-if="companions.ai"
 							type="button"
 							class="inline-flex h-8 shrink-0 items-center justify-center gap-1.5 rounded border border-flixer-accent/50 bg-flixer-primary/20 px-2.5 text-xs font-semibold text-white hover:bg-flixer-primary/35 disabled:opacity-50"
 							:disabled="autoSyncing || splittingStems"

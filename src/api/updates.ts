@@ -3,7 +3,7 @@ import { api } from './client'
 import type { UpdateComponent as BaseUpdateComponent, UpdateRun, UpdateStatus as BaseUpdateStatus } from 'flixer-api-client'
 export type { UpdateRun } from 'flixer-api-client'
 export type UpdateChannel = 'stable' | 'beta'
-export type UpdateComponent = Omit<BaseUpdateComponent, 'id'> & { id: BaseUpdateComponent['id'] | 'ai' | 'fetcher' | 'logger' | 'updater' }
+export type UpdateComponent = Omit<BaseUpdateComponent, 'id'> & { id: BaseUpdateComponent['id'] | 'ai' | 'logger' | 'updater' }
 export type UpdateStatus = Omit<BaseUpdateStatus, 'components'> & {
   channel?: UpdateChannel
   betaEntitled?: boolean
