@@ -55,11 +55,10 @@ interface HuntConfigRow {
 	cooldownHours: number;
 }
 
-interface FlixerLibraryRow {
+interface RootFolderRow {
 	id: string;
-	name: string;
-	type: string;
-	folders: Array<{ location: string; available: boolean }>;
+	mediaType: string;
+	path: string;
 }
 
 const activeTab = ref<SubTab>("queue");
@@ -69,35 +68,37 @@ const media = ref<MediaRow[]>([]);
 const indexers = ref<IndexerRow[]>([]);
 const definitions = ref<TrackerDef[]>([]);
 const huntConfigs = ref<HuntConfigRow[]>([]);
-const flixerLibraries = ref<FlixerLibraryRow[]>([]);
+const rootFolders = ref<RootFolderRow[]>([]);
 
 const newMediaType = ref<"movie" | "series" | "music" | "book">("movie");
 const newMediaTitle = ref("");
 const newMediaYear = ref<string>("");
-const newMediaLibraryId = ref<string>("");
 
 const selectedDefId = ref("1337x");
 const newIndexerBaseUrl = ref("");
 const newIndexerSettings = ref<Record<string, string>>({});
 
+const newRootType = ref<"movie" | "series" | "music" | "book">("movie");
+const newRootPath = ref("");
+
 const selectedDef = computed(() => definitions.value.find((d) => d.id === selectedDefId.value) ?? null);
 
 async function loadAll() {
 	loading.value = true;
-	const [dl, med, idx, defs, hunt, libs] = await Promise.all([
+	const [dl, med, idx, defs, hunt, roots] = await Promise.all([
 		catchError(apiRequest<DownloadRow[]>({ method: "GET", url: "/admin/fetcher/downloads" })),
 		catchError(apiRequest<MediaRow[]>({ method: "GET", url: "/admin/fetcher/media" })),
 		catchError(apiRequest<IndexerRow[]>({ method: "GET", url: "/admin/fetcher/indexers" })),
 		catchError(apiRequest<TrackerDef[]>({ method: "GET", url: "/admin/fetcher/indexers/definitions" })),
 		catchError(apiRequest<HuntConfigRow[]>({ method: "GET", url: "/admin/fetcher/hunting/configs" })),
-		catchError(apiRequest<FlixerLibraryRow[]>({ method: "GET", url: "/admin/fetcher/libraries" })),
+		catchError(apiRequest<RootFolderRow[]>({ method: "GET", url: "/admin/fetcher/settings/root-folders" })),
 	]);
 	if (!dl[0] && dl[1]) downloads.value = dl[1].data;
 	if (!med[0] && med[1]) media.value = med[1].data;
 	if (!idx[0] && idx[1]) indexers.value = idx[1].data;
 	if (!defs[0] && defs[1]) definitions.value = defs[1].data;
 	if (!hunt[0] && hunt[1]) huntConfigs.value = hunt[1].data;
-	if (!libs[0] && libs[1]) flixerLibraries.value = libs[1].data;
+	if (!roots[0] && roots[1]) rootFolders.value = roots[1].data;
 	loading.value = false;
 }
 
@@ -111,7 +112,6 @@ async function addMedia() {
 				mediaType: newMediaType.value,
 				title: newMediaTitle.value.trim(),
 				year: newMediaYear.value ? Number.parseInt(newMediaYear.value, 10) : null,
-				libraryId: newMediaLibraryId.value || null,
 			},
 		}),
 	);
@@ -157,6 +157,20 @@ async function runHunt(mode: "missing" | "upgrade") {
 	const [err] = await catchError(apiRequest({ method: "POST", url: "/admin/fetcher/hunting/run", data: { mode } }));
 	if (err) return notify.error("Hunt cycle failed.");
 	notify.success(`Triggered ${mode} hunt cycle.`);
+	await loadAll();
+}
+
+async function addRootFolder() {
+	if (!newRootPath.value.trim()) return;
+	const [err] = await catchError(
+		apiRequest({
+			method: "POST",
+			url: "/admin/fetcher/settings/root-folders",
+			data: { mediaType: newRootType.value, path: newRootPath.value.trim() },
+		}),
+	);
+	if (err) return notify.error("Failed to save root folder.");
+	newRootPath.value = "";
 	await loadAll();
 }
 
@@ -207,10 +221,6 @@ onMounted(() => {
 				</select>
 				<input v-model="newMediaTitle" type="text" placeholder="Title or Artist/Author" class="min-w-[220px] rounded border border-flixer-border bg-flixer-background px-2.5 py-1.5 text-xs text-white" />
 				<input v-model="newMediaYear" type="text" placeholder="Year" class="w-24 rounded border border-flixer-border bg-flixer-background px-2.5 py-1.5 text-xs text-white" />
-				<select v-model="newMediaLibraryId" class="rounded border border-flixer-border bg-flixer-background px-2.5 py-1.5 text-xs text-white">
-					<option value="">Auto-match Flixer Library</option>
-					<option v-for="lib in flixerLibraries" :key="lib.id" :value="lib.id">{{ lib.name }} ({{ lib.type }})</option>
-				</select>
 				<UiButton size="sm" @click="addMedia">Add Monitored</UiButton>
 			</div>
 			<div class="mt-4 flex flex-col gap-2">
@@ -267,18 +277,21 @@ onMounted(() => {
 		</section>
 
 		<section v-if="activeTab === 'settings'" class="rounded-xl border border-flixer-border bg-flixer-surface/60 p-4">
-			<div class="flex items-center justify-between">
-				<h3 class="text-sm font-semibold text-white">Synced Flixer Libraries</h3>
-				<router-link :to="{ name: 'admin', query: { tab: 'library' } }" class="text-xs font-semibold text-flixer-accent hover:underline">Manage in Libraries</router-link>
+			<h3 class="text-sm font-semibold text-white">Library Root Folders</h3>
+			<div class="mt-3 flex flex-wrap gap-2">
+				<select v-model="newRootType" class="rounded border border-flixer-border bg-flixer-background px-2.5 py-1.5 text-xs text-white">
+					<option value="movie">Movies</option>
+					<option value="series">TV Shows</option>
+					<option value="music">Music</option>
+					<option value="book">Books</option>
+				</select>
+				<input v-model="newRootPath" type="text" placeholder="/media/Movies" class="min-w-[260px] rounded border border-flixer-border bg-flixer-background px-2.5 py-1.5 text-xs text-white" />
+				<UiButton size="sm" @click="addRootFolder">Add Root Folder</UiButton>
 			</div>
-			<p v-if="flixerLibraries.length === 0" class="mt-3 text-xs text-flixer-muted">No Flixer libraries configured yet.</p>
-			<div v-else class="mt-4 flex flex-col gap-2">
-				<div v-for="lib in flixerLibraries" :key="lib.id" class="flex items-center justify-between rounded-lg border border-flixer-border/60 bg-black/20 px-3 py-2 text-xs">
-					<div>
-						<span class="font-semibold text-white">{{ lib.name }}</span>
-						<span class="ml-2 uppercase text-flixer-accent">{{ lib.type }}</span>
-						<div class="mt-0.5 text-flixer-muted">{{ lib.folders.map((f) => f.location).join(", ") || "No folders" }}</div>
-					</div>
+			<div class="mt-4 flex flex-col gap-2">
+				<div v-for="rf in rootFolders" :key="rf.id" class="flex items-center justify-between rounded-lg border border-flixer-border/60 bg-black/20 px-3 py-2 text-xs">
+					<div><span class="font-semibold uppercase text-flixer-accent">{{ rf.mediaType }}</span> · <span class="text-white">{{ rf.path }}</span></div>
+					<UiButton size="sm" variant="secondary" @click="apiRequest({ method: 'DELETE', url: `/admin/fetcher/settings/root-folders/${rf.id}` }).then(loadAll)">Remove</UiButton>
 				</div>
 			</div>
 		</section>
