@@ -5,7 +5,7 @@ export const ADMIN_TABS = {
 	guide: ["guide"],
 	providers: ["metadata", "flixerDatabase", "themes", "trailerCache", "trickplay"],
 	users: ["users", "invites", "apikeys", "oauth"],
-	requests: ["requests"],
+	requests: ["requests", "fetcherQueue", "fetcherIndexers", "fetcherHunting", "fetcherLibraries"],
 	issues: ["tickets", "issueReports"],
 	analytics: ["analyticsOverview", "analyticsVideo", "analyticsMusic", "analyticsHistory", "analyticsAdvertising", "analyticsGuide", "analyticsPayments"],
 	logging: ["logging"],
@@ -15,7 +15,6 @@ export const ADMIN_TABS = {
 	videoPlayer: ["playerSettings", "widevine"],
 	radio: ["radioStations", "radioElevenLabs", "radioCache"],
 	ai: ["ai", "aiService", "aiRecommendations", "aiKaraoke", "aiLyrics", "aiRadio", "aiActivity"],
-	fetcher: ["fetcher"],
 	payments: ["payments", "paymentsCatalog", "paymentsSales"],
 	advertising: ["advertisements"],
 	plugins: ["plugins"],
@@ -66,6 +65,7 @@ const LEGACY: Record<string, AdminLocation> = {
 	tickets: { tab: "issues", page: "tickets" },
 	issueReports: { tab: "issues", page: "issueReports" },
 	mail: { tab: "mail", page: "mailOverview" },
+	fetcher: { tab: "requests", page: "fetcherQueue" },
 };
 
 function text(value: unknown): string {

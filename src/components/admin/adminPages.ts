@@ -145,5 +145,8 @@ export const ADMIN_PAGE_BLOCKS: Record<AdminPageId, PageBlock[]> = {
 	payments: [{ component: PaymentSettings }],
 	paymentsCatalog: [{ component: PaymentCatalog }],
 	paymentsSales: [{ component: PaymentOrders }, { component: PaymentSubscriptions }, { component: PaymentGrants }],
-	fetcher: [{ component: Fetcher }],
+	fetcherQueue: [{ component: Fetcher, props: { section: "queue" } }],
+	fetcherIndexers: [{ component: Fetcher, props: { section: "indexers" } }],
+	fetcherHunting: [{ component: Fetcher, props: { section: "hunting" } }],
+	fetcherLibraries: [{ component: Fetcher, props: { section: "libraries" } }],
 };
