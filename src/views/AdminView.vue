@@ -9,6 +9,7 @@ import { ADMIN_PAGE_BLOCKS } from '../components/admin/adminPages'
 import PluginSettingsPage from '../components/admin/PluginSettingsPage.vue'
 import { useAdminTabs } from '../composables/useAdminTabs'
 import { useAdminSidebar } from '../composables/useAdminSidebar'
+import { useCompanions } from '../composables/useCompanions'
 
 const route = useRoute()
 const router = useRouter()
@@ -16,7 +17,11 @@ const { t, te } = useI18n()
 const { compact: sidebarCompact, toggleCompact: toggleSidebarCompact } = useAdminSidebar()
 
 const tabs = useAdminTabs()
+const { companions } = useCompanions()
 const location = computed(() => resolveAdminLocation(route.query.tab, route.query.page))
+const companionUnavailable = computed(
+  () => (location.value.tab === 'ai' && !companions.value.ai) || (location.value.tab === 'fetcher' && !companions.value.fetcher),
+)
 const blocks = computed(() => ADMIN_PAGE_BLOCKS[location.value.page])
 const pluginId = computed(() => (location.value.tab === 'plugins' && typeof route.query.plugin === 'string' ? route.query.plugin : ''))
 const docHref = computed(() => router.resolve({ name: 'admin-docs', params: { page: location.value.page } }).href)
@@ -61,6 +66,9 @@ provide(ADMIN_HELP_KEY, {
 
           <div v-if="pluginId" class="mt-4">
             <PluginSettingsPage :key="pluginId" :plugin-id="pluginId" />
+          </div>
+          <div v-else-if="companionUnavailable" class="mt-4 rounded-xl border border-flixer-border bg-flixer-surface/60 p-6 text-sm text-flixer-muted">
+            This companion service is currently unavailable.
           </div>
           <div v-else class="mt-4 flex flex-col gap-10">
             <component :is="block.component" v-for="(block, index) in blocks" :key="`${location.page}-${index}`"
