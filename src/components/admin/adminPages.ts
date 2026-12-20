@@ -43,6 +43,7 @@ const Search = lazy(() => import("./MediaSearchSettingsSection.vue"));
 const Updates = lazy(() => import("./UpdatesPanel.vue"));
 const Backups = lazy(() => import("./BackupsPanel.vue"));
 const Ai = lazy(() => import("./AiPanel.vue"));
+const Fetcher = lazy(() => import("./FetcherPanel.vue"));
 const Widevine = lazy(() => import("./DrmSettingsPage.vue"));
 const PlayerSettings = lazy(() => import("./PlayerSettingsSection.vue"));
 const FlixerDjSettings = lazy(() => import("./FlixerDjSettingsPanel.vue"));
@@ -144,4 +145,8 @@ export const ADMIN_PAGE_BLOCKS: Record<AdminPageId, PageBlock[]> = {
 	payments: [{ component: PaymentSettings }],
 	paymentsCatalog: [{ component: PaymentCatalog }],
 	paymentsSales: [{ component: PaymentOrders }, { component: PaymentSubscriptions }, { component: PaymentGrants }],
+	fetcherQueue: [{ component: Fetcher, props: { section: "queue" } }],
+	fetcherIndexers: [{ component: Fetcher, props: { section: "indexers" } }],
+	fetcherHunting: [{ component: Fetcher, props: { section: "hunting" } }],
+	fetcherLibraries: [{ component: Fetcher, props: { section: "libraries" } }],
 };

@@ -88,4 +88,8 @@ export const ADMIN_PAGE_ICONS: Record<AdminPageId, string> = {
   search: 'lucide:search',
   updates: 'lucide:refresh-cw',
   backups: 'lucide:archive',
+  fetcherQueue: 'lucide:download-cloud',
+  fetcherIndexers: 'lucide:radar',
+  fetcherHunting: 'lucide:crosshair',
+  fetcherLibraries: 'lucide:folder-check',
 }
