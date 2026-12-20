@@ -55,6 +55,8 @@ async function saveGlobal(key: string, value: SettingRequestValue) {
               <AdminToggle :model-value="local.requests_movies_enabled !== false" :disabled="busy" :label="t('admin.requests.requests_movies_enabled')" @update:model-value="saveGlobal('requests_movies_enabled', $event)" />
               <AdminToggle :model-value="local.requests_tv_enabled !== false" :disabled="busy" :label="t('admin.requests.requests_tv_enabled')" @update:model-value="saveGlobal('requests_tv_enabled', $event)" />
               <AdminToggle :model-value="local.requests_music_enabled !== false" :disabled="busy" :label="t('admin.requests.requests_music_enabled')" @update:model-value="saveGlobal('requests_music_enabled', $event)" />
+              <AdminToggle :model-value="local.requests_books_enabled !== false" :disabled="busy" :label="t('admin.requests.requests_books_enabled')" @update:model-value="saveGlobal('requests_books_enabled', $event)" />
+              <AdminToggle :model-value="local.requests_audiobooks_enabled !== false" :disabled="busy" :label="t('admin.requests.requests_audiobooks_enabled')" @update:model-value="saveGlobal('requests_audiobooks_enabled', $event)" />
             </div>
           </div>
 

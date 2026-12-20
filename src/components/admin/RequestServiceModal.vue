@@ -20,8 +20,9 @@ const props = defineProps<{ service?: RequestServiceView; libraries: MediaLibrar
 const { close, confirm } = useModalContext<boolean>()
 const { t } = useI18n()
 
-const kindTypes = { radarr: ['movies', 'mixed'], sonarr: ['tvshows', 'mixed'], lidarr: ['music', 'mixed'] } as const
+const kindTypes = { radarr: ['movies', 'mixed'], sonarr: ['tvshows', 'mixed'], lidarr: ['music', 'mixed'], fetcher: ['movies', 'tvshows', 'music', 'books', 'mixed'] } as const
 const serviceKindOptions = [
+  { value: 'fetcher', label: 'Flixer Fetcher' },
   { value: 'sonarr', label: 'Sonarr' },
   { value: 'radarr', label: 'Radarr' },
   { value: 'lidarr', label: 'Lidarr' },
@@ -38,15 +39,20 @@ const draft = reactive<RequestServiceInput>(
   props.service
     ? (() => {
         const { id: _id, hasKey: _hasKey, ...input } = props.service
-        return { ...input, libraryId: props.service.libraryId ?? '', apiKey: '' }
+        return { ...input, libraryId: props.service.libraryId ?? '', allowedLibraryIds: props.service.allowedLibraryIds ?? [], apiKey: '' }
       })()
-    : { kind: 'sonarr', libraryId: compatibleFor('sonarr').length === 1 ? compatibleFor('sonarr')[0].id : '', name: '', url: '', enabled: true, isDefault: false, rootFolder: '', qualityProfileId: 0, metadataProfileId: null, languageProfileId: null, minimumAvailability: null, seasonFolders: true, tags: [], apiKey: '' },
+    : { kind: 'sonarr', libraryId: compatibleFor('sonarr').length === 1 ? compatibleFor('sonarr')[0].id : '', allowedLibraryIds: [], name: '', url: '', enabled: true, isDefault: false, rootFolder: '', qualityProfileId: 0, metadataProfileId: null, languageProfileId: null, minimumAvailability: null, seasonFolders: true, tags: [], apiKey: '' },
 )
 const testResult = ref<RequestServiceTest | null>(null)
 const testing = ref(false)
 const saving = ref(false)
+const isFetcher = computed(() => draft.kind === 'fetcher')
 const compatibleLibraries = computed(() => compatibleFor(draft.kind))
-const canSave = computed(() => Boolean(draft.name && draft.url && draft.libraryId && compatibleLibraries.value.some((library) => library.id === draft.libraryId)))
+const canSave = computed(() =>
+  isFetcher.value
+    ? Boolean(draft.name && draft.url)
+    : Boolean(draft.name && draft.url && draft.libraryId && compatibleLibraries.value.some((library) => library.id === draft.libraryId)),
+)
 
 function changeKind(kind: RequestServiceInput['kind'] | null) {
   if (!kind) return
@@ -54,6 +60,13 @@ function changeKind(kind: RequestServiceInput['kind'] | null) {
   const compatible = compatibleFor(kind)
   draft.libraryId = compatible.length === 1 ? compatible[0].id : ''
   testResult.value = null
+}
+
+function toggleAllowedLibrary(libraryId: string) {
+  const current = new Set(draft.allowedLibraryIds ?? [])
+  if (current.has(libraryId)) current.delete(libraryId)
+  else current.add(libraryId)
+  draft.allowedLibraryIds = Array.from(current)
 }
 
 async function test() {
@@ -67,6 +80,7 @@ async function test() {
       if (result.qualityProfiles.length && !result.qualityProfiles.some(({ id }) => id === draft.qualityProfileId)) draft.qualityProfileId = result.qualityProfiles[0].id
       if (result.rootFolders.length && !result.rootFolders.some(({ path }) => path === draft.rootFolder)) draft.rootFolder = result.rootFolders[0].path
       if (!result.ok) notify.error(result.error || t('admin.requests.testFailed'))
+      else notify.success(t('admin.requests.connectionOk', { version: result.version || 'Connected' }))
     }
   } finally {
     testing.value = false
@@ -77,7 +91,12 @@ async function save() {
   if (!canSave.value) return
   saving.value = true
   try {
-    const [error] = await catchError(saveRequestService({ ...draft, apiKey: draft.apiKey || undefined }, editingId))
+    const payload: RequestServiceInput = {
+      ...draft,
+      apiKey: draft.apiKey || undefined,
+      allowedLibraryIds: isFetcher.value ? (draft.allowedLibraryIds?.length ? draft.allowedLibraryIds : null) : null,
+    }
+    const [error] = await catchError(saveRequestService(payload, editingId))
     if (error) {
       notify.error(describeRequestError(error, t('admin.requests.saveError')))
     } else {
@@ -94,7 +113,7 @@ async function save() {
     <ModalContent class="flixer-modal-card flex max-h-[calc(100dvh-2rem)] w-full max-w-2xl flex-col rounded border border-flixer-border bg-flixer-surface p-6 text-flixer-text shadow-2xl shadow-black/60">
       <header class="flixer-modal-header">
         <ModalTitle class="shrink-0 text-lg font-semibold">{{ editingId ? t('admin.requests.editService') : t('admin.requests.addService') }}</ModalTitle>
-        <ModalDescription class="mt-1 shrink-0 text-sm leading-6 text-flixer-muted">{{ t('admin.requests.servicesDescription') }}</ModalDescription>
+        <ModalDescription class="mt-1 shrink-0 text-sm leading-6 text-flixer-muted">{{ isFetcher ? 'Configure Flixer Fetcher connection and allowed destination libraries.' : t('admin.requests.servicesDescription') }}</ModalDescription>
       </header>
 
       <form class="flixer-modal-form mt-5" @submit.prevent="save">
@@ -112,9 +131,10 @@ async function save() {
           </Field>
           <TextInput v-model="draft.name" :label="t('admin.requests.name')" name="serviceName" required maxlength="100" autocomplete="off" />
           <TextInput v-model="draft.url" :label="t('admin.requests.url')" type="url" name="serviceUrl" required autocomplete="off" />
-          <TextInput v-model="draft.apiKey" :label="t('admin.requests.apiKey')" type="password" name="serviceApiKey" :placeholder="editingId ? '••••••••' : ''" autocomplete="new-password" />
+          <TextInput v-model="draft.apiKey" :label="t('admin.requests.apiKey')" type="password" name="serviceApiKey" :placeholder="isFetcher ? t('admin.requests.optionalSharedSecret') : editingId ? '••••••••' : ''" autocomplete="new-password" />
         </div>
 
+          <template v-if="!isFetcher">
           <label :class="labelClass"
             >{{ t('admin.requests.library') }}
             <UiSelect
@@ -186,6 +206,58 @@ async function save() {
               />
             </label>
           </div>
+          </template>
+          <template v-else>
+            <div class="rounded-lg border border-flixer-border/70 bg-flixer-background/40 p-3.5">
+              <div class="flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <p class="text-xs font-semibold text-flixer-text">Allowed Libraries</p>
+                  <p class="mt-0.5 text-[11px] text-flixer-muted">Leave all unchecked to allow any writable library, or select specific libraries Flixer Fetcher may import into.</p>
+                </div>
+                <UiButton
+                  v-if="draft.allowedLibraryIds?.length"
+                  type="button"
+                  size="sm"
+                  variant="outline"
+                  @click="draft.allowedLibraryIds = []"
+                >
+                  Allow all
+                </UiButton>
+              </div>
+              <div v-if="compatibleLibraries.length" class="mt-3 grid gap-2 sm:grid-cols-2">
+                <label
+                  v-for="library in compatibleLibraries"
+                  :key="library.id"
+                  class="flex cursor-pointer items-center justify-between gap-2 rounded border px-3 py-2 text-xs transition"
+                  :class="draft.allowedLibraryIds?.includes(library.id) ? 'border-flixer-accent/60 bg-flixer-primary/15 text-flixer-text' : 'border-flixer-border/60 bg-flixer-surface/40 text-flixer-muted hover:border-flixer-border'"
+                >
+                  <span class="flex min-w-0 items-center gap-2">
+                    <input
+                      type="checkbox"
+                      class="size-3.5 rounded border-flixer-border accent-flixer-primary"
+                      :checked="Boolean(draft.allowedLibraryIds?.includes(library.id))"
+                      @change="toggleAllowedLibrary(library.id)"
+                    />
+                    <span class="truncate font-medium text-flixer-text">{{ library.name }}</span>
+                  </span>
+                  <span class="shrink-0 rounded bg-white/10 px-1.5 py-0.5 text-[10px] uppercase tracking-wider text-flixer-muted">{{ library.type }}</span>
+                </label>
+              </div>
+              <p v-else class="mt-2 text-xs text-amber-200">
+                {{ t('admin.requests.noCompatibleLibrary') }}
+                <RouterLink :to="{ name: 'admin', query: { tab: 'library' } }" class="font-semibold underline underline-offset-2" @click="close()">{{ t('admin.requests.goToLibraries') }}</RouterLink>
+              </p>
+            </div>
+            <label v-if="testResult?.qualityProfiles.length" :class="labelClass">
+              {{ t('admin.requests.qualityProfile') }}
+              <UiSelect
+                :model-value="String(draft.qualityProfileId ?? '')"
+                class="mt-1 w-full"
+                :options="testResult.qualityProfiles.map((entry) => ({ value: String(entry.id), label: entry.name }))"
+                @update:model-value="(v) => { draft.qualityProfileId = Number(v) }"
+              />
+            </label>
+          </template>
 
           <div>
             <AdminToggle v-if="draft.kind === 'sonarr'" v-model="draft.seasonFolders" :label="t('admin.requests.seasonFolders')" />
@@ -193,7 +265,7 @@ async function save() {
             <AdminToggle v-model="draft.enabled" :label="t('admin.requests.serviceEnabled')" />
           </div>
 
-          <p v-if="testResult?.ok && testResult.version" class="rounded border border-emerald-400/20 bg-emerald-400/[0.06] p-3 text-xs text-emerald-200">{{ t('admin.requests.connectionOk', { version: testResult.version }) }}</p>
+          <p v-if="testResult?.ok" class="rounded border border-emerald-400/20 bg-emerald-400/[0.06] p-3 text-xs text-emerald-200">{{ t('admin.requests.connectionOk', { version: testResult.version || 'Connected' }) }}</p>
 
         </div>
         <div class="flixer-modal-actions flex flex-col-reverse gap-3 sm:flex-row sm:justify-end">

@@ -2,13 +2,14 @@
 import { Button } from '@ui-sdk/vue/button'
 import { Select, SelectContent, SelectItem, SelectItemIndicator, SelectLabel, SelectTrigger, SelectValue } from '@ui-sdk/vue/select'
 import { openModal } from '@kolirt/vue-modal'
-import { computed, onMounted, ref, watch } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { approveMediaRequest, declineMediaRequest, deleteMediaRequest, listMediaRequests, retryMediaRequest, type MediaRequestView, type RequestMediaType, type RequestStatus } from '../api'
 import { notify } from '../composables/notify'
 import { describeRequestError } from '../composables/useProfile'
 import { useProfile } from '../composables/useProfile'
 import { useRequestsConfig } from '../composables/useRequestsConfig'
+import { useWsTunnel } from '../composables/useWsTunnel'
 import DeclineRequestModal from '../components/DeclineRequestModal.vue'
 import MobileTabBar from '../components/home/MobileTabBar.vue'
 import BlurImage from '../components/ui/BlurImage.vue'
@@ -35,6 +36,29 @@ const offset = ref(0)
 const hasMore = computed(() => rows.value.length < total.value)
 const canLoadMore = computed(() => hasMore.value && !busy.value && !failed.value)
 const { setSentinel, recheck } = useInfiniteScroll(() => void load(true), canLoadMore)
+const fetcherProgressByRequest = ref<Record<string, { status: string; progress: number }>>({})
+let unsubFetcherMedia: (() => void) | null = null
+
+watch(isAdmin, (admin) => {
+  if (admin && !unsubFetcherMedia) {
+    unsubFetcherMedia = useWsTunnel().subscribe('fetcher:media', (payload) => {
+      const msg = payload as { type?: string; media?: Array<{ requestId?: string | null; downloadStatus?: string | null; downloadProgress?: number | null }> } | null
+      if (msg?.type !== 'snapshot' || !Array.isArray(msg.media)) return
+      const next: Record<string, { status: string; progress: number }> = {}
+      for (const item of msg.media) {
+        if (item.requestId && item.downloadStatus) {
+          next[item.requestId] = { status: item.downloadStatus, progress: item.downloadProgress ?? 0 }
+        }
+      }
+      fetcherProgressByRequest.value = next
+    })
+  }
+}, { immediate: true })
+
+onBeforeUnmount(() => {
+  unsubFetcherMedia?.()
+  unsubFetcherMedia = null
+})
 async function load(append = false) {
   busy.value = true
   failed.value = false
@@ -169,6 +193,9 @@ watch([scope, status, type], () => {
                   {{ row.title }} <span v-if="row.year" class="font-normal text-flixer-muted">({{ row.year }})</span>
                 </h2>
                 <span class="rounded-full border border-white/10 bg-white/[0.06] px-2.5 py-1 text-[10px] font-semibold text-white/80">{{ t(`requests.status.${row.status}`) }}</span>
+                <span v-if="row.status === 'approved' && fetcherProgressByRequest[row.id]?.status === 'downloading'" class="rounded-full border border-flixer-accent/30 bg-flixer-primary/20 px-2.5 py-1 font-mono text-[10px] font-semibold text-flixer-accent">
+                  {{ fetcherProgressByRequest[row.id].progress.toFixed(1) }}%
+                </span>
               </div>
               <p class="mt-1.5 truncate text-xs text-flixer-muted">
                 {{ t(`home.itemType.${row.type === 'tv' ? 'series' : row.type === 'music' ? 'album' : 'movie'}`) }} <span aria-hidden="true">·</span> {{ row.serviceName || t('requests.noService') }}<span v-if="isAdmin"> <span aria-hidden="true">·</span> {{ row.requestedBy.displayName || row.requestedBy.username }}</span>
