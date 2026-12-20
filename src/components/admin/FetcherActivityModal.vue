@@ -145,7 +145,7 @@ onMounted(loadData);
 			</div>
 
 			<div class="flixer-modal-actions mt-4 flex justify-end">
-				<UiButton type="button" variant="secondary" @click="close(false)">Close</UiButton>
+				<UiButton type="button" variant="secondary" @click="close()">Close</UiButton>
 			</div>
 		</ModalContent>
 	</ModalRoot>

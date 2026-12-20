@@ -29,7 +29,7 @@ export const requestUsers: RequestUserView[] = [
 	{ id: "u3", username: "carol", displayName: null, role: "user", canRequest: false, autoApprove: null, quotaLimit: null, quotaDays: null },
 ];
 
-export const requestsConfig: RequestsConfig = { enabled: true, movies: true, tv: true, music: false, canRequest: true, autoApprove: true, isAdmin: true, quota: { limit: null, days: 7, used: 0, remaining: null }, tmdbConfigured: true, discogsConfigured: true };
+export const requestsConfig: RequestsConfig = { enabled: true, movies: true, tv: true, music: false, books: true, audiobooks: true, canRequest: true, autoApprove: true, isAdmin: true, quota: { limit: null, days: 7, used: 0, remaining: null }, tmdbConfigured: true, discogsConfigured: true };
 
 export const requestSettings = [
 	{ key: "requests_enabled", value: true, isPublic: false, updatedAt: minutesAgo(600) },

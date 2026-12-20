@@ -4,6 +4,7 @@ import { computed, onBeforeUnmount, onMounted, ref } from "vue";
 import { apiRequest } from "../../api";
 import { catchError } from "../../utils/catchError";
 import { notify } from "../../composables/notify";
+import { describeRequestError } from "../../composables/useProfile";
 import { useWsTunnel } from "../../composables/useWsTunnel";
 import AdminSection from "./AdminSection.vue";
 import FetcherCustomLinkModal from "./FetcherCustomLinkModal.vue";
@@ -135,6 +136,7 @@ const proxyUrl = ref("");
 const proxyKind = ref<"tailscale" | "vpn" | "custom">("tailscale");
 
 const selectedDefId = ref("1337x");
+const selectedDef = computed(() => definitions.value.find((d) => d.id === selectedDefId.value));
 const newIndexerBaseUrl = ref("");
 const newIndexerSettings = ref<Record<string, string>>({});
 
@@ -192,13 +194,12 @@ async function syncLibraries() {
 			method: "POST",
 			url: "/admin/fetcher/libraries/sync",
 		});
-		notify({
-			type: "success",
-			message: `Synced ${res.itemsSynced} item(s) across ${res.librariesSynced} library/libraries (${res.created} added, ${res.updated} updated).`,
-		});
+		notify.success(
+			`Synced ${res.data.itemsSynced} item(s) across ${res.data.librariesSynced} library/libraries (${res.data.created} added, ${res.data.updated} updated).`,
+		);
 		await loadAll();
 	} catch (error) {
-		notify({ type: "error", message: catchError(error) || "Failed to sync libraries." });
+		notify.error(describeRequestError(error));
 	} finally {
 		syncingLibraries.value = false;
 	}
@@ -255,34 +256,6 @@ async function loadAll() {
 	loading.value = false;
 }
 
-async function saveCleanupMinutes(minutes: number) {
-	cleanupMinutes.value = minutes;
-	const [err] = await catchError(
-		apiRequest({ method: "PATCH", url: "/admin/fetcher/settings/cleanup", data: { downloadCleanupMinutes: minutes } }),
-	);
-	if (err) {
-		notify.error("Failed to save download disposal timing");
-		return;
-	}
-	notify.success("Download disposal timing updated");
-}
-
-async function saveStallTimeout(minutes: number) {
-	stallTimeoutMinutes.value = minutes;
-	const [err] = await catchError(
-		apiRequest({
-			method: "PATCH",
-			url: "/admin/fetcher/settings/stall",
-			data: { stallTimeoutMinutes: minutes, stallRetryEnabled: minutes > 0 },
-		}),
-	);
-	if (err) {
-		notify.error("Failed to save stalled download timeout");
-		return;
-	}
-	notify.success(minutes > 0 ? `Stalled downloads auto-cancel & retry after ${minutes}m` : "Stalled download auto-cancel disabled");
-}
-
 async function openCustomLinkModal() {
 	const added = await openModal<boolean>(FetcherCustomLinkModal).catch(() => false);
 	if (added) await loadAll();
@@ -309,13 +282,6 @@ async function openManualImportModal(dl?: DownloadRow) {
 			: { folderPath },
 	}).catch(() => false);
 	if (imported) await loadAll();
-}
-
-async function openDownloadFolderModal() {
-	const picked = await openModal<string>(FetcherFolderPickerModal, {
-		props: { initialPath: downloadDir.value || undefined },
-	}).catch(() => null);
-	if (picked) downloadDir.value = picked;
 }
 
 async function openImporterModal() {
@@ -408,7 +374,7 @@ async function testIndexer(id: string) {
 	await loadAll();
 }
 
-async function openMediaDetail(m: MediaRow, initialPicker = false) {
+async function openMediaDetail(m: Pick<MediaRow, "id" | "mediaType" | "title" | "year">, initialPicker = false) {
 	const grabbed = await openModal<boolean>(FetcherMediaDetailModal, {
 		props: {
 			mediaId: m.id,

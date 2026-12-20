@@ -55,7 +55,7 @@ const props = defineProps<{
 	initialPicker?: boolean;
 }>();
 
-const { close } = useModalContext<boolean>();
+const { close, confirm } = useModalContext<boolean>();
 const loading = ref(true);
 const episodes = ref<EpisodeRow[]>([]);
 const tracks = ref<TrackRow[]>([]);
@@ -193,7 +193,7 @@ async function grabRelease(row: ScoredReleaseRow) {
 	}
 	notify.success(`Queued: ${row.candidate.title}`);
 	picker.value = null;
-	close(true);
+	confirm(true);
 }
 
 const customLinkUrl = ref("");
@@ -223,7 +223,7 @@ async function grabCustomLink() {
 	notify.success(`Queued custom link for ${picker.value.label}`);
 	customLinkUrl.value = "";
 	picker.value = null;
-	close(true);
+	confirm(true);
 }
 
 onMounted(async () => {
@@ -387,7 +387,7 @@ onMounted(async () => {
 			</div>
 
 			<div class="flixer-modal-actions mt-4 flex justify-end">
-				<UiButton type="button" variant="secondary" @click="close(false)">Close</UiButton>
+				<UiButton type="button" variant="secondary" @click="close()">Close</UiButton>
 			</div>
 		</ModalContent>
 	</ModalRoot>

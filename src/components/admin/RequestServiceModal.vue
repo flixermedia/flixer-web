@@ -138,7 +138,8 @@ async function save() {
           <label :class="labelClass"
             >{{ t('admin.requests.library') }}
             <UiSelect
-              v-model="draft.libraryId"
+              :model-value="draft.libraryId ?? undefined"
+              @update:model-value="(value) => (draft.libraryId = value ?? '')"
               class="mt-1 w-full"
               :disabled="compatibleLibraries.length === 0"
               :placeholder="t('admin.requests.selectLibrary')"

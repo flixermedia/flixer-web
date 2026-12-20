@@ -418,7 +418,7 @@ onMounted(async () => {
 				</div>
 
 				<div class="flixer-modal-actions flex flex-col-reverse gap-3 sm:flex-row sm:justify-end">
-					<UiButton type="button" variant="outline" :disabled="importing" @click="close(false)">Cancel</UiButton>
+					<UiButton type="button" variant="outline" :disabled="importing" @click="close()">Cancel</UiButton>
 					<UiButton type="button" variant="primary" :disabled="importing || !targetDetail || files.every((f) => !f.include)" @click="runImport">
 						{{ importing ? "Importing…" : "Import Mapped Files" }}
 					</UiButton>

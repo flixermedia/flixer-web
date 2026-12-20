@@ -267,7 +267,7 @@ onMounted(() => {
 				</div>
 
 				<div class="flixer-modal-actions flex flex-col-reverse gap-3 sm:flex-row sm:justify-end">
-					<UiButton type="button" variant="outline" :disabled="submitting" @click="close(false)">Cancel</UiButton>
+					<UiButton type="button" variant="outline" :disabled="submitting" @click="close()">Cancel</UiButton>
 					<UiButton type="submit" variant="primary" :disabled="submitting || !url.trim() || !selectedCandidate">
 						{{ submitting ? "Queuing…" : "Download & Map" }}
 					</UiButton>
