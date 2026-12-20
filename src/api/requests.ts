@@ -8,26 +8,32 @@ import type {
   MediaRequestView,
   RequestMediaType,
   RequestServiceTest,
-  RequestServiceView,
+  RequestServiceView as ApiRequestServiceView,
   RequestUserView,
   RequestsConfig,
   FlixerApiRouteBody,
   FlixerApiRouteData,
   FlixerApiRouteQuery,
 } from 'flixer-api-client'
-import type { RequestServiceInput } from 'flixer-api-client'
+import type { RequestServiceInput as ApiRequestServiceInput } from 'flixer-api-client'
 export type {
   ExternalRequestStatus,
   MediaRequestView,
   RequestMediaType,
-  RequestServiceInput,
   RequestServiceTest,
-  RequestServiceView,
   RequestStatus,
   RequestUserView,
   RequestsConfig,
   RequestSource,
 } from 'flixer-api-client'
+
+export type RequestServiceView = ApiRequestServiceView & {
+  allowedLibraryIds?: string[] | null
+}
+
+export type RequestServiceInput = ApiRequestServiceInput & {
+  allowedLibraryIds?: string[] | null
+}
 
 export type ExternalCardType = RequestMediaType | 'artist' | 'collection'
 export type ExternalMediaCard = Omit<ApiExternalMediaCard, 'type'> & { type: ExternalCardType }

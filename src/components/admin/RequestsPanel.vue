@@ -3,7 +3,7 @@ import { Input } from '@ui-sdk/vue/input'
 import { openModal } from '@kolirt/vue-modal'
 import { computed, onMounted, reactive, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { api, deleteRequestService, getRequestWebhookCredentials, getRequestsConfig, listMediaLibraries, listRequestServices, listRequestUsers, listSettings, updateRequestUser, type MediaLibrary, type RequestServiceView, type RequestUserView, type RequestWebhookCredentials } from '../../api'
+import { api, deleteRequestService, getRequestWebhookCredentials, getRequestsConfig, listMediaLibraries, listRequestServices, listRequestUsers, listSettings, saveRequestService, updateRequestUser, type MediaLibrary, type RequestServiceView, type RequestUserView, type RequestWebhookCredentials } from '../../api'
 import { notify } from '../../composables/notify'
 import { describeRequestError } from '../../composables/useProfile'
 import { useWindowedList } from '../../composables/useWindowedList'
@@ -39,6 +39,8 @@ const enabledTypesLabel = computed(() => {
   if (settings.value.requests_movies_enabled !== false) parts.push('Movies')
   if (settings.value.requests_tv_enabled !== false) parts.push('TV')
   if (settings.value.requests_music_enabled !== false) parts.push('Music')
+  if (settings.value.requests_books_enabled !== false) parts.push('Books')
+  if (settings.value.requests_audiobooks_enabled !== false) parts.push('Audiobooks')
   return parts.length ? parts.join(' · ') : 'None'
 })
 
@@ -102,6 +104,13 @@ async function openWebhook(service: RequestServiceView) {
 async function openEditor(service?: RequestServiceView) {
   const saved = await openModal<boolean>(RequestServiceModal, { props: { service, libraries: libraries.value } }).catch(() => false)
   if (saved) await load()
+}
+
+async function toggleServiceEnabled(service: RequestServiceView) {
+  const { id, hasKey: _hasKey, libraryName: _libraryName, ...rest } = service
+  const [error] = await catchError(saveRequestService({ ...rest, libraryId: service.libraryId ?? undefined, enabled: !service.enabled }, id))
+  if (error) notify.error(describeRequestError(error))
+  else await load()
 }
 
 async function removeService(id: string) {
@@ -178,7 +187,7 @@ onMounted(load)
       <ul v-if="services.length" class="grid gap-3 md:grid-cols-2">
         <li v-for="service in services" :key="service.id" class="flex flex-col justify-between rounded-xl border border-flixer-border/70 bg-flixer-background/40 p-4 transition hover:border-flixer-border">
           <div class="flex items-start gap-3">
-            <span class="grid size-10 shrink-0 place-items-center rounded-lg border border-white/10 bg-white/[0.06] text-sm font-bold text-flixer-accent" :aria-label="service.kind">{{ service.kind === 'sonarr' ? 'S' : service.kind === 'radarr' ? 'R' : 'L' }}</span>
+            <span class="grid size-10 shrink-0 place-items-center rounded-lg border border-white/10 bg-white/[0.06] text-sm font-bold text-flixer-accent" :aria-label="service.kind">{{ service.kind === 'sonarr' ? 'S' : service.kind === 'radarr' ? 'R' : service.kind === 'fetcher' ? 'F' : 'L' }}</span>
             <div class="min-w-0 flex-1">
               <div class="flex flex-wrap items-center gap-1.5">
                 <h3 class="truncate text-sm font-semibold text-white">{{ service.name }}</h3>
@@ -189,15 +198,17 @@ onMounted(load)
               <p class="mt-1 truncate font-mono text-xs text-flixer-muted">{{ service.url }}</p>
               <div class="mt-2 flex flex-wrap items-center gap-2 text-[11px] text-flixer-muted">
                 <span v-if="service.libraryId" class="rounded-full border border-white/10 bg-white/[0.04] px-2 py-0.5">{{ t('admin.requests.library') }}: {{ service.libraryName || libraries.find((library) => library.id === service.libraryId)?.name }}</span>
+                <span v-else-if="service.kind === 'fetcher'" class="rounded-full border border-white/10 bg-white/[0.04] px-2 py-0.5">{{ t('admin.requests.allWritableLibraries') }}</span>
                 <span v-else class="rounded-full border border-amber-300/25 bg-amber-300/10 px-2 py-0.5 font-semibold text-amber-100">{{ t('admin.requests.notLinkedLibrary') }}</span>
-                <span class="truncate font-mono">{{ service.rootFolder }}</span>
+                <span v-if="service.rootFolder" class="truncate font-mono">{{ service.rootFolder }}</span>
               </div>
             </div>
           </div>
           <div class="mt-4 flex flex-wrap justify-end gap-1.5 border-t border-flixer-border/50 pt-3">
-            <UiButton v-if="webhookCredentials && service.enabled && service.libraryId" type="button" variant="secondary" size="xs" @click="openWebhook(service)">{{ t('admin.requests.webhookButton') }}</UiButton>
+            <UiButton v-if="webhookCredentials && service.kind !== 'fetcher' && service.enabled && service.libraryId" type="button" variant="secondary" size="xs" @click="openWebhook(service)">{{ t('admin.requests.webhookButton') }}</UiButton>
+            <UiButton type="button" variant="secondary" size="xs" @click="toggleServiceEnabled(service)">{{ service.enabled ? t('admin.requests.disableService') : t('admin.requests.enableService') }}</UiButton>
             <UiButton type="button" variant="secondary" size="xs" @click="openEditor(service)">{{ t('admin.requests.editService') }}</UiButton>
-            <UiButton type="button" variant="danger" size="xs" @click="removeService(service.id)">{{ t('admin.requests.removeService') }}</UiButton>
+            <UiButton v-if="service.kind !== 'fetcher'" type="button" variant="danger" size="xs" @click="removeService(service.id)">{{ t('admin.requests.removeService') }}</UiButton>
           </div>
         </li>
       </ul>

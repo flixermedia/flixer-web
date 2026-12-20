@@ -18,8 +18,14 @@ for (const [filePath, content] of Object.entries(rawDocs)) {
 
 export const ADMIN_DOC_IDS: readonly AdminPageId[] = ADMIN_TAB_IDS.flatMap((tab) => [...pagesOf(tab)]);
 
+export function normalizeAdminDocId(pageId: string): string {
+	if (Object.prototype.hasOwnProperty.call(DOCS_BY_ID, pageId)) return pageId;
+	return pageId.replace(/-([a-z0-9])/g, (_, ch: string) => ch.toUpperCase());
+}
+
 export function getAdminDocMarkdown(pageId: string): string | null {
-	return Object.prototype.hasOwnProperty.call(DOCS_BY_ID, pageId) ? DOCS_BY_ID[pageId] : null;
+	const key = normalizeAdminDocId(pageId);
+	return Object.prototype.hasOwnProperty.call(DOCS_BY_ID, key) ? DOCS_BY_ID[key] : null;
 }
 
 export function hasAdminDoc(pageId: string): boolean {

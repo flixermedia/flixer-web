@@ -7,3 +7,12 @@ export interface AdminHelpContext {
 }
 
 export const ADMIN_HELP_KEY: InjectionKey<AdminHelpContext> = Symbol("admin-help");
+
+export function toAdminDocSlug(pageId: string): string {
+	return pageId.replace(/([a-z0-9])([A-Z])/g, "$1-$2").toLowerCase();
+}
+
+export function openAdminDocPopup(pageId: string): void {
+	const slug = toAdminDocSlug(pageId);
+	window.open(`/admin/docs/${encodeURIComponent(slug)}`, "_blank", "popup=yes,width=753,height=1189,noopener,noreferrer");
+}

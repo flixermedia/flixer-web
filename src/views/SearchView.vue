@@ -117,7 +117,16 @@ async function run(term: string) {
   hasMoreResults.value = false
   loadingMore.value = false
   loadMoreFailed.value = false
-  const externalType: RequestMediaType | undefined = type.value === 'movie' ? 'movie' : type.value === 'series' ? 'tv' : type.value === 'album' ? 'music' : undefined
+  const externalType: RequestMediaType | undefined =
+    type.value === 'movie'
+      ? 'movie'
+      : type.value === 'series'
+        ? 'tv'
+        : type.value === 'album'
+          ? 'music'
+          : type.value === 'book'
+            ? 'book'
+            : undefined
   const externalAllowed = requestsConfig.config.value?.enabled && requestsConfig.config.value.canRequest && type.value !== 'video'
   const signal = controller.signal
   const pluginType = pluginSearchType(type.value)
@@ -130,7 +139,17 @@ async function run(term: string) {
       ? searchRequests(term, externalType, signal).then(
         (external) => {
           if (signal.aborted) return
-          externalResults.value = external.filter((item) => (item.type === 'movie' ? enabledTypes?.movies : item.type === 'tv' ? enabledTypes?.tv : enabledTypes?.music))
+          externalResults.value = external.filter((item) =>
+            item.type === 'movie'
+              ? enabledTypes?.movies
+              : item.type === 'tv'
+                ? enabledTypes?.tv
+                : item.type === 'book'
+                  ? enabledTypes?.books
+                  : item.type === 'audiobook'
+                    ? enabledTypes?.audiobooks
+                    : enabledTypes?.music,
+          )
         },
         () => undefined,
       )

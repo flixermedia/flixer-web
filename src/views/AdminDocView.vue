@@ -2,7 +2,7 @@
 import { computed, watchEffect } from "vue";
 import { useI18n } from "vue-i18n";
 import { RouterLink, useRoute } from "vue-router";
-import { getAdminDocMarkdown, renderAdminDocHtml } from "../components/admin/adminDocs";
+import { getAdminDocMarkdown, normalizeAdminDocId, renderAdminDocHtml } from "../components/admin/adminDocs";
 import { ADMIN_PAGE_ICONS } from "../components/admin/adminIcons";
 import { adminQuery, tabOf, type AdminPageId } from "../components/admin/adminNav";
 
@@ -17,14 +17,21 @@ const requestedPage = computed(() => {
 	return typeof raw === "string" && raw.trim() ? raw.trim() : "overview";
 });
 
+const normalizedPage = computed(() => normalizeAdminDocId(requestedPage.value));
 const markdown = computed(() => getAdminDocMarkdown(requestedPage.value));
 const isFound = computed(() => markdown.value !== null);
 const activePageId = computed<AdminPageId | null>(() => {
 	if (!isFound.value) return null;
-	return tabOf(requestedPage.value) ? (requestedPage.value as AdminPageId) : null;
+	return tabOf(normalizedPage.value) ? (normalizedPage.value as AdminPageId) : null;
 });
 const activeTabId = computed(() => (activePageId.value ? tabOf(activePageId.value) : null));
-const featureTitle = computed(() => (activePageId.value ? t(`admin.pages.${activePageId.value}`) : requestedPage.value));
+const markdownHeading = computed(() => {
+	const match = /^#\s+(.+)$/m.exec(markdown.value ?? "");
+	return match?.[1]?.trim() || null;
+});
+const featureTitle = computed(() =>
+	activePageId.value ? t(`admin.pages.${activePageId.value}`) : markdownHeading.value || requestedPage.value,
+);
 const featureSubtitle = computed(() => (activePageId.value ? t(`admin.subtitles.${activePageId.value}`) : ""));
 const featureIcon = computed(() => (activePageId.value ? ADMIN_PAGE_ICONS[activePageId.value] : "lucide:book-open"));
 
