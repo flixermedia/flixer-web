@@ -6,6 +6,7 @@ import { Capacitor } from "@capacitor/core";
 import { ModalOverlay, ModalTarget } from "@kolirt/vue-modal";
 import IdleSplash from "./components/ui/IdleSplash.vue";
 import MaintenanceOverlay from "./components/ui/MaintenanceOverlay.vue";
+import NavigationProgress from "./components/ui/NavigationProgress.vue";
 import OfflineBanner from "./components/ui/OfflineBanner.vue";
 const NativeMoreMenu = defineAsyncComponent(() => import("./components/home/NativeMoreMenu.vue"));
 const UpdateProgressOverlay = defineAsyncComponent(() => import("./components/admin/UpdateProgressOverlay.vue"));
@@ -148,6 +149,7 @@ if (Capacitor.isNativePlatform()) {
 </script>
 
 <template>
+	<NavigationProgress />
 	<Header v-if="headerRoute.show && !isTvMode" :links="headerLinks" :is-signing-out="isSigningOut"
 		:docked="headerRoute.docked" :disable-scroll-collapse="headerRoute.disableScrollCollapse" @logout="signOut" />
 	<TvNavigationDrawer v-if="isTvMode && headerRoute.show" :is-signing-out="isSigningOut" @logout="signOut" />

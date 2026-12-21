@@ -411,15 +411,27 @@ if (typeof window !== "undefined") {
 
 async function isSessionValid(): Promise<boolean> {
 	if (Date.now() - sessionValidatedAt < SESSION_VALIDATION_TTL_MS) return true;
-	sessionValidation ??= validateAccessToken()
+	const refresh = (sessionValidation ??= validateAccessToken()
 		.then((valid) => {
 			if (valid) sessionValidatedAt = Date.now();
 			return valid;
 		})
 		.finally(() => {
 			sessionValidation = null;
-		});
-	return sessionValidation;
+		}));
+	// Once validated in this tab, revalidate in the background so clicks never stall waiting on a round-trip; the 401 interceptor still catches revoked tokens.
+	if (sessionValidatedAt > 0) {
+		void refresh.then((valid) => {
+			if (!valid) {
+				clearAccessToken();
+				if (router.currentRoute.value.meta.requiresAuth) {
+					void router.replace(signInForRoute(router.currentRoute.value.name, router.currentRoute.value.fullPath));
+				}
+			}
+		}).catch(() => {});
+		return true;
+	}
+	return refresh;
 }
 
 router.beforeEach(async (to) => {
