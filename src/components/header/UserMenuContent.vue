@@ -7,11 +7,7 @@ import { RouterLink } from "vue-router";
 import { useAccess } from "../../composables/useAccess";
 import { useProfile } from "../../composables/useProfile";
 import { useRequestsConfig } from "../../composables/useRequestsConfig";
-import QuickConnectModal from "../auth/QuickConnectModal.vue";
-import LanguageModal from "../ui/LanguageModal.vue";
-import ThemeModal from "../ui/ThemeModal.vue";
 import UserAvatar from "../ui/UserAvatar.vue";
-import RemotePlaybackModal from "../player/RemotePlaybackModal.vue";
 import { isTvMode } from "../../platform/tvMode";
 
 defineProps<{ isSigningOut: boolean }>();
@@ -68,25 +64,29 @@ function toggle(section: "preferences" | "admin") {
 	open.value = open.value === section ? null : section;
 }
 
-function openLanguage() {
+async function openLanguage() {
 	emit("close");
+	const { default: LanguageModal } = await import("../ui/LanguageModal.vue");
 	void openModal(LanguageModal).catch(() => undefined);
 }
 
-function openTheme() {
+async function openTheme() {
 	emit("close");
+	const { default: ThemeModal } = await import("../ui/ThemeModal.vue");
 	void openModal(ThemeModal).catch(() => undefined);
 }
 
-function openQuickConnect() {
+async function openQuickConnect() {
 	emit("close");
+	const { default: QuickConnectModal } = await import("../auth/QuickConnectModal.vue");
 	void openModal(QuickConnectModal).catch((error: unknown) => {
 		if (!(error instanceof ModalClosedError)) console.error("[quick-connect] could not open approval dialog", error);
 	});
 }
 
-function openRemotePlayback() {
+async function openRemotePlayback() {
 	emit("close");
+	const { default: RemotePlaybackModal } = await import("../player/RemotePlaybackModal.vue");
 	void openModal<void>(RemotePlaybackModal).catch((error: unknown) => {
 		if (!(error instanceof ModalClosedError)) console.error("[remote-playback] could not open remote playback", error);
 	});

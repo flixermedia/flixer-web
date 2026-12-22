@@ -5,7 +5,6 @@ import { computed, defineAsyncComponent, onMounted, provide, ref, shallowReactiv
 import { useI18n } from 'vue-i18n'
 import { useRouter } from 'vue-router'
 import axios from 'axios'
-import LanguageModal from '../components/ui/LanguageModal.vue'
 import { localeCountry, localeName } from '../i18n'
 import 'flag-icons/css/flag-icons.min.css'
 import logo from '../../resources/logo/flixer-logo.svg'
@@ -216,7 +215,8 @@ watch(index, async () => {
   panes.value[index.value]?.querySelector<HTMLElement>('input, button, [tabindex]')?.focus({ preventScroll: true })
 })
 
-function openLanguage(): void {
+async function openLanguage(): Promise<void> {
+  const { default: LanguageModal } = await import('../components/ui/LanguageModal.vue')
   void openModal(LanguageModal).catch(() => undefined)
 }
 

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted, ref, watch } from "vue";
+import { computed, defineAsyncComponent, onBeforeUnmount, onMounted, ref, watch } from "vue";
 import { useI18n } from "vue-i18n";
 import { RouterLink, useRouter } from "vue-router";
 import { AUDIO_BITRATES, ORIGINAL_AUDIO_QUALITY, useAudioPlayer } from "../../composables/useAudioPlayer";
@@ -8,9 +8,9 @@ import { notify } from "../../composables/notify";
 import { useParty } from "../../composables/useParty";
 import AuthImage from "../ui/AuthImage.vue";
 import AudioEqualizerModal from "./AudioEqualizerModal.vue";
-import MusicQueueDrawer from "./MusicQueueDrawer.vue";
 import { openModal } from "@kolirt/vue-modal";
 import AddToPlaylistModal from "../AddToPlaylistModal.vue";
+const MusicQueueDrawer = defineAsyncComponent(() => import("./MusicQueueDrawer.vue"));
 import { formatTime } from "./formatTime";
 import { catchError } from "../../utils/catchError";
 import { copyToClipboard } from "../../utils/clipboard";
