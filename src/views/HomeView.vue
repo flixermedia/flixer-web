@@ -11,7 +11,7 @@ import { openModal } from '@kolirt/vue-modal'
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useAccess } from '../composables/useAccess'
 import { useI18n } from 'vue-i18n'
-import { getHomeContent, getHomeMusicRecommendations, getHomeRecommendations, setItemWatched, type HomeContent, type HomeMusicRecommendation, type HomeRecommendation, type SocialItem } from '../api'
+import { getHomeContent, getHomeMusicRecommendations, getHomeRecommendations, getPreferences, setItemWatched, type HomeContent, type HomeMusicRecommendation, type HomeRecommendation, type SocialItem } from '../api'
 import { getMobileTabs } from '../composables/homeNav'
 import { notify } from '../composables/notify'
 import { catchError } from '../utils/catchError'
@@ -36,6 +36,9 @@ const watchLaterLoading = ref(true)
 const watchLaterFailed = ref(false)
 const videoQueue = useVideoQueue()
 const hasDismissedRecommendations = ref(false)
+const showHomePopular = ref(true)
+const showHomeRecommended = ref(true)
+const showHomeRecent = ref(true)
 const lowerRowsMounted = ref(typeof IntersectionObserver === 'undefined')
 const lowerSentinel = ref<HTMLElement | null>(null)
 let lowerObserver: IntersectionObserver | undefined
@@ -72,7 +75,7 @@ onBeforeUnmount(stopLowerObserver)
 
 const isEmpty = computed(() => {
   const home = content.value
-  return !!home && !recommendationsLoading.value && !musicRecommendationsLoading.value && home.libraries.length === 0 && home.featured.length === 0 && home.continueWatching.length === 0 && home.recentMovies.length === 0 && home.recentShows.length === 0 && home.recentAlbums.length === 0 && (home.recentBooks?.length ?? 0) === 0 && recommendations.value.length === 0 && musicRecommendations.value.length === 0 && watchLater.value.length === 0 && (isTvMode.value || videoQueue.items.value.length === 0) && !hasDismissedRecommendations.value
+  return !!home && !recommendationsLoading.value && !musicRecommendationsLoading.value && home.libraries.length === 0 && home.featured.length === 0 && home.continueWatching.length === 0 && home.recentMovies.length === 0 && home.recentShows.length === 0 && home.recentAlbums.length === 0 && (home.recentBooks?.length ?? 0) === 0 && (home.popularMovies?.length ?? 0) === 0 && (home.popularShows?.length ?? 0) === 0 && (home.popularAlbums?.length ?? 0) === 0 && (home.popularBooks?.length ?? 0) === 0 && recommendations.value.length === 0 && musicRecommendations.value.length === 0 && watchLater.value.length === 0 && (isTvMode.value || videoQueue.items.value.length === 0) && !hasDismissedRecommendations.value
 })
 
 // Libraries open the section that matches their content type.
@@ -92,6 +95,8 @@ async function markWatched(id: string) {
         continueWatching: home ? [...home.continueWatching] : [],
         recentMovies: home ? [...home.recentMovies] : [],
         recentShows: home ? [...home.recentShows] : [],
+        popularMovies: home ? [...(home.popularMovies ?? [])] : [],
+        popularShows: home ? [...(home.popularShows ?? [])] : [],
         featured: home ? [...home.featured] : [],
         recommendations: [...recommendations.value],
         musicRecommendations: [...musicRecommendations.value],
@@ -100,6 +105,8 @@ async function markWatched(id: string) {
         home.continueWatching = home.continueWatching.filter((entry) => entry.id !== id)
         home.recentMovies = home.recentMovies.filter((entry) => entry.id !== id)
         home.recentShows = home.recentShows.filter((entry) => entry.id !== id)
+        if (home.popularMovies) home.popularMovies = home.popularMovies.filter((entry) => entry.id !== id)
+        if (home.popularShows) home.popularShows = home.popularShows.filter((entry) => entry.id !== id)
         home.featured = home.featured.filter((entry) => entry.id !== id)
       }
       recommendations.value = recommendations.value.filter((entry) => entry.id !== id)
@@ -113,6 +120,8 @@ async function markWatched(id: string) {
         home.continueWatching = snapshot.continueWatching
         home.recentMovies = snapshot.recentMovies
         home.recentShows = snapshot.recentShows
+        if (home.popularMovies) home.popularMovies = snapshot.popularMovies
+        if (home.popularShows) home.popularShows = snapshot.popularShows
         home.featured = snapshot.featured
       }
       recommendations.value = snapshot.recommendations
@@ -250,6 +259,13 @@ onMounted(() => {
   void loadAccess()
   void load()
   void loadWatchLater()
+  void getPreferences().then((prefs) => {
+    const p = prefs as unknown as Record<string, unknown>
+    showHomePopular.value = p.showHomePopular !== false
+    showHomeRecommended.value = p.showHomeRecommended !== false
+    showHomeRecent.value = p.showHomeRecent !== false
+    if (p.reduceMotion === true) document.documentElement.classList.add('reduce-motion')
+  }).catch(() => undefined)
   void getDismissedRecommendations().then((items) => { hasDismissedRecommendations.value = items.length > 0 }).catch(() => undefined)
   void videoQueue.load().catch(() => undefined)
 })
@@ -324,7 +340,7 @@ onMounted(() => {
             :version="item.imageUpdatedAt" :to="{ name: 'media-item', params: { id: item.id } }" dismissible
             :dismiss-label="t('userMedia.remove')" @dismiss="removeQueued(item.id)" />
         </MediaRow>
-        <MediaRow key="recommendations" v-if="recommendations.length > 0" :title="t('home.recommendedForYou')">
+        <MediaRow key="recommendations" v-if="showHomeRecommended && recommendations.length > 0" :title="t('home.recommendedForYou')">
           <template #actions><Button v-if="hasDismissedRecommendations" type="button"
               class="grid size-8 place-items-center rounded border-0 bg-transparent p-0 text-flixer-muted hover:bg-white/10 hover:text-white"
               :title="t('recommendationReview.title')" :aria-label="t('recommendationReview.title')"
@@ -336,17 +352,27 @@ onMounted(() => {
             :version="item.updatedAt" :blurhash="item.posterBlurhash" dismissible @dismiss="dismissRecommendation(item.id)" />
         </MediaRow>
         <div v-if="!lowerRowsMounted" key="lower-rows-sentinel" :ref="setLowerSentinel" class="h-1 w-full" aria-hidden="true" />
-        <MediaRow key="movies" v-if="lowerRowsMounted && content.recentMovies.length > 0" :title="t('home.recentMovies')">
+        <MediaRow key="popular-movies" v-if="lowerRowsMounted && showHomePopular && (content.popularMovies?.length ?? 0) > 0" :title="t('home.popularMovies')">
+          <MediaCard v-for="item in content.popularMovies" :key="item.id" :title="item.title"
+            :subtitle="item.year ? String(item.year) : undefined" :item-id="item.id" :image-index="item.poster"
+            :version="item.updatedAt" :blurhash="item.posterBlurhash" markable @watched="markWatched(item.id)" />
+        </MediaRow>
+        <MediaRow key="movies" v-if="lowerRowsMounted && showHomeRecent && content.recentMovies.length > 0" :title="t('home.recentMovies')">
           <MediaCard v-for="item in content.recentMovies" :key="item.id" :title="item.title"
             :subtitle="item.year ? String(item.year) : undefined" :item-id="item.id" :image-index="item.poster"
             :version="item.updatedAt" :blurhash="item.posterBlurhash" markable @watched="markWatched(item.id)" />
         </MediaRow>
-        <MediaRow key="shows" v-if="lowerRowsMounted && content.recentShows.length > 0" :title="t('home.recentTvShows')">
+        <MediaRow key="popular-shows" v-if="lowerRowsMounted && showHomePopular && (content.popularShows?.length ?? 0) > 0" :title="t('home.popularTvShows')">
+          <MediaCard v-for="item in content.popularShows" :key="item.id" :title="item.title"
+            :subtitle="item.year ? String(item.year) : undefined" :item-id="item.id" :image-index="item.poster"
+            :version="item.updatedAt" :blurhash="item.posterBlurhash" markable @watched="markWatched(item.id)" />
+        </MediaRow>
+        <MediaRow key="shows" v-if="lowerRowsMounted && showHomeRecent && content.recentShows.length > 0" :title="t('home.recentTvShows')">
           <MediaCard v-for="item in content.recentShows" :key="item.id" :title="item.title"
             :subtitle="item.year ? String(item.year) : undefined" :item-id="item.id" :image-index="item.poster"
             :version="item.updatedAt" :blurhash="item.posterBlurhash" markable @watched="markWatched(item.id)" />
         </MediaRow>
-        <MediaRow key="music-recommendations" v-if="lowerRowsMounted && musicRecommendations.length > 0"
+        <MediaRow key="music-recommendations" v-if="lowerRowsMounted && showHomeRecommended && musicRecommendations.length > 0"
           :title="t('home.musicRecommendations')">
           <template #actions><Button v-if="hasDismissedRecommendations && !recommendations.length" type="button"
               class="grid size-8 place-items-center rounded border-0 bg-transparent p-0 text-flixer-muted hover:bg-white/10 hover:text-white"
@@ -367,12 +393,22 @@ onMounted(() => {
             <Icon icon="lucide:eye-off" class="size-4" aria-hidden="true" />
           </Button>
         </section>
-        <MediaRow key="music" v-if="lowerRowsMounted && content.recentAlbums.length > 0" :title="t('home.recentMusic')">
+        <MediaRow key="popular-music" v-if="lowerRowsMounted && showHomePopular && (content.popularAlbums?.length ?? 0) > 0" :title="t('home.popularMusic')">
+          <MediaCard v-for="item in content.popularAlbums" :key="item.id" variant="square" :title="item.title"
+            :subtitle="item.year ? String(item.year) : undefined" :item-id="item.id" :image-index="item.poster"
+            :version="item.updatedAt" :blurhash="item.posterBlurhash" />
+        </MediaRow>
+        <MediaRow key="music" v-if="lowerRowsMounted && showHomeRecent && content.recentAlbums.length > 0" :title="t('home.recentMusic')">
           <MediaCard v-for="item in content.recentAlbums" :key="item.id" variant="square" :title="item.title"
             :subtitle="item.year ? String(item.year) : undefined" :item-id="item.id" :image-index="item.poster"
             :version="item.updatedAt" :blurhash="item.posterBlurhash" />
         </MediaRow>
-        <MediaRow key="books" v-if="lowerRowsMounted && (content.recentBooks?.length ?? 0) > 0" :title="t('home.recentBooks')">
+        <MediaRow key="popular-books" v-if="lowerRowsMounted && showHomePopular && (content.popularBooks?.length ?? 0) > 0" :title="t('home.popularBooks')">
+          <MediaCard v-for="item in content.popularBooks" :key="item.id" :title="item.title"
+            :subtitle="item.year ? String(item.year) : undefined" :item-id="item.id" :image-index="item.poster"
+            :version="item.updatedAt" :blurhash="item.posterBlurhash" />
+        </MediaRow>
+        <MediaRow key="books" v-if="lowerRowsMounted && showHomeRecent && (content.recentBooks?.length ?? 0) > 0" :title="t('home.recentBooks')">
           <MediaCard v-for="item in content.recentBooks" :key="item.id" :title="item.title"
             :subtitle="item.year ? String(item.year) : undefined" :item-id="item.id" :image-index="item.poster"
             :version="item.updatedAt" :blurhash="item.posterBlurhash" />

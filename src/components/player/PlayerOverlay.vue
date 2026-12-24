@@ -354,6 +354,11 @@ async function load(itemId: string, retryAfterPayment = true) {
   playback.value = next
 }
 
+const defaultSubtitleLanguage = ref('')
+const defaultPlaybackHeight = ref(0)
+const autoPlayNextEpisode = ref(true)
+const autoCropBlackBars = ref(true)
+
 async function loadPlaybackPreferences() {
   const [preferenceError, preferences] = await catchError(getPreferences())
   if (preferenceError) {
@@ -361,8 +366,13 @@ async function loadPlaybackPreferences() {
     notify.error(describeRequestError(preferenceError, t('settings.playback.loadFailed')))
     return
   }
+  const p = preferences as unknown as Record<string, unknown>
   autoSkipIntroCredits.value = preferences.autoSkipIntroCredits ?? true
   defaultAudioLanguage.value = preferences.audioLanguage ?? ''
+  defaultSubtitleLanguage.value = typeof p.defaultSubtitleLanguage === 'string' ? p.defaultSubtitleLanguage : ''
+  defaultPlaybackHeight.value = typeof p.defaultPlaybackHeight === 'number' ? p.defaultPlaybackHeight : 0
+  autoPlayNextEpisode.value = p.autoPlayNextEpisode !== false
+  autoCropBlackBars.value = p.autoCropBlackBars !== false
 }
 
 async function updateAutoSkipIntroCredits(enabled: boolean) {
@@ -422,7 +432,9 @@ onBeforeUnmount(() => {
     <VideoPlayer v-else-if="playback && info" ref="videoPlayer" :crop-category="cropCategory"
       :analytics-target="analyticsTarget" :live="isLive" :live-guide-open="liveGuideOpen" :show-queue="!isTvMode && !videoParty"
       :queue-open="videoQueueOpen" :container="container" :standalone="isOfflineSource" :offline-subtitles="offlineSubtitles" :locked="locked" :stream-url="playback.mediaSource.streamUrl"
-      :info="info" :default-audio-language="defaultAudioLanguage" :title="currentTitle" :start-at="startAt"
+      :info="info" :default-audio-language="defaultAudioLanguage" :default-subtitle-language="defaultSubtitleLanguage"
+      :default-playback-height="defaultPlaybackHeight" :auto-play-next-episode="autoPlayNextEpisode"
+      :auto-crop-black-bars="autoCropBlackBars" :title="currentTitle" :start-at="startAt"
       :autoplay="resumePlaying" :chapters="chapters" :segments="segments"
       :auto-skip-intro-credits="autoSkipIntroCredits" :next-label="nextLabel" show-back :allow-mini="!page" :mini="mini"
       @ready="syncVideo(); publishVideoState()" @position="onPosition" @toggle-mini="setMini(!mini)"

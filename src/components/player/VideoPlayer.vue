@@ -4,6 +4,7 @@ import { Capacitor } from '@capacitor/core'
 import { Button } from '@ui-sdk/vue/button'
 import { playerActionButton } from './playerActionStyles'
 import { configureResilientPlayback, configureWidevinePlayer, createShakaPlayer, destroyShakaPlayer, isCriticalShakaError, isShakaSupported } from './adaptivePlayback'
+import { buildHlsSegmentUrl, findPreloadableSegments, hlsSegmentIndicesForTime } from './segmentPreload'
 import { useI18n } from 'vue-i18n'
 import { buildHlsUrl, buildStreamUrl, detectCompatProfile, getStreamInfo, getSubtitleText, getSubtitleTracks, getTrickplay, listSettings, supportsNativeHls, type PlayMethod, type PlayerChapter, type PlayerSegment, type PlayerSubtitle, type StreamInfo, type Trickplay } from '../../api'
 import { useParty } from '../../composables/useParty'
@@ -53,6 +54,14 @@ const props = withDefaults(
     autoSkipIntroCredits?: boolean
     /** Preferred audio language saved in the user's playback settings. */
     defaultAudioLanguage?: string
+    /** Preferred subtitle language saved in the user's playback settings. */
+    defaultSubtitleLanguage?: string
+    /** Preferred playback height saved in the user's playback settings (0 = original). */
+    defaultPlaybackHeight?: number
+    /** Automatically advance to the next episode when playback ends. */
+    autoPlayNextEpisode?: boolean
+    /** Allow black-bar auto-cropping when enabled on the server. */
+    autoCropBlackBars?: boolean
     /** Label of the episode that follows; enables the countdown button and auto-advance. */
     nextLabel?: string
     /** Bundled VTT subtitles for offline playback. */
@@ -60,7 +69,7 @@ const props = withDefaults(
     /** Party guests follow the host, so their own play, pause and seek controls do nothing. */
     locked?: boolean
   }>(),
-  { autoplay: true, showBack: false, allowMini: false, liveGuideOpen: false, mini: false, startAt: 0, chapters: () => [], segments: () => [], autoSkipIntroCredits: true, defaultAudioLanguage: '', container: 'm3u8' },
+  { autoplay: true, showBack: false, allowMini: false, liveGuideOpen: false, mini: false, startAt: 0, chapters: () => [], segments: () => [], autoSkipIntroCredits: true, defaultAudioLanguage: '', defaultSubtitleLanguage: '', defaultPlaybackHeight: 0, autoPlayNextEpisode: true, autoCropBlackBars: true, container: 'm3u8' },
 )
 
 const emit = defineEmits<{
@@ -132,8 +141,8 @@ watch(() => props.cropCategory, async (category) => {
     if (request !== cropSettingsRequest) return
     const setting = settings.find((entry) => entry.key === `player_crop_${category}`)
     if (typeof setting?.value !== 'boolean') throw new Error('Black bar setting is missing or invalid')
-    cropAllowed.value = setting.value
-    cropEnabled.value = setting.value
+    cropAllowed.value = setting.value && props.autoCropBlackBars
+    cropEnabled.value = setting.value && props.autoCropBlackBars
   } catch (error) {
     console.warn('[player] could not load black bar settings', error)
   }
@@ -143,7 +152,11 @@ const webhookPlayback = new WebhookPlaybackTracker()
 const bar = ref<HTMLElement>()
 
 // Quality 0 means the original resolution.
-const height = ref(0)
+const height = ref(
+  props.defaultPlaybackHeight > 0 && props.info.availableHeights.includes(props.defaultPlaybackHeight)
+    ? props.defaultPlaybackHeight
+    : 0,
+)
 // Remuxed/transcoded streams restart at `offset`, so the element's clock is relative to it.
 const offset = ref(0)
 const current = ref(0)
@@ -232,6 +245,9 @@ const position = computed(() => {
 const autoSkip = computed(() => props.autoSkipIntroCredits)
 const autoSkipped = new Set<string>()
 const manualSkipPromptSegments = new Set<string>()
+const preloadedSegments = new Set<string>()
+let preloadAbort: AbortController | undefined
+let preloadVideoCleanup: (() => void) | undefined
 const activeSegment = computed(() => {
   const time = position.value
   return props.segments.find((segment) => time >= segment.startMs / 1000 && time < segment.endMs / 1000 - SEGMENT_END_GUARD_S) ?? null
@@ -375,11 +391,13 @@ async function loadSubtitleTracks() {
   const [error, tracks] = await catchError(Promise.resolve().then(() => getSubtitleTracks(props.streamUrl)))
   if (error) return
   subtitleTracks.value = tracks
-  let preferred: string | null = null
-  try {
-    preferred = localStorage.getItem(SUBTITLE_KEY)
-  } catch {
-    // No saved preference.
+  let preferred: string | null = props.defaultSubtitleLanguage || null
+  if (!preferred) {
+    try {
+      preferred = localStorage.getItem(SUBTITLE_KEY)
+    } catch {
+      // No saved preference.
+    }
   }
   if (!preferred || preferred === 'off') return
   const match = subtitleTracks.value.find((track) => track.language === preferred)
@@ -426,6 +444,90 @@ function skipSegment(segment = activeSegment.value) {
 function setAutoSkip(value: boolean) {
   emit('auto-skip-intro-credits-change', value)
 }
+
+function resetSegmentPreload() {
+  preloadedSegments.clear()
+  preloadAbort?.abort()
+  preloadAbort = undefined
+  preloadVideoCleanup?.()
+  preloadVideoCleanup = undefined
+}
+
+async function preloadSegmentDestination(segment: PlayerSegment) {
+  if (props.live || props.standalone || isRemoteStream.value) return
+  const audioTrack = selectedAudioTrackQuery.value
+  const key = `${segmentKey(segment)}:${height.value}:${audioTrack ?? 'default'}`
+  if (preloadedSegments.has(key)) return
+  preloadedSegments.add(key)
+
+  const targetSeconds = segment.endMs / 1000
+  if (useHls.value) {
+    const controller = preloadAbort ?? new AbortController()
+    preloadAbort = controller
+    const indices = hlsSegmentIndicesForTime(targetSeconds, duration.value)
+    for (const index of indices) {
+      if (controller.signal.aborted) return
+      const url = buildHlsSegmentUrl(props.streamUrl, index, {
+        height: height.value || undefined,
+        audioTrack,
+      })
+      try {
+        const response = await fetch(url, { signal: controller.signal, credentials: 'same-origin' })
+        if (!response.ok) return
+        await response.arrayBuffer()
+      } catch {
+        return
+      }
+    }
+    return
+  }
+
+  if (directPlay.value) {
+    const el = video.value
+    const sourceUrl = el?.currentSrc || el?.src
+    if (!sourceUrl) return
+    preloadVideoCleanup?.()
+    const pre = document.createElement('video')
+    pre.muted = true
+    pre.preload = 'auto'
+    pre.playsInline = true
+    let cleaned = false
+    let timer: ReturnType<typeof setTimeout> | undefined
+    const cleanup = () => {
+      if (cleaned) return
+      cleaned = true
+      clearTimeout(timer)
+      pre.removeEventListener('loadedmetadata', onMetadata)
+      pre.removeEventListener('canplay', cleanup)
+      pre.removeEventListener('error', cleanup)
+      pre.removeAttribute('src')
+      pre.load()
+      if (preloadVideoCleanup === cleanup) preloadVideoCleanup = undefined
+    }
+    const onMetadata = () => {
+      const max = duration.value > 0 ? Math.max(0, duration.value - 0.5) : targetSeconds
+      pre.currentTime = clamp(targetSeconds, 0, max)
+    }
+    preloadVideoCleanup = cleanup
+    timer = setTimeout(cleanup, 6000)
+    pre.addEventListener('loadedmetadata', onMetadata, { once: true })
+    pre.addEventListener('canplay', cleanup, { once: true })
+    pre.addEventListener('error', cleanup, { once: true })
+    pre.src = sourceUrl
+    return
+  }
+
+  if ((!compat || compat === 'mp3') && height.value === 0) {
+    void getStreamInfo(props.streamUrl, { start: targetSeconds, audioTrack, compat }).catch(() => { })
+  }
+}
+
+watch([position, height, () => props.segments], () => {
+  if (props.mini || props.live || props.standalone) return
+  for (const segment of findPreloadableSegments(props.segments, position.value, duration.value)) {
+    void preloadSegmentDestination(segment)
+  }
+})
 
 // Each segment auto-skips once, so seeking back into it plays it.
 watch(activeSegment, (segment) => {
@@ -518,6 +620,7 @@ async function loadSource(opts: { start?: number; height?: number; resume?: bool
   const el = video.value
   if (!el) return false
   const token = ++loadToken
+  resetSegmentPreload()
   const resume = opts.resume ?? !el.paused
   if (opts.height !== undefined) height.value = opts.height
   let start = Math.max(0, opts.start ?? 0)
@@ -1019,8 +1122,8 @@ function onEnded() {
   stopProgressTimer()
   reportProgress()
   emitControl('pause')
-  if (props.nextLabel) emit('next')
-  else emit('back')
+  if (props.nextLabel && props.autoPlayNextEpisode) emit('next')
+  else if (!props.nextLabel) emit('back')
 }
 
 function onLoadedMetadata() {
@@ -1317,6 +1420,7 @@ onBeforeUnmount(() => {
   clearTimeout(hideTimer)
   clearTimeout(adaptiveStartupTimer)
   clearRecoveryTimers()
+  resetSegmentPreload()
   stopProgressTimer()
   if (!ended.value && !waiting.value) reportProgress()
   stopLoop()

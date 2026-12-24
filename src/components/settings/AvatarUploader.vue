@@ -61,12 +61,14 @@ async function handleRemove() {
 
 <template>
   <div class="flex items-center gap-5">
-    <UiFileTrigger accept="image/png,image/jpeg,image/webp,image/gif" :disabled="isBusy" @change="handleFile">
-      <span class="group relative block size-20 shrink-0 overflow-hidden rounded text-3xl" :aria-label="t('settings.avatar.changeLabel')">
-        <UserAvatar :avatar-url="profile?.avatarUrl" :name="profile?.displayName" />
-        <span class="absolute inset-0 grid place-items-center bg-black/55 text-xs font-semibold text-white opacity-0 transition group-hover:opacity-100 group-focus-visible:opacity-100">{{ isBusy ? t('settings.avatar.working') : t('settings.avatar.change') }}</span>
-      </span>
-    </UiFileTrigger>
+    <div class="shrink-0">
+      <UiFileTrigger accept="image/png,image/jpeg,image/webp,image/gif" :disabled="isBusy" unstyled @change="handleFile">
+        <span class="group relative block size-20 shrink-0 overflow-hidden rounded-lg text-3xl" :aria-label="t('settings.avatar.changeLabel')">
+          <UserAvatar :avatar-url="profile?.avatarUrl" :name="profile?.displayName" />
+          <span class="absolute inset-0 grid place-items-center bg-black/55 text-xs font-semibold text-white opacity-0 transition group-hover:opacity-100 group-focus-visible:opacity-100">{{ isBusy ? t('settings.avatar.working') : t('settings.avatar.change') }}</span>
+        </span>
+      </UiFileTrigger>
+    </div>
 
     <div class="flex flex-col gap-2">
       <div class="flex flex-wrap gap-2">

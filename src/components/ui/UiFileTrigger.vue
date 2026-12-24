@@ -10,6 +10,7 @@ withDefaults(
     label?: string
     icon?: string
     size?: 'sm' | 'md'
+    unstyled?: boolean
   }>(),
   {
     multiple: false,
@@ -17,6 +18,7 @@ withDefaults(
     label: 'Choose file',
     icon: 'lucide:upload',
     size: 'md',
+    unstyled: false,
   },
 )
 
@@ -38,12 +40,16 @@ function onUpdate(files: File[]) {
     :accept="accept"
     :multiple="multiple"
     :disabled="disabled"
-    class="inline-flex"
+    class="inline-flex w-fit shrink-0"
     @update:model-value="onUpdate"
   >
     <FileInputTrigger
-      class="inline-flex shrink-0 cursor-pointer items-center gap-2 whitespace-nowrap rounded border border-white/15 bg-white/10 text-xs font-semibold text-white transition hover:bg-white/15 focus-visible:outline-2 focus-visible:outline-flixer-accent disabled:pointer-events-none disabled:opacity-50"
-      :class="size === 'sm' ? 'h-8 px-3' : 'h-9 px-3.5'"
+      :class="unstyled
+        ? 'inline-flex w-fit shrink-0 cursor-pointer border-0 bg-transparent p-0 focus-visible:outline-2 focus-visible:outline-flixer-accent disabled:pointer-events-none disabled:opacity-50'
+        : [
+            'inline-flex shrink-0 cursor-pointer items-center gap-2 whitespace-nowrap rounded border border-white/15 bg-white/10 text-xs font-semibold text-white transition hover:bg-white/15 focus-visible:outline-2 focus-visible:outline-flixer-accent disabled:pointer-events-none disabled:opacity-50',
+            size === 'sm' ? 'h-8 px-3' : 'h-9 px-3.5',
+          ]"
     >
       <slot>
         <Icon :icon="icon" class="size-3.5" aria-hidden="true" />

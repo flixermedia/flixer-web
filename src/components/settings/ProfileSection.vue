@@ -11,8 +11,6 @@ import { describeRequestError, useProfile } from '../../composables/useProfile'
 import { catchError } from '../../utils/catchError'
 import TextInput from '../ui/TextInput.vue'
 import AvatarUploader from './AvatarUploader.vue'
-import PasswordSection from './PasswordSection.vue'
-import PrivacySection from './PrivacySection.vue'
 import ExternalProvidersSection from './ExternalProvidersSection.vue'
 
 const router = useRouter()
@@ -127,8 +125,6 @@ async function save() {
       </form>
     </section>
 
-    <PasswordSection />
-
     <section v-if="registrationFields.length" aria-labelledby="registration-fields-heading">
       <h2 id="registration-fields-heading" class="text-lg font-semibold">{{ t('pageBuilder.registrationDetails') }}</h2>
       <dl class="mt-4 grid gap-3">
@@ -138,8 +134,6 @@ async function save() {
         </div>
       </dl>
     </section>
-
-    <PrivacySection />
 
     <ExternalProvidersSection />
 

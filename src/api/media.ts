@@ -3,11 +3,12 @@ import { api, apiRequest } from "./client";
 import { isNativeApp, resolveServerResourceUrl } from "../platform/serverConnection";
 import { fetchNativeImage } from "../composables/nativeImageCache";
 import type { FlixerApiRouteBody, FlixerApiRouteData, FlixerApiRouteQuery } from "flixer-api-client";
-import type { BrowseKind as ApiBrowseKind, BrowseSort, ContinueCard as ApiContinueCard, HomeCard as ApiHomeCard, HomeContent as ApiHomeContent, HomeFeatured as ApiHomeFeatured, HomeLibrary as ApiHomeLibrary, IndexerProviderSetting as ApiIndexerProviderSetting, ItemDetail as ApiItemDetail, MediaBrowseResult, MediaImageType, MediaItemChanges as ApiMediaItemChanges, MediaItemDetail as ApiMediaItemDetail, MediaItemImage as ApiMediaItemImage, MediaItemPage, MediaItemQuery, MediaItemSummary, MediaItemType as ApiMediaItemType, MediaLibrary as ApiMediaLibrary, MediaLibraryInput as ApiMediaLibraryInput, MediaLibraryType as ApiMediaLibraryType, MediaRoot, NetworkShare as ApiNetworkShare, NetworkShareInput as ApiNetworkShareInput, PersonCredits as ApiPersonCredits, SearchFilters as ApiSearchFilters, SubtitleSearchResult } from "flixer-api-client";
+import type { BrowseKind as ApiBrowseKind, BrowseSort as ApiBrowseSort, ContinueCard as ApiContinueCard, HomeCard as ApiHomeCard, HomeContent as ApiHomeContent, HomeFeatured as ApiHomeFeatured, HomeLibrary as ApiHomeLibrary, IndexerProviderSetting as ApiIndexerProviderSetting, ItemDetail as ApiItemDetail, MediaBrowseResult, MediaImageType, MediaItemChanges as ApiMediaItemChanges, MediaItemDetail as ApiMediaItemDetail, MediaItemImage as ApiMediaItemImage, MediaItemPage, MediaItemQuery, MediaItemSummary, MediaItemType as ApiMediaItemType, MediaLibrary as ApiMediaLibrary, MediaLibraryInput as ApiMediaLibraryInput, MediaLibraryType as ApiMediaLibraryType, MediaRoot, NetworkShare as ApiNetworkShare, NetworkShareInput as ApiNetworkShareInput, PersonCredits as ApiPersonCredits, SearchFilters as ApiSearchFilters, SubtitleSearchResult } from "flixer-api-client";
 export type BrowseKind = ApiBrowseKind | "books";
+export type BrowseSort = ApiBrowseSort | "popular";
 export type MediaItemType = ApiMediaItemType | "book" | "audiobook";
 export type MediaLibraryType = ApiMediaLibraryType | "books";
-export type { BrowseSort, IndexerSubtitleSetting, MediaBrowseResult, MediaImageStorage, MediaImageType, MediaItemPage, MediaItemQuery, MediaItemSummary, MediaLibraryFolder, MediaLibraryFolderInput, MediaRoot, SubtitleFile, SubtitleSearchResult } from "flixer-api-client";
+export type { IndexerSubtitleSetting, MediaBrowseResult, MediaImageStorage, MediaImageType, MediaItemPage, MediaItemQuery, MediaItemSummary, MediaLibraryFolder, MediaLibraryFolderInput, MediaRoot, SubtitleFile, SubtitleSearchResult } from "flixer-api-client";
 
 export interface PersonExternalCredit {
 	id: string;
@@ -45,6 +46,10 @@ export type HomeContent = Omit<ApiHomeContent, "libraries" | "featured" | "conti
 	recentShows: HomeCard[];
 	recentAlbums: HomeCard[];
 	recentBooks?: HomeCard[];
+	popularMovies?: HomeCard[];
+	popularShows?: HomeCard[];
+	popularAlbums?: HomeCard[];
+	popularBooks?: HomeCard[];
 };
 export interface MediaSourceOption {
 	kind: "local" | "buddy";
@@ -313,8 +318,11 @@ export async function getHomeContent(): Promise<HomeContent> {
 
 export type ItemTrailer = { key: string | null; name: string; streamUrl?: string };
 
-export async function getItemTrailer(id: string): Promise<ItemTrailer | null> {
-	const response = await api.get<{ trailer: ItemTrailer | null }>(`/media/items/${encodeURIComponent(id)}/trailer`, { timeout: 60_000 });
+export async function getItemTrailer(id: string, options?: { signal?: AbortSignal }): Promise<ItemTrailer | null> {
+	const response = await api.get<{ trailer: ItemTrailer | null }>(`/media/items/${encodeURIComponent(id)}/trailer`, {
+		timeout: 60_000,
+		signal: options?.signal,
+	});
 	const trailer = response.data.trailer;
 	return trailer?.streamUrl ? { ...trailer, streamUrl: resolveServerResourceUrl(trailer.streamUrl) } : trailer;
 }

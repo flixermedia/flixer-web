@@ -184,6 +184,15 @@ export async function getProfile(): Promise<UserProfile> {
 	return response.data;
 }
 
+export async function listSessions(): Promise<AuthSession[]> {
+	const response = await api.get<AuthSession[]>("/auth/sessions");
+	return response.data;
+}
+
+export async function revokeSession(sessionId: string): Promise<void> {
+	await api.delete(`/auth/sessions/${encodeURIComponent(sessionId)}`);
+}
+
 export interface RegistrationFieldValue {
 	id: string;
 	label: string;

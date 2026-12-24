@@ -26,7 +26,7 @@ import { Icon } from '@iconify/vue'
 const props = defineProps<{ kind: BrowseKind }>()
 const { canUseDj, openFlixerDj } = useFlixerDjAccess()
 
-const SORTS: BrowseSort[] = ['added', 'title', 'year']
+const SORTS: BrowseSort[] = ['added', 'popular', 'title', 'year']
 const BROWSE_COLUMN_OPTIONS = [2, 3, 4, 5, 6, 7, 8]
 
 const { t } = useI18n()
@@ -123,9 +123,19 @@ async function loadPreferences() {
     notify.error(describeRequestError(error, t('browse.preferenceLoadError')))
     return
   }
+  const p = preferences as unknown as Record<string, unknown>
   if (!preferencesChanged) {
     browseColumns.value = preferences.browseColumns ?? 0
     savedBrowseColumns = browseColumns.value
+    if (typeof p.defaultBrowseSort === 'string' && SORTS.includes(p.defaultBrowseSort as BrowseSort)) {
+      sort.value = p.defaultBrowseSort as BrowseSort
+    }
+    if (p.defaultHideWatched === true) {
+      unwatched.value = true
+    }
+    if (p.reduceMotion === true) {
+      document.documentElement.classList.add('reduce-motion')
+    }
   }
 }
 

@@ -434,6 +434,11 @@ async function isSessionValid(): Promise<boolean> {
 	return refresh;
 }
 
+let initialNavigation = true;
+router.afterEach(() => {
+	initialNavigation = false;
+});
+
 router.beforeEach(async (to) => {
 	if (to.name === "tv-home") setTvMode(true);
 	if (to.name === "connect") return Capacitor.isNativePlatform() ? true : { name: "login" };
@@ -446,6 +451,7 @@ router.beforeEach(async (to) => {
 		return true;
 	}
 
+	if (initialNavigation) window.__flixerStartupProgress?.(76, "Checking server setup");
 	const setupRedirect = await setupGuard(to);
 	if (setupRedirect !== true) return setupRedirect;
 
@@ -456,10 +462,12 @@ router.beforeEach(async (to) => {
 	}
 
 	if (!to.meta.requiresAuth && !isAuthRoute) {
+		if (initialNavigation) window.__flixerStartupProgress?.(92, "Loading page");
 		return true;
 	}
 
 	if (!accessToken) {
+		if (initialNavigation) window.__flixerStartupProgress?.(92, "Loading sign-in");
 		return to.meta.requiresAuth ? signInForRoute(to.name, to.fullPath) : true;
 	}
 
@@ -468,6 +476,7 @@ router.beforeEach(async (to) => {
 		return true;
 	}
 
+	if (initialNavigation) window.__flixerStartupProgress?.(85, "Verifying session");
 	const [error, isValid] = await catchError(isSessionValid());
 	if (error) {
 		if (axios.isAxiosError(error) && error.response?.status === 401) {

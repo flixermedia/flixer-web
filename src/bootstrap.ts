@@ -1,3 +1,10 @@
+declare global {
+	interface Window {
+		__flixerStartupProgress?: (pct: number, label?: string) => void;
+		__flixerStartupDone?: () => void;
+	}
+}
+
 if (window.frameElement?.getAttribute("data-flixer-tv-viewport") === "true") {
 	const parent = window.parent as Window & { Capacitor?: { isNativePlatform: () => boolean; getPlatform: () => string } };
 	const bridge = parent.Capacitor;
@@ -6,10 +13,14 @@ if (window.frameElement?.getAttribute("data-flixer-tv-viewport") === "true") {
 	}
 }
 try {
+	window.__flixerStartupProgress?.(6, "Detecting platform");
 	const { initializeTvFrame, isTvFrame } = await import("./platform/tvFrame");
 	const { isTvMode } = await import("./platform/tvMode");
 	if (isTvMode.value && !isTvFrame()) initializeTvFrame();
-	else await import("./main");
+	else {
+		window.__flixerStartupProgress?.(12, "Loading application modules");
+		await import("./main");
+	}
 } catch (error) {
 	console.error("[startup] Could not start Flixer", error);
 	const startup = document.getElementById("startup");

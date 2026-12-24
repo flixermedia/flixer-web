@@ -19,6 +19,12 @@
       html.light body {
         background-color: #f5f4fa;
       }
+      .startup,
+      .startup *,
+      .startup *::before,
+      .startup *::after {
+        box-sizing: border-box;
+      }
       .startup {
         position: fixed;
         inset: 0;
@@ -38,37 +44,47 @@
         background: #f5f4fa;
         color: #171722;
       }
-      .startup img {
-        width: 3.5rem;
-        height: 3.5rem;
-      }
-      .startup-logo {
-        position: relative;
-        display: grid;
-        place-items: center;
-        width: 7rem;
-        height: 7rem;
-        margin-bottom: 2.5rem;
-      }
       .startup-spinner {
-        position: absolute;
-        inset: 0;
-        border: 2px solid #a789ff45;
+        width: 2.25rem;
+        height: 2.25rem;
+        margin-bottom: 1.25rem;
+        border: 2.5px solid #a789ff45;
         border-top-color: var(--color-flixer-accent, #a789ff);
         border-radius: 50%;
         animation: startup-spin 0.8s linear infinite;
       }
       .startup-heading {
-        margin: 0 0 0.5rem;
+        margin: 0 0 1rem;
         font-size: 1.25rem;
         font-weight: 600;
+        letter-spacing: -0.01em;
+      }
+      .startup-progress-track {
+        width: min(22rem, 80vw);
+        height: 0.25rem;
+        margin-bottom: 0.875rem;
+        overflow: hidden;
+        border-radius: 9999px;
+        background: #a789ff45;
+      }
+      .startup-progress-fill {
+        width: 8%;
+        height: 100%;
+        border-radius: 9999px;
+        background: var(--color-flixer-accent, #a789ff);
+        transition: width 240ms ease;
       }
       .startup p {
-        max-width: 20rem;
+        max-width: 24rem;
         margin: 0;
         color: var(--color-flixer-muted, #aaa8ba);
         font-size: 0.875rem;
         line-height: 1.5;
+      }
+      .startup .startup-detail {
+        margin-bottom: 0.25rem;
+        font-size: 0.75rem;
+        opacity: 0.8;
       }
       html.light .startup p { color: #5f5d72; }
       .startup button {
@@ -102,16 +118,103 @@
   <body>
     <div id="app"></div>
     <div id="startup" class="startup" role="status" aria-live="polite">
-      <div class="startup-logo" aria-hidden="true">
-        <img src="/favicon.svg" alt="" />
-        <div class="startup-spinner"></div>
-      </div>
+      <div class="startup-spinner" aria-hidden="true"></div>
       <h1 id="startup-heading" class="startup-heading">Loading Flixer</h1>
-      <p id="startup-message">Getting everything ready for you…</p>
+      <div class="startup-progress-track" aria-hidden="true">
+        <div id="startup-progress-fill" class="startup-progress-fill"></div>
+      </div>
+      <p id="startup-detail" class="startup-detail" hidden></p>
+      <p id="startup-message">Starting Flixer…</p>
       <button id="startup-retry" type="button" hidden>Reload</button>
       <noscript>JavaScript is required to run Flixer.</noscript>
     </div>
     <script>
+      (function () {
+        var startupPct = 4
+        var startupStageLabel = 'Loading application'
+        var loadedResources = 0
+        var lastResourceLabel = ''
+        var showStartupDetail = false
+        var resourceObserver = null
+
+        function friendlyResourceName(url) {
+          try {
+            var pathname = new URL(url, location.href).pathname
+            var parts = pathname.split('/').filter(Boolean)
+            var last = parts[parts.length - 1] || ''
+            last = last.replace(/\?.*$/, '').replace(/-[A-Za-z0-9_-]{6,}(\.[a-z0-9]+)$/i, '$1')
+            if (pathname.indexOf('/api/v1/') === 0) return parts.slice(2, 4).join('/')
+            return last || pathname
+          } catch (e) {
+            return ''
+          }
+        }
+
+        function renderStartupProgress() {
+          var startup = document.getElementById('startup')
+          if (!startup || startup.dataset.failed === 'true' || startupTimedOut) return
+          var fill = document.getElementById('startup-progress-fill')
+          var detail = document.getElementById('startup-detail')
+          var msg = document.getElementById('startup-message')
+          if (fill) fill.style.width = startupPct + '%'
+          if (detail) {
+            detail.hidden = !showStartupDetail || loadedResources === 0
+            if (loadedResources > 0) {
+              detail.textContent = loadedResources + ' loaded' + (lastResourceLabel ? ' · ' + lastResourceLabel : '')
+            }
+          }
+          if (msg) {
+            msg.textContent = startupPct + '% · ' + startupStageLabel
+          }
+        }
+
+        function onStartupKeydown(event) {
+          if (event.metaKey || event.ctrlKey || event.altKey) return
+          if (event.key !== 'i' && event.key !== 'I') return
+          if (!document.getElementById('startup')) return
+          showStartupDetail = !showStartupDetail
+          renderStartupProgress()
+        }
+        window.addEventListener('keydown', onStartupKeydown)
+
+        window.__flixerStartupProgress = function (pct, label) {
+          if (typeof pct === 'number' && pct > startupPct) startupPct = Math.min(100, Math.round(pct))
+          if (label) startupStageLabel = label
+          renderStartupProgress()
+        }
+
+        window.__flixerStartupDone = function () {
+          window.removeEventListener('keydown', onStartupKeydown)
+          if (resourceObserver) {
+            try { resourceObserver.disconnect() } catch (e) {}
+            resourceObserver = null
+          }
+        }
+
+        function onResourceEntry(entry) {
+          if (!entry || !entry.name) return
+          loadedResources += 1
+          var name = friendlyResourceName(entry.name)
+          if (name) lastResourceLabel = name
+          if (startupPct < 56) {
+            // Asymptotically approach 56% as real JS/CSS/font resources finish loading.
+            var next = Math.round(4 + 52 * (1 - Math.exp(-loadedResources / 28)))
+            if (next > startupPct) startupPct = next
+          }
+          renderStartupProgress()
+        }
+
+        if (typeof PerformanceObserver === 'function') {
+          try {
+            resourceObserver = new PerformanceObserver(function (list) {
+              var entries = list.getEntries()
+              for (var i = 0; i < entries.length; i++) onResourceEntry(entries[i])
+            })
+            resourceObserver.observe({ type: 'resource', buffered: true })
+          } catch (e) {}
+        }
+        renderStartupProgress()
+      })()
       document.getElementById('startup-retry').addEventListener('click', function () { location.reload() })
       var startupTimedOut = false
       function updateWaitingMessage() {
@@ -132,7 +235,7 @@
         document.getElementById('startup-heading').textContent = 'Still waiting for Flixer'
         updateWaitingMessage()
         document.getElementById('startup-retry').hidden = false
-      }, 30000)
+      }, 45000)
       window.addEventListener('offline', updateWaitingMessage)
       window.addEventListener('online', updateWaitingMessage)
     </script>

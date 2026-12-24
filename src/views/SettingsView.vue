@@ -1,76 +1,133 @@
 <script setup lang="ts">
 import { Button } from "@ui-sdk/vue/button";
-import { computed, ref, watch } from "vue";
+import { Icon } from "@iconify/vue";
+import { computed, ref } from "vue";
 import { useI18n } from "vue-i18n";
 import { useRoute, useRouter } from "vue-router";
 import BillingSection from "../components/payments/BillingSection.vue";
+import AppearanceSection from "../components/settings/AppearanceSection.vue";
 import ChatEncryptionSection from "../components/settings/ChatEncryptionSection.vue";
 import ConnectedAppsSection from "../components/settings/ConnectedAppsSection.vue";
 import DefaultPlaybackOptionsSection from "../components/settings/DefaultPlaybackOptionsSection.vue";
+import HomeContentSection from "../components/settings/HomeContentSection.vue";
 import LanguageSection from "../components/settings/LanguageSection.vue";
 import NotificationsSection from "../components/settings/NotificationsSection.vue";
-import PasskeysSection from "../components/settings/PasskeysSection.vue";
+import PrivacySection from "../components/settings/PrivacySection.vue";
 import ProfileSection from "../components/settings/ProfileSection.vue";
+import SecuritySection from "../components/settings/SecuritySection.vue";
 import ServerSection from "../components/settings/ServerSection.vue";
+import SessionsSection from "../components/settings/SessionsSection.vue";
 import UserWebhooksSection from "../components/settings/UserWebhooksSection.vue";
-import PlaybackHistoryView from "./PlaybackHistoryView.vue";
-import type { SettingsTab } from "../components/settings/SettingsTabs.vue";
 import { usePayments } from "../composables/usePayments.ts";
+import { useProfile } from "../composables/useProfile";
 import { isNativeApp } from "../platform/serverConnection";
+import PlaybackHistoryView from "./PlaybackHistoryView.vue";
+
+type SettingsItem = {
+	id: string;
+	label: string;
+	icon: string;
+	keywords: string;
+};
+
+type SettingsGroup = {
+	id: string;
+	label: string;
+	items: SettingsItem[];
+};
 
 const route = useRoute();
 const router = useRouter();
 const { t } = useI18n();
+const { profile } = useProfile();
 const payments = usePayments();
 void payments.load();
 
-const tabIcons: Record<string, string> = {
-	profile: "lucide:user-round",
-	passkeys: "lucide:fingerprint",
-	language: "lucide:languages",
-	notifications: "lucide:bell",
-	defaultPlayback: "lucide:play",
-	chatEncryption: "lucide:lock-keyhole",
-	connectedApps: "lucide:app-window",
-	billing: "lucide:credit-card",
-	webhooks: "lucide:webhook",
-};
+const searchQuery = ref("");
 
-const tabs = computed<SettingsTab[]>(() => {
-	return [{ id: "profile", label: t("settings.tabs.profile") }, ...(!isNativeApp() ? [{ id: "passkeys" as const, label: t("settings.tabs.passkeys") }] : []), { id: "language", label: t("settings.tabs.language") }, { id: "notifications", label: t("settings.tabs.notifications", "Notifications") }, { id: "defaultPlayback", label: t("playbackTabs.title") }, { id: "chatEncryption", label: t("settings.tabs.chatEncryption") }, { id: "connectedApps", label: t("oidc.connected.title") }, { id: "webhooks", label: t("webhooks.title") }, ...(payments.active.value ? [{ id: "billing", label: t("settings.tabs.billing") }] : [])];
+const groups = computed<SettingsGroup[]>(() => {
+	const raw: SettingsGroup[] = [
+		{
+			id: "account",
+			label: t("settings.groups.account"),
+			items: [
+				{ id: "profile", label: t("settings.tabs.profile"), icon: "lucide:user-round", keywords: "avatar name email linked account delete" },
+			],
+		},
+		{
+			id: "securityPrivacy",
+			label: t("settings.groups.securityPrivacy"),
+			items: [
+				{ id: "security", label: t("settings.tabs.security"), icon: "lucide:shield-check", keywords: "password passkey fingerprint 2fa webauthn" },
+				{ id: "sessions", label: t("settings.tabs.sessions"), icon: "lucide:laptop", keywords: "devices logins sign out revoke active sessions" },
+				{ id: "privacy", label: t("settings.tabs.privacy"), icon: "lucide:eye", keywords: "visibility friends federation presence buddy" },
+				{ id: "chatEncryption", label: t("settings.tabs.chatEncryption"), icon: "lucide:lock-keyhole", keywords: "chat encryption keys mls backup" },
+			],
+		},
+		{
+			id: "playbackMedia",
+			label: t("settings.groups.playbackMedia"),
+			items: [
+				{ id: "defaultPlayback", label: t("playbackTabs.options"), icon: "lucide:play", keywords: "quality resolution 1080p 720p audio subtitle intro credits skip autoplay crop lyrics" },
+				{ id: "playbackHistory", label: t("playbackTabs.history"), icon: "lucide:history", keywords: "watched history recently played clear" },
+			],
+		},
+		{
+			id: "experience",
+			label: t("settings.groups.experience"),
+			items: [
+				{ id: "appearance", label: t("settings.tabs.appearance"), icon: "lucide:palette", keywords: "theme dark light preset columns grid sort reduce motion" },
+				{ id: "homeContent", label: t("settings.tabs.homeContent"), icon: "lucide:layout-template", keywords: "home rows popular recommended recent hide watched" },
+				{ id: "language", label: t("settings.tabs.language"), icon: "lucide:languages", keywords: "locale translation interface language" },
+				{ id: "notifications", label: t("settings.tabs.notifications", "Notifications"), icon: "lucide:bell", keywords: "push email alerts notifications" },
+			],
+		},
+		{
+			id: "integrations",
+			label: t("settings.groups.integrations"),
+			items: [
+				{ id: "connectedApps", label: t("oidc.connected.title"), icon: "lucide:app-window", keywords: "oauth oidc apps connected" },
+				{ id: "webhooks", label: t("webhooks.title"), icon: "lucide:webhook", keywords: "webhooks automation events" },
+				...(payments.active.value ? [{ id: "billing", label: t("settings.tabs.billing"), icon: "lucide:credit-card", keywords: "billing subscription plan invoices" }] : []),
+				...(isNativeApp() ? [{ id: "server", label: t("native.server"), icon: "lucide:server", keywords: "server connection url" }] : []),
+			],
+		},
+	];
+
+	const q = searchQuery.value.trim().toLowerCase();
+	if (!q) return raw;
+	return raw
+		.map((group) => ({
+			...group,
+			items: group.items.filter((item) => item.label.toLowerCase().includes(q) || item.keywords.includes(q) || group.label.toLowerCase().includes(q)),
+		}))
+		.filter((group) => group.items.length > 0);
 });
+
+const allItems = computed(() => groups.value.flatMap((group) => group.items));
 
 const activeTab = computed({
 	get: () => {
 		const requested = typeof route.query.tab === "string" ? route.query.tab : "profile";
-		return tabs.value.some((tab) => tab.id === requested) ? requested : "profile";
+		if (requested === "passkeys") return "security";
+		if (requested === "defaultPlayback" && route.query.playbackTab === "history") return "playbackHistory";
+		return allItems.value.some((item) => item.id === requested) ? requested : (allItems.value[0]?.id ?? "profile");
 	},
 	set: (id: string) => {
-		void router.replace({ query: { ...route.query, tab: id } });
+		const { playbackTab: _ignored, ...rest } = route.query;
+		void router.replace({ query: { ...rest, tab: id } });
 	},
 });
+
+const activeItem = computed(() => allItems.value.find((item) => item.id === activeTab.value) ?? allItems.value[0]);
 
 function selectTab(id: string) {
 	activeTab.value = id;
 }
-
-const playbackTab = computed({
-	get: () => route.query.playbackTab === "history" ? "history" : "options",
-	set: (value: string) => {
-		void router.replace({ query: { ...route.query, tab: "defaultPlayback", playbackTab: value }, hash: "" });
-	},
-});
-const playbackOpen = ref(activeTab.value === "defaultPlayback");
-watch(activeTab, (tab) => { playbackOpen.value = tab === "defaultPlayback"; });
-const playbackPages = [
-	{ id: "options", icon: "lucide:sliders-horizontal" },
-	{ id: "history", icon: "lucide:history" },
-];
 </script>
 
 <template>
 	<div class="min-h-screen overflow-x-hidden bg-flixer-background font-sans text-flixer-text">
-
 		<main class="page-gutter w-full pb-16 pt-24 lg:pt-28">
 			<header class="admin-card mb-6 flex flex-wrap items-center justify-between gap-5 p-5 sm:p-6">
 				<div class="flex min-w-0 items-center gap-4">
@@ -78,60 +135,87 @@ const playbackPages = [
 						<Icon icon="lucide:settings-2" class="size-6" aria-hidden="true" />
 					</span>
 					<div class="min-w-0">
-						<h1 class="truncate text-2xl font-semibold tracking-tight text-white sm:text-3xl">{{ t("settings.title") }}</h1>
+						<div class="flex flex-wrap items-center gap-2.5">
+							<h1 class="truncate text-2xl font-semibold tracking-tight text-white sm:text-3xl">{{ t("settings.title") }}</h1>
+							<span v-if="profile?.displayName" class="rounded-full border border-flixer-border bg-flixer-surface/80 px-2.5 py-0.5 text-xs font-medium text-flixer-muted">
+								{{ profile.displayName }}
+							</span>
+						</div>
 						<p class="mt-1 text-sm text-flixer-muted">{{ t("settings.subtitle") }}</p>
 					</div>
 				</div>
-				<Button v-if="isNativeApp()" type="button" class="inline-flex h-auto items-center gap-2 rounded border border-flixer-border bg-white/5 px-4 py-2.5 text-sm font-medium text-flixer-text transition hover:border-white/20 hover:bg-white/10 focus-visible:outline focus-visible:outline-2 focus-visible:outline-flixer-accent" @click="router.push({ name: 'connect' })">
-					<Icon icon="lucide:server" class="size-4" aria-hidden="true" />
-					{{ t("native.changeServer") }}
-				</Button>
+
+				<div class="flex w-full flex-wrap items-center gap-3 sm:w-auto">
+					<label class="relative flex-1 sm:w-64 sm:flex-initial">
+						<Icon icon="lucide:search" class="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-flixer-muted" aria-hidden="true" />
+						<input
+							v-model="searchQuery"
+							type="search"
+							:placeholder="t('settings.searchPlaceholder')"
+							:aria-label="t('settings.searchPlaceholder')"
+							class="h-10 w-full rounded border border-flixer-border bg-flixer-surface/80 pl-9 pr-3 text-sm text-flixer-text placeholder:text-flixer-muted focus:border-flixer-accent focus:outline-none"
+						/>
+					</label>
+					<Button v-if="isNativeApp()" type="button" class="inline-flex h-10 items-center gap-2 rounded border border-flixer-border bg-white/5 px-4 text-sm font-medium text-flixer-text transition hover:border-white/20 hover:bg-white/10 focus-visible:outline focus-visible:outline-2 focus-visible:outline-flixer-accent" @click="router.push({ name: 'connect' })">
+						<Icon icon="lucide:server" class="size-4" aria-hidden="true" />
+						{{ t("native.changeServer") }}
+					</Button>
+				</div>
 			</header>
 
-			<div class="grid min-w-0 gap-5 lg:grid-cols-[15rem_minmax(0,1fr)] lg:items-start">
-				<nav class="admin-card min-w-0 p-2 lg:sticky lg:top-20" :aria-label="t('settings.title')">
-					<div class="lg:hidden">
-						<div class="flex gap-1 overflow-x-auto" role="tablist" :aria-label="t('settings.title')">
-							<Button v-for="tab in tabs" :key="tab.id" type="button" role="tab" class="flex h-11 shrink-0 items-center gap-2 rounded border-0 bg-transparent px-3 text-sm font-medium hover:bg-white/5 focus-visible:outline focus-visible:outline-2 focus-visible:outline-flixer-accent" :class="activeTab === tab.id ? 'bg-flixer-primary/20 text-white hover:bg-flixer-primary/20' : 'text-flixer-text/70'" :aria-selected="activeTab === tab.id" aria-controls="settings-panel" @click="tab.id === 'defaultPlayback' ? playbackTab = 'options' : selectTab(tab.id)">
-								<Icon :icon="tabIcons[tab.id] ?? 'lucide:settings-2'" class="size-4 shrink-0" aria-hidden="true" /><span class="whitespace-nowrap">{{ tab.label }}</span>
-							</Button>
-						</div>
-						<div v-if="activeTab === 'defaultPlayback'" class="mt-1 flex gap-1 overflow-x-auto border-t border-flixer-border/20 pt-1" :aria-label="t('playbackTabs.title')">
-							<Button v-for="entry in playbackPages" :key="entry.id" type="button" class="flex h-8 shrink-0 items-center gap-2 rounded border bg-transparent px-3 text-xs font-normal hover:bg-white/5 focus-visible:outline focus-visible:outline-2 focus-visible:outline-flixer-accent" :class="playbackTab === entry.id ? 'border-flixer-accent/25 bg-flixer-primary/20 text-white' : 'border-transparent text-flixer-text/70'" :aria-current="playbackTab === entry.id ? 'page' : undefined" @click="playbackTab = entry.id"><Icon :icon="entry.icon" class="size-3.5 shrink-0" aria-hidden="true" />{{ t(`playbackTabs.${entry.id}`) }}</Button>
-						</div>
+			<div class="grid min-w-0 gap-5 lg:grid-cols-[16.5rem_minmax(0,1fr)] lg:items-start">
+				<nav class="admin-card min-w-0 overflow-hidden p-2.5 lg:sticky lg:top-20" :aria-label="t('settings.title')">
+					<div class="flex gap-1.5 overflow-x-auto pb-1 lg:hidden" role="tablist" :aria-label="t('settings.title')">
+						<Button v-for="item in allItems" :key="item.id" type="button" role="tab"
+							class="flex h-10 shrink-0 items-center gap-2 rounded border-0 bg-transparent px-3 text-sm font-medium hover:bg-white/5 focus-visible:outline focus-visible:outline-2 focus-visible:outline-flixer-accent"
+							:class="activeTab === item.id ? 'bg-flixer-primary/20 text-white hover:bg-flixer-primary/20' : 'text-flixer-text/70'"
+							:aria-selected="activeTab === item.id" aria-controls="settings-panel" @click="selectTab(item.id)">
+							<Icon :icon="item.icon" class="size-4 shrink-0" aria-hidden="true" />
+							<span class="whitespace-nowrap">{{ item.label }}</span>
+						</Button>
 					</div>
-					<div class="hidden space-y-1 lg:block">
-						<div v-for="tab in tabs" :key="tab.id">
-							<Button v-if="tab.id === 'defaultPlayback'" type="button" class="group flex h-auto min-h-11 w-full justify-start gap-3 rounded border-0 bg-transparent px-3 py-2.5 text-left text-sm font-medium text-flixer-text/70 hover:bg-white/5 hover:text-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-flixer-accent" :class="activeTab === tab.id ? 'text-white' : ''" :aria-expanded="playbackOpen" aria-controls="settings-playback-pages" @click="playbackOpen = !playbackOpen">
-								<span class="grid size-8 shrink-0 place-items-center rounded" :class="activeTab === tab.id ? 'bg-flixer-primary/30 text-flixer-accent' : 'text-flixer-muted group-hover:text-white'"><Icon :icon="tabIcons[tab.id]" class="size-4" aria-hidden="true" /></span>
-								<span class="min-w-0 flex-1 truncate">{{ tab.label }}</span><Icon icon="lucide:chevron-down" class="size-4 shrink-0 transition-transform motion-reduce:transition-none" :class="playbackOpen ? 'rotate-180' : ''" aria-hidden="true" />
-							</Button>
-							<Transition name="settings-subnav">
-								<div v-if="tab.id === 'defaultPlayback' && playbackOpen" id="settings-playback-pages" class="overflow-hidden">
-									<ul class="ml-5 mt-1 grid gap-1 border-l border-flixer-border/50 pl-3">
-										<li v-for="entry in playbackPages" :key="entry.id"><Button type="button" class="flex h-9 w-full justify-start gap-2.5 rounded border bg-transparent px-3 text-left text-sm font-normal focus-visible:outline focus-visible:outline-2 focus-visible:outline-flixer-accent" :class="activeTab === 'defaultPlayback' && playbackTab === entry.id ? 'border-flixer-accent/25 bg-flixer-primary/20 text-white hover:bg-flixer-primary/20' : 'border-transparent text-flixer-text/70 hover:bg-white/5 hover:text-white'" :aria-current="activeTab === 'defaultPlayback' && playbackTab === entry.id ? 'page' : undefined" @click="playbackTab = entry.id"><Icon :icon="entry.icon" class="size-4 shrink-0 opacity-80" aria-hidden="true" /><span class="truncate">{{ t(`playbackTabs.${entry.id}`) }}</span></Button></li>
-									</ul>
-								</div>
-							</Transition>
-							<Button v-if="tab.id !== 'defaultPlayback'" type="button" class="group flex h-auto min-h-11 w-full justify-start gap-3 rounded border-0 bg-transparent px-3 py-2.5 text-left text-sm font-medium transition focus-visible:outline focus-visible:outline-2 focus-visible:outline-flixer-accent" :class="activeTab === tab.id ? 'bg-flixer-primary/20 text-white shadow-inner shadow-white/5 hover:bg-flixer-primary/20' : 'text-flixer-text/70 hover:bg-white/5 hover:text-white'" :aria-current="activeTab === tab.id ? 'page' : undefined" @click="selectTab(tab.id)">
-								<span class="grid size-8 shrink-0 place-items-center rounded" :class="activeTab === tab.id ? 'bg-flixer-primary/30 text-flixer-accent' : 'text-flixer-muted transition group-hover:text-white'"><Icon :icon="tabIcons[tab.id] ?? 'lucide:settings-2'" class="size-4" aria-hidden="true" /></span><span class="min-w-0 flex-1 truncate">{{ tab.label }}</span><Icon v-if="activeTab === tab.id" icon="lucide:chevron-right" class="size-4" aria-hidden="true" />
-							</Button>
+
+					<div class="hidden space-y-4 lg:block">
+						<div v-for="group in groups" :key="group.id" class="space-y-1">
+							<p class="px-3 pt-1 text-[11px] font-semibold uppercase tracking-[0.14em] text-flixer-muted/80">{{ group.label }}</p>
+							<button v-for="item in group.items" :key="item.id" type="button"
+								class="group box-border flex min-h-10 w-full items-center justify-start gap-3 rounded-lg border-0 bg-transparent px-2.5 py-2 text-left text-sm font-medium transition focus-visible:outline focus-visible:outline-2 focus-visible:outline-flixer-accent"
+								:class="activeTab === item.id ? 'bg-flixer-primary/20 text-white shadow-inner shadow-white/5 hover:bg-flixer-primary/20' : 'text-flixer-text/70 hover:bg-white/5 hover:text-white'"
+								:aria-current="activeTab === item.id ? 'page' : undefined" @click="selectTab(item.id)">
+								<span class="grid size-7 shrink-0 place-items-center rounded"
+									:class="activeTab === item.id ? 'bg-flixer-primary/30 text-flixer-accent' : 'text-flixer-muted transition group-hover:text-white'">
+									<Icon :icon="item.icon" class="size-4" aria-hidden="true" />
+								</span>
+								<span class="min-w-0 flex-1 truncate">{{ item.label }}</span>
+								<Icon v-if="activeTab === item.id" icon="lucide:chevron-right" class="size-4 shrink-0 text-flixer-accent" aria-hidden="true" />
+							</button>
 						</div>
+						<p v-if="groups.length === 0" class="px-3 py-4 text-center text-xs text-flixer-muted">
+							{{ t("settings.searchEmpty") }}
+						</p>
 					</div>
 				</nav>
 
-				<section id="settings-panel" class="admin-card min-w-0 p-5 sm:p-6 lg:p-7" role="region" :aria-label="activeTab === 'defaultPlayback' ? t(`playbackTabs.${playbackTab}`) : tabs.find((tab) => tab.id === activeTab)?.label" tabindex="0">
+				<section id="settings-panel" class="admin-card min-w-0 p-5 sm:p-6 lg:p-7" role="region" :aria-label="activeItem?.label" tabindex="0">
+					<div v-if="activeItem" class="mb-6 flex items-center gap-3 border-b border-flixer-border/50 pb-4">
+						<span class="grid size-9 shrink-0 place-items-center rounded-lg border border-flixer-accent/25 bg-flixer-primary/15 text-flixer-accent">
+							<Icon :icon="activeItem.icon" class="size-4" aria-hidden="true" />
+						</span>
+						<h2 class="text-base font-semibold tracking-tight text-white sm:text-lg">{{ activeItem.label }}</h2>
+					</div>
 					<Transition name="settings-panel" mode="out-in">
 						<div :key="activeTab">
 							<ProfileSection v-if="activeTab === 'profile'" />
-							<PasskeysSection v-else-if="activeTab === 'passkeys'" />
+							<SecuritySection v-else-if="activeTab === 'security'" />
+							<SessionsSection v-else-if="activeTab === 'sessions'" />
+							<PrivacySection v-else-if="activeTab === 'privacy'" />
+							<ChatEncryptionSection v-else-if="activeTab === 'chatEncryption'" />
+							<DefaultPlaybackOptionsSection v-else-if="activeTab === 'defaultPlayback'" />
+							<PlaybackHistoryView v-else-if="activeTab === 'playbackHistory'" embedded />
+							<AppearanceSection v-else-if="activeTab === 'appearance'" />
+							<HomeContentSection v-else-if="activeTab === 'homeContent'" />
 							<LanguageSection v-else-if="activeTab === 'language'" />
 							<NotificationsSection v-else-if="activeTab === 'notifications'" />
-							<template v-else-if="activeTab === 'defaultPlayback'">
-								<DefaultPlaybackOptionsSection v-if="playbackTab === 'options'" />
-								<PlaybackHistoryView v-else embedded />
-							</template>
-							<ChatEncryptionSection v-else-if="activeTab === 'chatEncryption'" />
 							<ConnectedAppsSection v-else-if="activeTab === 'connectedApps'" />
 							<UserWebhooksSection v-else-if="activeTab === 'webhooks'" />
 							<BillingSection v-else-if="activeTab === 'billing'" />
@@ -145,17 +229,6 @@ const playbackPages = [
 </template>
 
 <style scoped>
-.settings-subnav-enter-active,
-.settings-subnav-leave-active {
-	transition: max-height 240ms ease, opacity 240ms ease;
-	max-height: 6rem;
-}
-.settings-subnav-enter-from,
-.settings-subnav-leave-to {
-	max-height: 0;
-	opacity: 0;
-}
-
 .settings-panel-enter-active,
 .settings-panel-leave-active {
 	transition:
@@ -174,10 +247,6 @@ const playbackPages = [
 }
 
 @media (prefers-reduced-motion: reduce) {
-	.settings-subnav-enter-active,
-	.settings-subnav-leave-active {
-		transition: none;
-	}
 	.settings-panel-enter-active,
 	.settings-panel-leave-active {
 		transition: none;

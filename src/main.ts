@@ -137,18 +137,23 @@ if (Capacitor.isNativePlatform()) {
 	launchUrl = (await CapacitorApp.getLaunchUrl())?.url;
 }
 
+window.__flixerStartupProgress?.(58, "Loading language pack");
 await initLocale();
 
 if (Capacitor.isNativePlatform()) {
+	window.__flixerStartupProgress?.(64, "Restoring account");
 	const [restoreError] = await catchError(restoreNativeAccount());
 	if (restoreError) {
 		console.warn("[native-account] Could not restore the saved account", restoreError);
 	}
 }
 
+window.__flixerStartupProgress?.(70, "Initializing interface");
 app.mount("#app");
 
 await router.isReady();
+window.__flixerStartupProgress?.(100, "Ready");
+window.__flixerStartupDone?.();
 document.getElementById("startup")?.remove();
 
 if (Capacitor.isNativePlatform()) {
